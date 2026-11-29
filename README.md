@@ -213,7 +213,10 @@ VRChat drives and smooths the **Unified Expressions** blendshapes through the de
 2. Name the face blendshapes exactly as VRChat's [tracking keys](https://vrc-beta-docs.netlify.app/avatars/face-tracking/osc) (ex. `JawOpen`, `EyeClosedLeft`).
 3. On the **VRC Avatar Descriptor**, set:
    - **LipSync** > **Mode** to `Viseme Blend Shape Face Tracking`
-   - **Eye Look** enabled, with **Eye Gaze Mode** set to `Face Tracking` and **Eyelid Type** set to `None`
+   - **Eye Look** enabled, with:
+     - **Left Eye Bone** and **Right Eye Bone** set to `None`, since the **Eye Rotation Prefab** rotates them
+     - **Eye Gaze Mode** set to `Face Tracking`
+     - **Eyelid Type** set to `None`
    - **Face Tracking** enabled, with **Use All Tracking Keys** on, your face mesh in **Face Tracking Mesh**, and (recommended) **Viseme Dampen** set to `Dampen Visemes` with **Dampen Amount** `1`
 4. Create the **Blendshapes Sets** (under **Face Tracking**):
    - `FaceTracking`: only your mouth-related blendshapes (jaw, mouth, lips, cheeks, tongue).
