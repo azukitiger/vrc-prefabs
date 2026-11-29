@@ -202,7 +202,7 @@ VRChat drives and smooths the **Unified Expressions** blendshapes through the de
 - **Disable Gestures** toggle to turn off gesture expressions while tracking.
 - **Brow & Squint Emulation** for headsets without brow or squint tracking.
 - **Eyelids** follow the tracked eyelids with eye tracking on, or the **Better Blink Prefab** with it off.
-- **Pupil Dilation** uses tracked dilation with **Dilation Tracking** on. **Pupil Dilation Emulation** (on by default) emulates it from expressions and the **Pupil Focus System Prefab** if installed. Both can be combined.
+- Pupil Dilation uses tracked dilation when **Dilation Tracking** is on. **Pupil Dilation Emulation** (on by default) emulates it from expressions and the **Pupil Focus System Prefab** if installed. Both can be combined.
 - **Visemes Sensitivity** scales the `Visemes` Blendshapes Set. **Expressive** is full, **Lively** is 2/3 (default), **Subtle** is 1/3 and **Still** is 0.
 - **Eye Sensitivity** scales eye look from **1×** to **2×** (default `0.6`) while the user's own eye tracking is active. Used by the **Eye Rotation Prefab**.
 - **Mouth Corrections** for your `FaceTracking` Blendshapes Set.
