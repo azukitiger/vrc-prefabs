@@ -93,7 +93,7 @@ namespace VAP.Editor {
             Debug.Log(Log + $"Moved the armature {(height > 0 ? "up" : "down")} {Mathf.Abs(height) * 100f:0.0} cm and rebuilt the rig as \"{rebuilt.name}\".", avatarRoot);
         }
 
-        static Avatar BuildOnCleanCopy(Transform root, Transform armature, HumanDescription human, out string problem) {
+        internal static Avatar BuildOnCleanCopy(Transform root, Transform armature, HumanDescription human, out string problem) {
             problem = null;
             var temp = new GameObject(root.name) { hideFlags = HideFlags.HideAndDontSave };
             temp.SetActive(false);

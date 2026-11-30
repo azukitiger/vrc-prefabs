@@ -1,3 +1,7 @@
+## Version 3.3.4
+- Deprecated Better Blink prefab & Eye Rotation prefab.
+- Added VRC Eye Look component.
+
 ## Version 3.3.3
 - Fixed VRC Contact & Physbone smoothing parameter names.
 

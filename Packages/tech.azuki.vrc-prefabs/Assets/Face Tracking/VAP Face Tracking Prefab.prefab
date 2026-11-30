@@ -55,6 +55,7 @@ MonoBehaviour:
   frameTimeFactors: []
   audioClips: []
   wrapped: {fileID: 5527116933560190243}
+  menuPath: 
 --- !u!114 &67991107304017948
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -360,7 +361,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1493.0
+  vrcfuryVersion: 1.1526.0
   somethingIsBroken: 0
   config:
     features: []
@@ -455,7 +456,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1493.0
+  vrcfuryVersion: 1.1526.0
   somethingIsBroken: 0
   config:
     features: []
