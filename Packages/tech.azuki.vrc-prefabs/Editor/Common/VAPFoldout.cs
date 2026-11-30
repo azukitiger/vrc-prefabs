@@ -82,6 +82,7 @@ namespace VAP.Editor {
                 .Where(p => p != null && p.prefabOverride)
                 .ToList();
             var menu = new GenericMenu();
+            VAPEditorGUI.AddApplyItems(menu, Overrides?.Invoke() ?? Array.Empty<SerializedProperty>(), true, null);
             var label = new GUIContent("Revert");
             if (changed.Count == 0) {
                 menu.AddDisabledItem(label);

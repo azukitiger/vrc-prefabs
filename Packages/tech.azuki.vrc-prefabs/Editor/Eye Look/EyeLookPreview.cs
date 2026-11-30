@@ -26,6 +26,11 @@ namespace VAP.Editor {
         static AnimatorControllerPlayable playable;
         static string[] looks;
         static string[] raw;
+        static string[] easeOuts;
+        static string[] previewShapes = new string[0];
+        static string testShape;
+        static float testLeft, testRight;
+        static List<SkinnedMeshRenderer> testMeshes = new List<SkinnedMeshRenderer>();
         static Dictionary<string, Dictionary<string, float>> weights = new Dictionary<string, Dictionary<string, float>>();
         static AnimationClip shapeClip;
 
@@ -75,8 +80,10 @@ namespace VAP.Editor {
         }
 
         static void StartShapes(Animator target) {
-            var meshes = EyeLookBuild.ShapeMeshes(target.gameObject);
-            var controller = EyeLookBuild.PreviewShapes(made, meshes, out raw, out looks);
+            var names = EyeLookBuild.ShapeNames(Owner);
+            previewShapes = names.Values.Distinct().ToArray();
+            var meshes = EyeLookBuild.ShapeMeshes(target.gameObject, names.Values);
+            var controller = EyeLookBuild.PreviewShapes(made, meshes, names, out raw, out looks, out easeOuts);
             foreach (var o in made) {
                 o.hideFlags = HideFlags.HideAndDontSave;
             }
@@ -119,6 +126,8 @@ namespace VAP.Editor {
             for (int i = 0; i < raw.Length && i < look.Length; i++) {
                 playable.SetFloat(raw[i], look[i]);
             }
+            playable.SetFloat(easeOuts[0], testShape != null ? testLeft : 0f);
+            playable.SetFloat(easeOuts[1], testShape != null ? testRight : 0f);
             for (int i = 0; i < 3; i++) {
                 graph.Evaluate(0f);
             }
@@ -127,7 +136,7 @@ namespace VAP.Editor {
             }
             foreach (var (path, copy, _) in shapeMeshes) {
                 var values = new Dictionary<string, float>();
-                foreach (var shape in EyeLookBuild.BlendShapes) {
+                foreach (var shape in previewShapes) {
                     int index = copy.sharedMesh.GetBlendShapeIndex(shape);
                     if (index >= 0) {
                         values[shape] = copy.GetBlendShapeWeight(index);
@@ -172,6 +181,29 @@ namespace VAP.Editor {
                 Object.DestroyImmediate(copy);
             }
             return result;
+        }
+
+        internal static string TestShape => testShape;
+
+        internal static void Test(string shape, float left, float right) {
+            if (!Active) {
+                return;
+            }
+            testShape = string.IsNullOrEmpty(shape) ? null : shape;
+            testLeft = Mathf.Clamp01(left);
+            testRight = Mathf.Clamp01(right);
+            testMeshes = testShape == null ? new List<SkinnedMeshRenderer>() : animator.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(r => r.sharedMesh != null && r.sharedMesh.GetBlendShapeIndex(testShape) >= 0).ToList();
+            if (testShape == null) {
+                StopAnimationModeSamples();
+            }
+        }
+
+        static void StopAnimationModeSamples() {
+            if (ownsAnimationMode && AnimationMode.InAnimationMode()) {
+                AnimationMode.StopAnimationMode();
+                AnimationMode.StartAnimationMode();
+            }
         }
 
         static GameObject Copy(Transform source, Transform parent) {
@@ -225,6 +257,25 @@ namespace VAP.Editor {
                     AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + pair.Key), AnimationCurve.Constant(0f, 1f, pair.Value));
                 }
                 AnimationMode.SampleAnimationClip(target.gameObject, shapeClip, 0f);
+            }
+            if (testShape != null) {
+                foreach (var target in testMeshes) {
+                    if (target == null) {
+                        continue;
+                    }
+                    shapeClip.ClearCurves();
+                    AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + testShape), AnimationCurve.Constant(0f, 1f, 100f));
+                    foreach (var (path, _, mesh) in shapeMeshes) {
+                        if (mesh == target && weights.TryGetValue(path, out var values)) {
+                            foreach (var pair in values) {
+                                if (pair.Key != testShape) {
+                                    AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + pair.Key), AnimationCurve.Constant(0f, 1f, pair.Value));
+                                }
+                            }
+                        }
+                    }
+                    AnimationMode.SampleAnimationClip(target.gameObject, shapeClip, 0f);
+                }
             }
             AnimationMode.EndSampling();
             SceneView.RepaintAll();
@@ -284,6 +335,9 @@ namespace VAP.Editor {
             animator = null;
             Owner = null;
             restRotations.Clear();
+            testShape = null;
+            testMeshes = new List<SkinnedMeshRenderer>();
+            easeOuts = null;
             SceneView.RepaintAll();
         }
     }

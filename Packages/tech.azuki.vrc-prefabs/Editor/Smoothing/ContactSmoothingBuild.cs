@@ -29,7 +29,7 @@ namespace VAP.Editor {
         const string FrameTime = "FrameTime";
         const string TimeName = "Time";
         const string LastTimeName = "LastTime";
-        const string Weight = "FXWeight";
+        const string Weight = "VAP/DirectWeight";
         static readonly float[] SpeedSteps = { 0f, 0.2f, 0.364f, 0.663f, 1.207f, 2.197f, 4f };
         static readonly float[] SpeedValues = { 0f, 0.19f, 0.292f, 0.502f, 0.716f, 0.901f, 0.998f };
 
@@ -205,13 +205,12 @@ namespace VAP.Editor {
 
         internal static void Process(GameObject avatarRoot, Action<Object> saveAsset) {
             var all = avatarRoot.GetComponentsInChildren<VAPSmoothing>(true);
-            var frameTimes = avatarRoot.GetComponentsInChildren<VAPFrameTime>(true);
             var fullControllers = avatarRoot.GetComponentsInChildren<VAPFullController>(true).Where(f => f.frameTime).ToArray();
             var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
             var feature = VRCFuryWrap.FindType(FullControllerSource.FeatureType);
             var descriptors = avatarRoot.GetComponentsInChildren<VAPDescriptorExpressions>(true).Where(d => d.frameTime && d.Other() == null).ToArray();
             bool needed = fullControllers.Length > 0 || descriptors.Length > 0;
-            if (all.Length == 0 && frameTimes.Length == 0 && !needed) {
+            if (all.Length == 0 && !needed) {
                 return;
             }
 
@@ -248,7 +247,7 @@ namespace VAP.Editor {
                 }
                 var linear = new Dictionary<string, float>();
                 var renames = new Dictionary<Component, Dictionary<string, string>>();
-                var ordered = VAPAvatar.RootFirst(frameTimes.Cast<Component>().Concat(fullControllers).Concat(descriptors)).ToList();
+                var ordered = VAPAvatar.RootFirst(fullControllers.Cast<VAPExpressions>().Concat(descriptors)).ToList();
                 foreach (var f in ordered) {
                     var own = new HashSet<string>();
                     foreach (var factor in FactorsOf(f)) {
@@ -275,7 +274,7 @@ namespace VAP.Editor {
                         }
                     }
                 }
-                if (any || frameTimes.Length > 0 || needed) {
+                if (any || needed) {
                     foreach (var pair in renames) {
                         Rename(pair.Key, pair.Value, saveAsset);
                     }
@@ -286,10 +285,6 @@ namespace VAP.Editor {
             }
             foreach (var c in all) {
                 Object.DestroyImmediate(c);
-            }
-
-            foreach (var f in frameTimes) {
-                Object.DestroyImmediate(f);
             }
         }
 
@@ -327,8 +322,7 @@ namespace VAP.Editor {
             yield return new VAPFrameTime.Factor { parameter = StepSize, kind = VAPFrameTime.Kind.Linear, value = 1f };
         }
 
-        static IEnumerable<VAPFrameTime.Factor> FactorsOf(Component c) =>
-            c is VAPFrameTime ft ? ft.factors : ((VAPExpressions)c).frameTimeFactors;
+        static IEnumerable<VAPFrameTime.Factor> FactorsOf(VAPExpressions c) => c.frameTimeFactors;
 
         static void Rename(Component owner, Dictionary<string, string> names, Action<Object> saveAsset) {
             AnimatorController Renamed(AnimatorController controller) => ControllerCopy.Rename(controller, names, saveAsset);
@@ -431,7 +425,7 @@ namespace VAP.Editor {
             }
 
             var globals = speeds.Keys.Concat(linear.Keys).Concat(contacts.SelectMany(x => Globals(x.c, x.x))).Distinct().ToList();
-            AddFullController(avatarRoot, vfType, feature, controller, globals);
+            AddFullController(avatarRoot, vfType, feature, controller, globals.Append(Weight).Distinct());
             return globals;
         }
 

@@ -1,14 +1,9 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Animations;
-using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#frame-time")]
-    [AddComponentMenu("")]
-    [Icon(VAPFaceTrackingDebug.IconPath)]
-    public class VAPFrameTime : MonoBehaviour, IEditorOnly {
+    public static class VAPFrameTime {
         public enum Kind {
             Smoothing,
             Linear,
@@ -28,9 +23,5 @@ namespace VAP {
             [NotKeyable]
             public float value = 8f;
         }
-
-        [Tooltip("Extra values added to the frame time.")]
-        [NotKeyable]
-        public List<Factor> factors = new List<Factor>();
     }
 }

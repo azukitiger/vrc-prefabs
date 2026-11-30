@@ -433,11 +433,11 @@ namespace VAP.Editor {
         }
 
         static GUIContent searchContent;
-        static GUIContent SearchContent => searchContent ??= new GUIContent(
+        internal static GUIContent SearchContent => searchContent ??= new GUIContent(
             EditorGUIUtility.IconContent(EditorGUIUtility.isProSkin ? "d_Search Icon" : "Search Icon").image,
             "Search the blendshapes on this avatar's meshes.");
         static GUIStyle searchStyle;
-        static GUIStyle SearchStyle => searchStyle ??= new GUIStyle(EditorStyles.miniButton) {
+        internal static GUIStyle SearchStyle => searchStyle ??= new GUIStyle(EditorStyles.miniButton) {
             padding = new RectOffset(3, 3, 1, 1),
             imagePosition = ImagePosition.ImageOnly,
         };
@@ -458,7 +458,21 @@ namespace VAP.Editor {
             return result;
         }
 
-        class BlendshapeSearch : UnityEditor.IMGUI.Controls.AdvancedDropdown {
+        internal static List<(string mesh, string[] names)> AvatarBlendshapes(VRCAvatarDescriptor descriptor) {
+            var result = new List<(string, string[])>();
+            if (descriptor == null) {
+                return result;
+            }
+            foreach (var smr in descriptor.GetComponentsInChildren<SkinnedMeshRenderer>(true)) {
+                var names = Blendshapes.Names(smr.sharedMesh);
+                if (names.Length > 0) {
+                    result.Add((smr.name, names));
+                }
+            }
+            return result;
+        }
+
+        internal class BlendshapeSearch : UnityEditor.IMGUI.Controls.AdvancedDropdown {
             readonly List<(string mesh, string[] names)> meshes;
             readonly System.Action<string> onPick;
             readonly Dictionary<int, string> ids = new Dictionary<int, string>();

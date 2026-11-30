@@ -14,6 +14,7 @@ using Object = UnityEngine.Object;
 
 #if VAP_NDMF
 [assembly: ExportsPlugin(typeof(VAP.Editor.EyeLookPlugin))]
+[assembly: ExportsPlugin(typeof(VAP.Editor.EyeLookVerticalEaseOutPlugin))]
 #endif
 
 namespace VAP.Editor {
@@ -21,15 +22,32 @@ namespace VAP.Editor {
 
     internal static class EyeLookBuild {
         const string Log = "[VAP VRC Eye Look] ";
+        const string FxName = "VAP Eye Look FX";
         internal const float Open = 0.75f;
         internal const float Closed = 0f;
+        internal static readonly string[] ShapeFields = {
+            nameof(VAPEyeLook.lookUpLeft), nameof(VAPEyeLook.lookDownLeft), nameof(VAPEyeLook.lookInLeft), nameof(VAPEyeLook.lookOutLeft),
+            nameof(VAPEyeLook.lookUpRight), nameof(VAPEyeLook.lookDownRight), nameof(VAPEyeLook.lookInRight), nameof(VAPEyeLook.lookOutRight),
+            nameof(VAPEyeLook.rotateUpLeft), nameof(VAPEyeLook.rotateDownLeft), nameof(VAPEyeLook.rotateInLeft), nameof(VAPEyeLook.rotateOutLeft),
+            nameof(VAPEyeLook.rotateUpRight), nameof(VAPEyeLook.rotateDownRight), nameof(VAPEyeLook.rotateInRight), nameof(VAPEyeLook.rotateOutRight),
+        };
+
+        internal static Dictionary<string, string> ShapeNames(VAPEyeLook c) {
+            var names = new Dictionary<string, string>();
+            for (int i = 0; i < BlendShapes.Length; i++) {
+                string custom = c != null ? typeof(VAPEyeLook).GetField(ShapeFields[i]).GetValue(c) as string : null;
+                names[BlendShapes[i]] = string.IsNullOrEmpty(custom) ? BlendShapes[i] : custom;
+            }
+            return names;
+        }
+
         internal static readonly string[] BlendShapes = {
             "EyeLookUpLeft", "EyeLookDownLeft", "EyeLookInLeft", "EyeLookOutLeft",
             "EyeLookUpRight", "EyeLookDownRight", "EyeLookInRight", "EyeLookOutRight",
-            "EyeLookUpLeftRotate", "EyeLookDownLeftRotate", "EyeLookInLeftRotate", "EyeLookOutLeftRotate",
-            "EyeLookUpRightRotate", "EyeLookDownRightRotate", "EyeLookInRightRotate", "EyeLookOutRightRotate",
+            "EyeRotateUpLeft", "EyeRotateDownLeft", "EyeRotateInLeft", "EyeRotateOutLeft",
+            "EyeRotateUpRight", "EyeRotateDownRight", "EyeRotateInRight", "EyeRotateOutRight",
         };
-        const string Weight = "FXWeight";
+        internal const string Weight = "VAP/DirectWeight";
         const string BlinkDouble = "Driver/BlinkDouble";
         const string BlinkWeight = "Proxy/BlinkWeight";
         const string SingleFramePath = "Packages/tech.azuki.vrc-prefabs/Assets/Common/Single Frame.anim";
@@ -238,7 +256,8 @@ namespace VAP.Editor {
                 descriptor.customEyeLookSettings = settings;
             }
 
-            var meshes = ShapeMeshes(avatarRoot);
+            var shapeNames = ShapeNames(c);
+            var meshes = ShapeMeshes(avatarRoot, shapeNames.Values);
 
             var behaviors = c.gameObject.AddComponent<VAPParameterBehaviors>();
             behaviors.generateCorrectives = false;
@@ -251,7 +270,7 @@ namespace VAP.Editor {
             };
 
             var made = new List<Object>();
-            var builder = new Builder(n, meshes, made);
+            var builder = new Builder(n, meshes, made, shapeNames);
             if (limits != null) {
                 ApplyLimits(avatarRoot, limits, saveAsset, c);
             }
@@ -261,7 +280,7 @@ namespace VAP.Editor {
                 saveAsset?.Invoke(o);
             }
 
-            var globals = new List<string> { n.bLX, n.bRX, n.bY, n.bLidL, n.bLidR, n.track, n.sens, n.derp, n.blink, n.overL, n.overR, n.easeL, n.easeR, n.vEaseL, n.vEaseR, n.oLX, n.oLY, n.oRX, n.oRY, n.oLidL, n.oLidR };
+            var globals = new List<string> { Weight, n.bLX, n.bRX, n.bY, n.bLidL, n.bLidR, n.track, n.sens, n.derp, n.blink, n.overL, n.overR, n.easeL, n.easeR, n.vEaseL, n.vEaseR, n.oLX, n.oLY, n.oRX, n.oRY, n.oLidL, n.oLidR };
             if (n.blinkL != null) {
                 globals.Add(n.blinkL);
                 globals.Add(n.blinkR);
@@ -278,7 +297,16 @@ namespace VAP.Editor {
                 Debug.Log(Log + "Turned on the descriptor's Eye Look and Face Tracking.", c);
             }
             Debug.Log(Log + $"Built eye look and blinking from \"{n.bLX}\", \"{n.bRX}\", \"{n.bY}\", \"{n.bLidL}\" and \"{n.bLidR}\" into \"{n.oLX}\", \"{n.oLY}\", \"{n.oRX}\", \"{n.oRY}\", \"{n.oLidL}\" and \"{n.oLidR}\".", c);
+        }
 
+        internal static void ProcessVerticalEaseOut(GameObject avatarRoot, Action<Object> saveAsset) {
+            var all = VAPAvatar.RootFirst(avatarRoot.GetComponentsInChildren<VAPEyeLook>(true)).ToList();
+            if (all.Count == 0) {
+                return;
+            }
+            var c = all[0];
+            var n = Resolve(new OldPrefab[0]);
+            PatchVerticalEaseOut(avatarRoot, c, n, saveAsset);
             foreach (var x in all) {
                 Object.DestroyImmediate(x);
             }
@@ -363,17 +391,250 @@ namespace VAP.Editor {
                       string.Join(", ", limits.Select(l => $"{l.muscle} {l.min:0.#} to {l.max:0.#}")) + ".", c);
         }
 
-        internal static List<(string path, Mesh mesh)> ShapeMeshes(GameObject root) =>
+        internal static List<(string path, Mesh mesh)> ShapeMeshes(GameObject root, IEnumerable<string> shapes) =>
             root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                .Where(r => r.sharedMesh != null && BlendShapes.Any(b => r.sharedMesh.GetBlendShapeIndex(b) >= 0))
+                .Where(r => r.sharedMesh != null && shapes.Any(b => r.sharedMesh.GetBlendShapeIndex(b) >= 0))
                 .Select(r => (AnimationUtility.CalculateTransformPath(r.transform, root.transform), r.sharedMesh))
                 .ToList();
 
-        internal static AnimatorController PreviewShapes(List<Object> made, List<(string path, Mesh mesh)> meshes, out string[] raw, out string[] looks) {
+        internal static AnimatorController PreviewShapes(List<Object> made, List<(string path, Mesh mesh)> meshes, Dictionary<string, string> shapeNames, out string[] raw, out string[] looks, out string[] easeOuts) {
             var n = Resolve(new OldPrefab[0]);
             raw = new[] { n.rLX, n.rLY, n.rRX, n.rRY };
+            easeOuts = new[] { n.vEaseL, n.vEaseR };
             looks = new[] { n.oLX, n.oLY, n.oRX, n.oRY };
-            return new Builder(n, meshes, made).PreviewShapes();
+            return new Builder(n, meshes, made, shapeNames).PreviewShapes();
+        }
+
+        static void PatchVerticalEaseOut(GameObject avatarRoot, VAPEyeLook c, Names n, Action<Object> saveAsset) {
+            var amounts = new Dictionary<string, (float left, float right)>();
+            foreach (var e in c.verticalEaseOuts ?? new List<VAPEyeLook.VerticalEaseOut>()) {
+                if (e == null || string.IsNullOrEmpty(e.blendshape) || e.Left <= 0f && e.Right <= 0f) {
+                    continue;
+                }
+                string key = "blendShape." + e.blendshape;
+                amounts.TryGetValue(key, out var a);
+                amounts[key] = (Mathf.Max(a.left, Mathf.Clamp01(e.Left)), Mathf.Max(a.right, Mathf.Clamp01(e.Right)));
+            }
+            if (amounts.Count == 0) {
+                return;
+            }
+
+            int count = 0;
+            var patched = new Dictionary<(AnimationClip, string, string), AnimationClip>();
+            var copies = new Dictionary<AnimatorController, AnimatorController>();
+            var added = new Dictionary<AnimatorController, List<string>>();
+
+            bool Matches(AnimationClip clip, bool left) {
+                var bindings = AnimationUtility.GetCurveBindings(clip);
+                string manual = left ? n.vEaseL : n.vEaseR;
+                return !bindings.Any(b => b.type == typeof(Animator) && b.propertyName == manual)
+                    && bindings.Any(b => b.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(b.propertyName, out var a) && (left ? a.left : a.right) > 0f);
+            }
+
+            AnimationCurve EaseCurve(AnimationClip clip, bool left) {
+                var curves = AnimationUtility.GetCurveBindings(clip)
+                    .Where(b => b.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(b.propertyName, out var a) && (left ? a.left : a.right) > 0f)
+                    .Select(b => (curve: AnimationUtility.GetEditorCurve(clip, b), amount: left ? amounts[b.propertyName].left : amounts[b.propertyName].right))
+                    .Where(x => x.curve != null)
+                    .ToList();
+                var times = curves.SelectMany(x => x.curve.keys.Select(k => k.time)).Distinct().OrderBy(t => t).ToList();
+                var curve = new AnimationCurve(times.Select(t => new Keyframe(t, Mathf.Clamp01(curves.Max(x => x.curve.Evaluate(t) / 100f * x.amount)))).ToArray());
+                for (int i = 0; i < curve.length; i++) {
+                    AnimationUtility.SetKeyLeftTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
+                    AnimationUtility.SetKeyRightTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
+                }
+                return curve;
+            }
+
+            AnimationClip Patch(AnimationClip clip, string left, string right) {
+                if (clip == null) {
+                    return null;
+                }
+                bool doLeft = left != null && Matches(clip, true);
+                bool doRight = right != null && Matches(clip, false);
+                if (!doLeft && !doRight) {
+                    return clip;
+                }
+                var key = (clip, doLeft ? left : null, doRight ? right : null);
+                if (!patched.TryGetValue(key, out var copy)) {
+                    copy = Object.Instantiate(clip);
+                    copy.name = clip.name;
+                    if (doLeft) {
+                        AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), left), EaseCurve(clip, true));
+                    }
+                    if (doRight) {
+                        AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), right), EaseCurve(clip, false));
+                    }
+                    saveAsset?.Invoke(copy);
+                    patched[key] = copy;
+                }
+                return copy;
+            }
+
+            Motion SwapMotion(Motion motion, string left, string right, HashSet<Object> seen, HashSet<string> written) {
+                if (motion is AnimationClip clip) {
+                    var result = Patch(clip, left, right);
+                    if (result != clip) {
+                        var bindings = AnimationUtility.GetCurveBindings(result);
+                        foreach (string p in new[] { left, right }) {
+                            if (p != null && bindings.Any(b => b.type == typeof(Animator) && b.propertyName == p)) {
+                                written.Add(p);
+                            }
+                        }
+                    }
+                    return result;
+                }
+                if (motion is BlendTree tree && seen.Add(tree)) {
+                    tree.children = tree.children.Select(ch => {
+                        ch.motion = SwapMotion(ch.motion, left, right, seen, written);
+                        return ch;
+                    }).ToArray();
+                }
+                return motion;
+            }
+
+            Motion WithReset(Motion motion, HashSet<string> written) {
+                if (!(motion is BlendTree tree) || written.Count == 0) {
+                    return motion;
+                }
+                var reset = new AnimationClip { name = "Reset " + string.Join(", ", written.OrderBy(p => p)), hideFlags = HideFlags.HideInHierarchy };
+                foreach (string p in written.OrderBy(p => p)) {
+                    AnimationUtility.SetEditorCurve(reset, EditorCurveBinding.FloatCurve("", typeof(Animator), p), new AnimationCurve(new Keyframe(0f, 0f)));
+                }
+                saveAsset?.Invoke(reset);
+                var resetChild = new ChildMotion { motion = reset, timeScale = 1f, directBlendParameter = Weight };
+                if (tree.blendType == BlendTreeType.Direct) {
+                    tree.children = new[] { resetChild }.Concat(tree.children).ToArray();
+                    return tree;
+                }
+                var wrap = new BlendTree { name = tree.name, blendType = BlendTreeType.Direct, hideFlags = HideFlags.HideInHierarchy };
+                wrap.children = new[] { resetChild, new ChildMotion { motion = tree, timeScale = 1f, directBlendParameter = Weight } };
+                saveAsset?.Invoke(wrap);
+                return wrap;
+            }
+
+            void SwapMachine(AnimatorStateMachine machine, string left, string right, HashSet<Object> seen) {
+                if (machine == null || !seen.Add(machine)) {
+                    return;
+                }
+                foreach (var child in machine.states) {
+                    if (child.state != null) {
+                        var written = new HashSet<string>();
+                        var motion = SwapMotion(child.state.motion, left, right, seen, written);
+                        child.state.motion = WithReset(motion, written);
+                    }
+                }
+                foreach (var child in machine.stateMachines) {
+                    SwapMachine(child.stateMachine, left, right, seen);
+                }
+            }
+
+            AnimatorController Swap(AnimatorController controller) {
+                if (copies.TryGetValue(controller, out var done)) {
+                    return done;
+                }
+                if (controller.name.StartsWith("VAP Eye Look")) {
+                    copies[controller] = null;
+                    return null;
+                }
+                var layers = controller.layers;
+                var sides = layers.Select(layer => {
+                    var clips = layer.syncedLayerIndex >= 0 ? new HashSet<AnimationClip>() : LayerClips(layer.stateMachine);
+                    return (left: clips.Any(cl => Matches(cl, true)), right: clips.Any(cl => Matches(cl, false)));
+                }).ToArray();
+                if (!sides.Any(s => s.left || s.right)) {
+                    copies[controller] = null;
+                    return null;
+                }
+                var map = new Dictionary<Object, Object>();
+                var copy = ControllerCopy.Clone(controller, map);
+                var names = new List<string>();
+                var copyLayers = copy.layers;
+                for (int i = 0; i < copyLayers.Length; i++) {
+                    if (!sides[i].left && !sides[i].right) {
+                        continue;
+                    }
+                    count++;
+                    string left = sides[i].left ? n.vEaseL : null;
+                    string right = sides[i].right ? n.vEaseR : null;
+                    SwapMachine(copyLayers[i].stateMachine, left, right, new HashSet<Object>());
+                    foreach (string p in new[] { left, right }) {
+                        if (p == null) {
+                            continue;
+                        }
+                        if (copy.parameters.All(x => x.name != p)) {
+                            copy.AddParameter(p, AnimatorControllerParameterType.Float);
+                        }
+                        if (!names.Contains(p)) {
+                            names.Add(p);
+                        }
+                    }
+                }
+                if (copy.parameters.All(x => x.name != Weight)) {
+                    copy.AddParameter(new AnimatorControllerParameter { name = Weight, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+                }
+                names.Add(Weight);
+                foreach (var o in map.Values) {
+                    saveAsset?.Invoke(o);
+                }
+                copies[controller] = copy;
+                added[copy] = names;
+                return copy;
+            }
+
+            var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
+            foreach (var component in avatarRoot.GetComponentsInChildren<Component>(true)) {
+                if (component == null || component is Transform || AnimationCombinerBuild.IsToggle(component)) {
+                    continue;
+                }
+                AnimationCombinerBuild.SwapControllers(component, Swap);
+                if (vfType != null && vfType.IsInstanceOfType(component)) {
+                    var globals = ControllerCopy.FullControllers(component).Where(added.ContainsKey).SelectMany(x => added[x]).ToList();
+                    if (globals.Count > 0) {
+                        using var so = new SerializedObject(component);
+                        var list = so.FindProperty("content.globalParams");
+                        if (list != null && list.isArray) {
+                            foreach (string g in globals) {
+                                list.arraySize++;
+                                list.GetArrayElementAtIndex(list.arraySize - 1).stringValue = g;
+                            }
+                            so.ApplyModifiedPropertiesWithoutUndo();
+                        }
+                    }
+                }
+            }
+            if (count > 0) {
+                Debug.Log(Log + $"Added vertical ease-out curves to {patched.Count} animations in {count} layers.", c);
+            }
+        }
+
+        static HashSet<AnimationClip> LayerClips(AnimatorStateMachine machine) {
+            var clips = new HashSet<AnimationClip>();
+            var seen = new HashSet<Object>();
+            void Walk(Motion motion) {
+                if (motion is AnimationClip clip) {
+                    clips.Add(clip);
+                } else if (motion is BlendTree tree && seen.Add(tree)) {
+                    foreach (var child in tree.children) {
+                        Walk(child.motion);
+                    }
+                }
+            }
+            void WalkMachine(AnimatorStateMachine m) {
+                if (m == null || !seen.Add(m)) {
+                    return;
+                }
+                foreach (var child in m.states) {
+                    if (child.state != null) {
+                        Walk(child.state.motion);
+                    }
+                }
+                foreach (var child in m.stateMachines) {
+                    WalkMachine(child.stateMachine);
+                }
+            }
+            WalkMachine(machine);
+            return clips;
         }
 
         static VRCAvatarDescriptor.FaceTrackingParameterBehavior Behavior(string output, string expression) => new VRCAvatarDescriptor.FaceTrackingParameterBehavior {
@@ -417,10 +678,12 @@ namespace VAP.Editor {
             readonly List<(string path, Mesh mesh)> meshes;
             readonly List<Object> made;
             readonly Motion none;
+            readonly Dictionary<string, string> shapeNames;
 
-            internal Builder(Names n, List<(string path, Mesh mesh)> meshes, List<Object> made) {
+            internal Builder(Names n, List<(string path, Mesh mesh)> meshes, List<Object> made, Dictionary<string, string> shapeNames) {
                 this.n = n;
                 this.meshes = meshes;
+                this.shapeNames = shapeNames ?? new Dictionary<string, string>();
                 this.made = made;
                 none = AssetDatabase.LoadAssetAtPath<AnimationClip>(SingleFramePath);
             }
@@ -457,8 +720,10 @@ namespace VAP.Editor {
                 return Clip("AAP " + string.Join(", ", values.Select(v => v.parameter + " " + v.value)), values.Select(v => ("", typeof(Animator), v.parameter, v.value)).ToArray());
             }
 
+            string ShapeName(string shape) => shapeNames.TryGetValue(shape, out var name) ? name : shape;
+
             AnimationClip Shape(params (string shape, float value)[] values) =>
-                Clip(string.Join(" + ", values.Select(v => v.shape)), values.SelectMany(v => meshes.Where(m => m.mesh.GetBlendShapeIndex(v.shape) >= 0).Select(m => (m.path, typeof(SkinnedMeshRenderer), "blendShape." + v.shape, v.value))).ToArray());
+                Clip(string.Join(" + ", values.Select(v => ShapeName(v.shape))), values.SelectMany(v => meshes.Where(m => m.mesh.GetBlendShapeIndex(ShapeName(v.shape)) >= 0).Select(m => (m.path, typeof(SkinnedMeshRenderer), "blendShape." + ShapeName(v.shape), v.value))).ToArray());
 
             AnimationClip Muscle(params (string muscle, float value)[] values) =>
                 Clip(string.Join(" + ", values.Select(v => v.muscle + " " + v.value)), values.Select(v => ("", typeof(Animator), v.muscle, v.value)).ToArray());
@@ -644,11 +909,11 @@ namespace VAP.Editor {
 
             Motion[] ShapeTrees() => new Motion[] {
                 Direct("Left Eye Rotate",
-                    Line("Left Eye Rotate Horizontal", n.oLX, (-1f, Shape(("EyeLookOutLeftRotate", 100f))), (0f, null), (1f, Shape(("EyeLookInLeftRotate", 100f)))),
-                    Line("Left Eye Rotate Vertical", n.oLY, (-1f, Shape(("EyeLookDownLeftRotate", 100f))), (0f, null), (1f, Shape(("EyeLookUpLeftRotate", 100f))))),
+                    Line("Left Eye Rotate Horizontal", n.oLX, (-1f, Shape(("EyeRotateOutLeft", 100f))), (0f, null), (1f, Shape(("EyeRotateInLeft", 100f)))),
+                    Line("Left Eye Rotate Vertical", n.oLY, (-1f, Shape(("EyeRotateDownLeft", 100f))), (0f, null), (1f, Shape(("EyeRotateUpLeft", 100f))))),
                 Direct("Right Eye Rotate",
-                    Line("Right Eye Rotate Horizontal", n.oRX, (-1f, Shape(("EyeLookInRightRotate", 100f))), (0f, null), (1f, Shape(("EyeLookOutRightRotate", 100f)))),
-                    Line("Right Eye Rotate Vertical", n.oRY, (-1f, Shape(("EyeLookDownRightRotate", 100f))), (0f, null), (1f, Shape(("EyeLookUpRightRotate", 100f))))),
+                    Line("Right Eye Rotate Horizontal", n.oRX, (-1f, Shape(("EyeRotateInRight", 100f))), (0f, null), (1f, Shape(("EyeRotateOutRight", 100f)))),
+                    Line("Right Eye Rotate Vertical", n.oRY, (-1f, Shape(("EyeRotateDownRight", 100f))), (0f, null), (1f, Shape(("EyeRotateUpRight", 100f))))),
                 EaseOut("Eye Look Left", n.easeL, n.vEaseL, n.oLX, n.oLY, "EyeLookDownLeft", "EyeLookUpLeft", "EyeLookOutLeft", "EyeLookInLeft"),
                 EaseOut("Eye Look Right", n.easeR, n.vEaseR, n.oRX, n.oRY, "EyeLookDownRight", "EyeLookUpRight", "EyeLookInRight", "EyeLookOutRight"),
             };
@@ -657,7 +922,7 @@ namespace VAP.Editor {
                 var trees = new List<Motion> { Reset(), DerpTree() };
                 trees.AddRange(LimitTrees());
                 trees.AddRange(ShapeTrees());
-                var controller = Controller("VAP Eye Look FX", Parameters(true));
+                var controller = Controller(FxName, Parameters(true));
                 controller.layers = new[] { BlinkLayer(), Layer("VAP Eye Look", Direct("VAP Eye Look", trees.ToArray())) };
                 return controller;
             }
@@ -729,6 +994,21 @@ namespace VAP.Editor {
                 .BeforePlugin("tech.azuki.vrc-prefabs.expressions")
                 .Run("Build eye look and blinking", ctx =>
                     EyeLookBuild.Process(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
+        }
+    }
+
+    public class EyeLookVerticalEaseOutPlugin : Plugin<EyeLookVerticalEaseOutPlugin> {
+        public override string QualifiedName => "tech.azuki.vrc-prefabs.eye-look-vertical-ease-out";
+        public override string DisplayName => "VAP VRC Eye Look Vertical Ease Out";
+
+        protected override void Configure() {
+            InPhase(BuildPhase.Transforming)
+                .AfterPlugin("tech.azuki.vrc-prefabs.eye-look")
+                .AfterPlugin("tech.azuki.vrc-prefabs.animation-combiner")
+                .BeforePlugin("nadena.dev.modular-avatar")
+                .BeforePlugin("tech.azuki.vrc-prefabs.expressions")
+                .Run("Add vertical ease-out to animations", ctx =>
+                    EyeLookBuild.ProcessVerticalEaseOut(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
         }
     }
 #endif

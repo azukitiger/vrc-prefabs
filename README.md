@@ -452,6 +452,18 @@ Handles the eye rotations and blinking, from both VRChat's simulated eye trackin
 1. Add **VAP** > **VRC Eye Look** anywhere in the avatar.
 2. The eyes always turn with the humanoid eye muscles. **Eye Rotations** shows where the limits come from. If the descriptor's **Eye Look** has a left or right eye bone, the rig's eye limits are changed to match the descriptor's **Rotation States**. Otherwise the limits from the rig's **Muscles & Settings** are kept.
 
+### Blendshapes
+
+The eyes also move the `EyeLook*` blendshapes (`EyeLookUpLeft`, `EyeLookDownLeft`, `EyeLookInLeft`, `EyeLookOutLeft` and the same for Right) and the `EyeRotate*` blendshapes (`EyeRotateUpLeft`, `EyeRotateDownLeft`, `EyeRotateInLeft`, `EyeRotateOutLeft` and the same for Right) on every mesh of the avatar that has them. If your mesh names them differently, type or search for its own blendshape in **EyeLook Blendshapes** or **EyeRotate Blendshapes**. Left empty, the default name is used. A check mark shows the blendshapes that were found.
+
+### Vertical Ease Out
+
+Some expressions look wrong when the eyes also look up or down. Instead of animating `VAP/EyeLook/LeftVerticalEaseOut` and `VAP/EyeLook/RightVerticalEaseOut` by hand, add the blendshapes to **Vertical Ease Out**, each one has an amount and **L** and **R** buttons for which eyes it eases out.
+
+At build time, every animation in the avatar's animators that moves one of these blendshapes also eases out the up and down `EyeLook*` blendshapes, following how far the blendshape is moved. Animations that already set the ease out by hand are left as they are.
+
+While **Preview** is on, each entry gets a checkbox to try it: the blendshape is set to full and its ease out is applied, so you can see it together with the eye rotation sliders. Only one entry can be tried at a time.
+
 ### Behavior Parameters
 
 These are made for you.
@@ -482,8 +494,6 @@ After Eye Sensitivity, each eye's X and Y are limited together to a round range,
 | VAP/EyeLook/ShutLidRight | Float | 0 to 1 | 0 leaves the right eyelid open, 1 shuts it. Values in between partly close it. Not used while the user's own eye tracking is on. |
 | VAP/EyeLook/LeftEaseOut | Float | 0 to 1 | 0 keeps the left EyeLook blendshapes working, 1 turns them off. The EyeRotate blendshapes and eye muscles keep working. |
 | VAP/EyeLook/RightEaseOut | Float | 0 to 1 | 0 keeps the right EyeLook blendshapes working, 1 turns them off. The EyeRotate blendshapes and eye muscles keep working. |
-| VAP/EyeLook/LeftVerticalEaseOut | Float | 0 to 1 | 0 keeps the left EyeLookUp and EyeLookDown blendshapes working, 1 turns only those off. The EyeRotate blendshapes and eye muscles keep working. |
-| VAP/EyeLook/RightVerticalEaseOut | Float | 0 to 1 | 0 keeps the right EyeLookUp and EyeLookDown blendshapes working, 1 turns only those off. The EyeRotate blendshapes and eye muscles keep working. |
 
 VRC Eye Look also reads VRChat's `UserEyeTracking` to know when the user's own eye tracking is active.
 
