@@ -21,13 +21,12 @@ namespace VAP.Editor {
         static bool ownsAnimationMode;
         static readonly List<Object> made = new List<Object>();
         static GameObject shapeRoot;
-        static SkinnedMeshRenderer shapeMesh;
-        static SkinnedMeshRenderer body;
+        static List<(string path, SkinnedMeshRenderer copy, SkinnedMeshRenderer target)> shapeMeshes = new List<(string, SkinnedMeshRenderer, SkinnedMeshRenderer)>();
         static PlayableGraph graph;
         static AnimatorControllerPlayable playable;
         static string[] looks;
         static string[] raw;
-        static Dictionary<string, float> weights = new Dictionary<string, float>();
+        static Dictionary<string, Dictionary<string, float>> weights = new Dictionary<string, Dictionary<string, float>>();
         static AnimationClip shapeClip;
 
         internal static VAPEyeLook Owner { get; private set; }
@@ -76,23 +75,33 @@ namespace VAP.Editor {
         }
 
         static void StartShapes(Animator target) {
-            var bodyTransform = target.transform.Find(EyeLookBuild.MeshPath);
-            body = bodyTransform != null ? bodyTransform.GetComponent<SkinnedMeshRenderer>() : null;
-            if (body != null && body.sharedMesh == null) {
-                body = null;
-            }
-            var controller = EyeLookBuild.PreviewShapes(made, out raw, out looks);
+            var meshes = EyeLookBuild.ShapeMeshes(target.gameObject);
+            var controller = EyeLookBuild.PreviewShapes(made, meshes, out raw, out looks);
             foreach (var o in made) {
                 o.hideFlags = HideFlags.HideAndDontSave;
             }
             shapeRoot = new GameObject("VAP Eye Look Preview") { hideFlags = HideFlags.HideAndDontSave };
             var shapeAnimator = shapeRoot.AddComponent<Animator>();
-            if (body != null) {
-                var mesh = new GameObject(EyeLookBuild.MeshPath) { hideFlags = HideFlags.HideAndDontSave };
-                mesh.transform.SetParent(shapeRoot.transform, false);
-                shapeMesh = mesh.AddComponent<SkinnedMeshRenderer>();
-                shapeMesh.sharedMesh = body.sharedMesh;
-                shapeMesh.enabled = false;
+            shapeMeshes = new List<(string, SkinnedMeshRenderer, SkinnedMeshRenderer)>();
+            foreach (var (path, mesh) in meshes) {
+                var real = target.transform.Find(path);
+                var renderer = real != null ? real.GetComponent<SkinnedMeshRenderer>() : null;
+                if (renderer == null) {
+                    continue;
+                }
+                var parent = shapeRoot.transform;
+                foreach (var part in path.Split('/')) {
+                    var next = parent.Find(part);
+                    if (next == null) {
+                        next = new GameObject(part) { hideFlags = HideFlags.HideAndDontSave }.transform;
+                        next.SetParent(parent, false);
+                    }
+                    parent = next;
+                }
+                var copy = parent.gameObject.AddComponent<SkinnedMeshRenderer>();
+                copy.sharedMesh = mesh;
+                copy.enabled = false;
+                shapeMeshes.Add((path, copy, renderer));
             }
             graph = PlayableGraph.Create("VAP Eye Look Preview");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
@@ -103,7 +112,7 @@ namespace VAP.Editor {
 
         internal static float[] Evaluate(float[] look) {
             var limited = new float[look.Length];
-            weights = new Dictionary<string, float>();
+            weights = new Dictionary<string, Dictionary<string, float>>();
             if (!graph.IsValid()) {
                 return limited;
             }
@@ -116,15 +125,53 @@ namespace VAP.Editor {
             for (int i = 0; i < looks.Length && i < limited.Length; i++) {
                 limited[i] = playable.GetFloat(looks[i]);
             }
-            if (shapeMesh != null) {
+            foreach (var (path, copy, _) in shapeMeshes) {
+                var values = new Dictionary<string, float>();
                 foreach (var shape in EyeLookBuild.BlendShapes) {
-                    int index = shapeMesh.sharedMesh.GetBlendShapeIndex(shape);
+                    int index = copy.sharedMesh.GetBlendShapeIndex(shape);
                     if (index >= 0) {
-                        weights[shape] = shapeMesh.GetBlendShapeWeight(index);
+                        values[shape] = copy.GetBlendShapeWeight(index);
                     }
                 }
+                weights[path] = values;
             }
             return limited;
+        }
+
+        internal static (Quaternion left, Quaternion right)[] RigStates(Animator target) {
+            var states = new[] {
+                new[] { 0f, 0f, 0f, 0f },
+                new[] { 0f, 1f, 0f, 1f },
+                new[] { 0f, -1f, 0f, -1f },
+                new[] { 1f, 0f, -1f, 0f },
+                new[] { -1f, 0f, 1f, 0f },
+            };
+            string[] muscles = { "Left Eye In-Out", "Left Eye Down-Up", "Right Eye In-Out", "Right Eye Down-Up" };
+            var leftEye = target.GetBoneTransform(HumanBodyBones.LeftEye);
+            var rightEye = target.GetBoneTransform(HumanBodyBones.RightEye);
+            var copy = Copy(target.transform, null);
+            var result = new (Quaternion, Quaternion)[states.Length];
+            try {
+                var left = leftEye != null ? copy.transform.Find(AnimationUtility.CalculateTransformPath(leftEye, target.transform)) : null;
+                var right = rightEye != null ? copy.transform.Find(AnimationUtility.CalculateTransformPath(rightEye, target.transform)) : null;
+                using (var poser = new HumanPoseHandler(target.avatar, copy.transform)) {
+                    var pose = new HumanPose();
+                    poser.GetHumanPose(ref pose);
+                    for (int s = 0; s < states.Length; s++) {
+                        for (int m = 0; m < muscles.Length; m++) {
+                            int index = Array.IndexOf(HumanTrait.MuscleName, muscles[m]);
+                            if (index >= 0) {
+                                pose.muscles[index] = states[s][m];
+                            }
+                        }
+                        poser.SetHumanPose(ref pose);
+                        result[s] = (left != null ? left.localRotation : Quaternion.identity, right != null ? right.localRotation : Quaternion.identity);
+                    }
+                }
+            } finally {
+                Object.DestroyImmediate(copy);
+            }
+            return result;
         }
 
         static GameObject Copy(Transform source, Transform parent) {
@@ -169,12 +216,15 @@ namespace VAP.Editor {
                 }
                 AnimationMode.SampleAnimationClip(eye.gameObject, clip, 0f);
             }
-            if (body != null && weights.Count > 0) {
+            foreach (var (path, _, target) in shapeMeshes) {
+                if (target == null || !weights.TryGetValue(path, out var values) || values.Count == 0) {
+                    continue;
+                }
                 shapeClip.ClearCurves();
-                foreach (var pair in weights) {
+                foreach (var pair in values) {
                     AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + pair.Key), AnimationCurve.Constant(0f, 1f, pair.Value));
                 }
-                AnimationMode.SampleAnimationClip(body.gameObject, shapeClip, 0f);
+                AnimationMode.SampleAnimationClip(target.gameObject, shapeClip, 0f);
             }
             AnimationMode.EndSampling();
             SceneView.RepaintAll();
@@ -216,11 +266,10 @@ namespace VAP.Editor {
                 Object.DestroyImmediate(shapeRoot);
             }
             shapeRoot = null;
-            shapeMesh = null;
-            body = null;
+            shapeMeshes = new List<(string, SkinnedMeshRenderer, SkinnedMeshRenderer)>();
             looks = null;
             raw = null;
-            weights = new Dictionary<string, float>();
+            weights = new Dictionary<string, Dictionary<string, float>>();
             if (shapeClip != null) {
                 Object.DestroyImmediate(shapeClip);
             }
