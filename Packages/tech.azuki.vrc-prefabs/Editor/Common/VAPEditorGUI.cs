@@ -125,6 +125,44 @@ namespace VAP.Editor {
         internal static string OnlyOne(string what, Component other) =>
             $"This {what} does nothing because \"{other.name}\" game object already has one.";
 
+        internal static void AddApplyItems(GenericMenu menu, SerializedProperty prop, bool enabled, Action after) =>
+            AddApplyItems(menu, new[] { prop }, enabled, after);
+
+        internal static void AddApplyItems(GenericMenu menu, IList<SerializedProperty> props, bool enabled, Action after) {
+            var changed = props.Where(p => p != null && p.prefabOverride).ToList();
+            var first = props.FirstOrDefault(p => p != null);
+            if (first == null) {
+                return;
+            }
+            var target = first.serializedObject.targetObject;
+            var paths = new List<string>();
+            for (var source = PrefabUtility.GetCorrespondingObjectFromSource(target); source != null; source = PrefabUtility.GetCorrespondingObjectFromSource(source)) {
+                string path = AssetDatabase.GetAssetPath(source);
+                if (!string.IsNullOrEmpty(path) && !paths.Contains(path)) {
+                    paths.Add(path);
+                }
+            }
+            for (int i = paths.Count - 1; i >= 0; i--) {
+                string path = paths[i];
+                string name = System.IO.Path.GetFileNameWithoutExtension(path);
+                var label = new GUIContent((i == paths.Count - 1 ? "Apply to Prefab '" : "Apply as Override in Prefab '") + name + "'");
+                if (!enabled || changed.Count == 0) {
+                    menu.AddDisabledItem(label);
+                    continue;
+                }
+                menu.AddItem(label, false, () => {
+                    foreach (var p in changed) {
+                        p.serializedObject.Update();
+                        var current = p.serializedObject.FindProperty(p.propertyPath);
+                        if (current != null && current.prefabOverride) {
+                            PrefabUtility.ApplyPropertyOverride(current, path, InteractionMode.UserAction);
+                        }
+                    }
+                    after?.Invoke();
+                });
+            }
+        }
+
         internal static Action<string> Setter(SerializedProperty prop) {
             var so = prop.serializedObject;
             string path = prop.propertyPath;

@@ -101,7 +101,7 @@ namespace VAP.Editor {
             }
         }
 
-        static bool IsToggle(Component component) {
+        internal static bool IsToggle(Component component) {
             if (component.GetType().FullName != VRCFuryWrap.VRCFuryType) {
                 return false;
             }
@@ -110,7 +110,7 @@ namespace VAP.Editor {
             return so.FindProperty("content")?.managedReferenceFullTypename?.EndsWith(".Toggle") == true;
         }
 
-        static void SwapControllers(Component component, Func<AnimatorController, AnimatorController> swap) {
+        internal static void SwapControllers(Component component, Func<AnimatorController, AnimatorController> swap) {
             using var so = new SerializedObject(component);
             var it = so.GetIterator();
             bool enter = true;

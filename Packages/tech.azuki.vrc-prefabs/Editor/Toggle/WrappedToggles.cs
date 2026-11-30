@@ -40,12 +40,19 @@ namespace VAP.Editor {
         }
 
         static void HideSelected() {
-            foreach (var go in Selection.gameObjects) {
-                SetAll(go, true);
+            foreach (var root in SelectedRoots()) {
+                SetAll(root, true);
             }
 
             HideShownEditors();
         }
+
+        static IEnumerable<GameObject> SelectedRoots() =>
+            AnimationMode.InAnimationMode()
+                ? Selection.gameObjects
+                : Selection.gameObjects.Where(go => go != null && go.scene.IsValid())
+                    .Select(go => PrefabUtility.GetOutermostPrefabInstanceRoot(go) ?? go)
+                    .Distinct();
 
         static readonly Dictionary<int, int> rebuilt = new Dictionary<int, int>();
         const int MaxRebuilds = 3;
@@ -62,6 +69,10 @@ namespace VAP.Editor {
                 animating = !animating;
                 foreach (var go in Selection.gameObjects) {
                     SetAll(go, true);
+                }
+            } else if (!animating) {
+                foreach (var root in SelectedRoots()) {
+                    SetAll(root, true);
                 }
             }
             HideShownEditors();

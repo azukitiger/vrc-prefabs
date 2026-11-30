@@ -8,9 +8,12 @@ using VRC.SDK3.Avatars.Components;
 namespace VAP.Editor {
     [CustomEditor(typeof(VAPEyeLook))]
     public class VAPEyeLookEditor : UnityEditor.Editor {
-        System.Collections.Generic.Dictionary<string, string[]> found;
+        System.Collections.Generic.Dictionary<string, (string name, string[] paths)> found;
+        string foundKey;
         float[] preview;
         float[] limitedPreview;
+        bool previewDirty;
+        int testing = -1;
 
         void OnEnable() {
             EditorApplication.hierarchyChanged += ClearFound;
@@ -28,6 +31,7 @@ namespace VAP.Editor {
                 EyeLookPreview.Stop();
             }
             preview = null;
+            testing = -1;
         }
 
         void ClearFound() {
@@ -39,34 +43,102 @@ namespace VAP.Editor {
             return EyeLookBuild.Compatible(descriptor != null ? descriptor.gameObject : null);
         }
 
-        System.Collections.Generic.Dictionary<string, string[]> Found(VAPEyeLook c) {
-            if (found == null) {
+        System.Collections.Generic.Dictionary<string, (string name, string[] paths)> Found(VAPEyeLook c) {
+            var names = EyeLookBuild.ShapeNames(c);
+            string key = string.Join("|", names.Values);
+            if (found == null || key != foundKey) {
+                foundKey = key;
                 var descriptor = VAPAvatar.Descriptor(c);
-                var meshes = descriptor != null ? EyeLookBuild.ShapeMeshes(descriptor.gameObject) : new System.Collections.Generic.List<(string path, Mesh mesh)>();
-                found = EyeLookBuild.BlendShapes.ToDictionary(shape => shape, shape => meshes.Where(m => m.mesh.GetBlendShapeIndex(shape) >= 0).Select(m => m.path).ToArray());
+                var meshes = descriptor != null ? EyeLookBuild.ShapeMeshes(descriptor.gameObject, names.Values) : new System.Collections.Generic.List<(string path, Mesh mesh)>();
+                found = EyeLookBuild.BlendShapes.ToDictionary(shape => shape, shape => (names[shape], meshes.Where(m => m.mesh.GetBlendShapeIndex(names[shape]) >= 0).Select(m => m.path).ToArray()));
             }
             return found;
         }
 
-        public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(VAPInspectorHeader.Create("VRC Eye Look", DrawFields, this), this);
+        public override VisualElement CreateInspectorGUI() {
+            var root = new VisualElement();
+            root.Add(new IMGUIContainer(DrawWarning));
+            root.Add(ShapeFoldout("EyeLook", "EyeLook Blendshapes", 0));
+            root.Add(ShapeFoldout("EyeRotate", "EyeRotate Blendshapes", 8));
+            root.Add(new IMGUIContainer(DrawMiddle));
+            root.Add(new VAPFoldout("VAP.EyeLook.VerticalEaseOut", DrawEaseBar, DrawEaseBody, null, true, false) {
+                Overrides = () => {
+                    if (target == null || easePreviewing) {
+                        return new SerializedProperty[0];
+                    }
+                    serializedObject.Update();
+                    return new[] { serializedObject.FindProperty(nameof(VAPEyeLook.verticalEaseOuts)) };
+                },
+            }.Root);
+            root.Add(new IMGUIContainer(DrawParameters));
+            VAPInspectorHeader.Attach(root, "VRC Eye Look", this);
+            return VAPPrefabLock.AddEditButton(root, this);
+        }
 
-        void DrawFields() {
+        VisualElement ShapeFoldout(string key, string title, int start) =>
+            new VAPFoldout("VAP.EyeLook." + key, bar => DrawShapesBar(bar, title, start), () => DrawShapes(start), null, true, false) {
+                Overrides = () => {
+                    if (target == null) {
+                        return new SerializedProperty[0];
+                    }
+                    serializedObject.Update();
+                    return EyeLookBuild.ShapeFields.Skip(start).Take(8).Select(serializedObject.FindProperty).ToArray();
+                },
+            }.Root;
+
+        void DrawShapesBar(Rect bar, string title, int start) {
             if (target == null) {
                 return;
             }
-            var c = (VAPEyeLook)target;
-            var kinds = Compatible(c);
+            var shapes = Found((VAPEyeLook)target);
+            int count = EyeLookBuild.BlendShapes.Skip(start).Take(8).Count(s => shapes[s].paths.Length > 0);
+            serializedObject.Update();
+            bool changed = EyeLookBuild.ShapeFields.Skip(start).Take(8).Any(f => VRCFuryWrap.Changed(serializedObject.FindProperty(f)));
+            VRCFuryWrap.BarLabels(bar, bar.x, title, count + "/8 Found", 0.6f, changed);
+        }
+
+        void DrawEaseBar(Rect bar) {
+            if (target == null) {
+                return;
+            }
+            serializedObject.Update();
+            var list = serializedObject.FindProperty(nameof(VAPEyeLook.verticalEaseOuts));
+            VRCFuryWrap.BarLabels(bar, bar.x, "Vertical Ease Out", list.arraySize + (list.arraySize == 1 ? " Blendshape" : " Blendshapes"), 0.6f, VRCFuryWrap.Changed(list));
+        }
+
+        void DrawEaseBody() {
+            if (target != null) {
+                DrawVerticalEaseOut((VAPEyeLook)target);
+            }
+        }
+
+        void DrawWarning() {
+            if (target == null) {
+                return;
+            }
+            var kinds = Compatible((VAPEyeLook)target);
             if (kinds.Count > 0) {
                 EditorGUILayout.HelpBox("The old parameter names are used for " + string.Join(" and ", kinds.OrderBy(k => k).Select(EyeLookBuild.Label)) +
                     " because this avatar has a VRC Eye Look Deprecated Compatibility component.", MessageType.Warning);
             }
-            DrawRotations(c);
-            var shapes = Found(c);
-            Shapes("EyeLook Blendshapes", "", shapes);
-            Shapes("EyeRotate Blendshapes", "Rotate", shapes);
+        }
+
+        void DrawMiddle() {
+            if (target == null) {
+                return;
+            }
+            var c = (VAPEyeLook)target;
             DrawMovement(VAPAvatar.Descriptor(c));
+            DrawRotations(c);
+        }
+
+        void DrawParameters() {
+            if (target == null) {
+                return;
+            }
+            var kinds = Compatible((VAPEyeLook)target);
             foreach (var group in EyeLookBuild.Fields.Select(f => f.group).Distinct()) {
-                var rows = EyeLookBuild.Fields.Where(f => f.group == group)
+                var rows = EyeLookBuild.Fields.Where(f => f.group == group && f.key != "vEaseL" && f.key != "vEaseR")
                     .Select(f => (name: EyeLookBuild.Used(f, kinds), f))
                     .Where(r => r.name != null)
                     .Select(r => (new[] { r.name, r.f.type, r.f.range }, r.name != r.f.name)).ToArray();
@@ -88,6 +160,7 @@ namespace VAP.Editor {
             bool previewing = preview != null && EyeLookPreview.Active && EyeLookPreview.Owner == c;
             if (preview != null && !previewing) {
                 preview = null;
+                testing = -1;
             }
             EditorGUILayout.Space();
             var header = EditorGUILayout.GetControlRect();
@@ -99,6 +172,7 @@ namespace VAP.Editor {
                     if (toggled && EyeLookPreview.Start(c, animator)) {
                         preview = new float[4];
                         limitedPreview = null;
+                        testing = -1;
                         previewing = true;
                     } else {
                         StopPreview();
@@ -151,7 +225,8 @@ namespace VAP.Editor {
                     }
                 }
             }
-            if (changed) {
+            if (changed || previewDirty) {
+                previewDirty = false;
                 var limited = Limited(limits, preview);
                 limitedPreview = limited;
                 var muscles = new System.Collections.Generic.List<(string, float)>();
@@ -165,6 +240,197 @@ namespace VAP.Editor {
                 EyeLookPreview.Apply(muscles);
             }
         }
+
+        static readonly GUIContent LeftLabel = new GUIContent("Left");
+        static readonly GUIContent RightLabel = new GUIContent("Right");
+
+        UnityEditorInternal.ReorderableList easeList;
+        bool easePreviewing;
+
+        void DrawVerticalEaseOut(VAPEyeLook c) {
+            var descriptor = VAPAvatar.Descriptor(c);
+            easePreviewing = preview != null && EyeLookPreview.Active && EyeLookPreview.Owner == c;
+            EditorGUILayout.Space();
+            serializedObject.Update();
+            var list = serializedObject.FindProperty(nameof(VAPEyeLook.verticalEaseOuts));
+            if (easeList == null || easeList.serializedProperty == null || easeList.serializedProperty.propertyPath != list.propertyPath || easeList.serializedProperty.serializedObject != serializedObject) {
+                easeList = new UnityEditorInternal.ReorderableList(serializedObject, list, true, false, true, false) {
+                    headerHeight = 2f,
+                    elementHeight = EditorGUIUtility.singleLineHeight + 4f,
+                };
+                easeList.drawElementCallback = (rect, index, active, focused) => DrawEaseEntry(rect, index, descriptor);
+                easeList.onAddCallback = l => {
+                    var array = l.serializedProperty;
+                    array.arraySize++;
+                    var entry = array.GetArrayElementAtIndex(array.arraySize - 1);
+                    entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.blendshape)).stringValue = "";
+                    entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.amount)).floatValue = 0f;
+                    entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.useLeft)).boolValue = true;
+                    entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.useRight)).boolValue = true;
+                    entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.left)).floatValue = -1f;
+                    entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.right)).floatValue = -1f;
+                };
+                easeList.onReorderCallback = l => testing = -1;
+            }
+            easeList.serializedProperty = list;
+            easeList.displayAdd = !easePreviewing;
+            easeRemove = -1;
+            easeList.DoLayoutList();
+            if (easeRemove >= 0 && easeRemove < list.arraySize) {
+                list.DeleteArrayElementAtIndex(easeRemove);
+                if (testing == easeRemove) {
+                    testing = -1;
+                } else if (testing > easeRemove) {
+                    testing--;
+                }
+            }
+            serializedObject.ApplyModifiedProperties();
+            if (!easePreviewing) {
+                return;
+            }
+            var entryData = testing >= 0 && testing < c.verticalEaseOuts.Count ? c.verticalEaseOuts[testing] : null;
+            string testShape = entryData != null && !string.IsNullOrEmpty(entryData.blendshape) ? entryData.blendshape : null;
+            float testLeft = entryData != null ? entryData.Left : 0f;
+            float testRight = entryData != null ? entryData.Right : 0f;
+            if (testShape != EyeLookPreview.TestShape || testShape != null && (testLeft != lastTestLeft || testRight != lastTestRight)) {
+                EyeLookPreview.Test(testShape, testLeft, testRight);
+                lastTestLeft = testLeft;
+                lastTestRight = testRight;
+                previewDirty = true;
+                Repaint();
+            }
+        }
+
+        int easeRemove = -1;
+        static GUIStyle sideLeft, sideRight;
+
+        static bool RightClick(Rect rect) {
+            var e = Event.current;
+            if (!rect.Contains(e.mousePosition)) {
+                return false;
+            }
+            if (e.type == EventType.MouseDown && e.button == 1) {
+                e.Use();
+                return true;
+            }
+            if (e.type == EventType.ContextClick || e.button == 1 && (e.type == EventType.MouseUp || e.type == EventType.MouseDrag)) {
+                e.Use();
+            }
+            return false;
+        }
+
+        void RehideWrapped() {
+            if (!(target is Component owner)) {
+                return;
+            }
+            var top = PrefabUtility.GetOutermostPrefabInstanceRoot(owner);
+            var root = top != null ? top : owner.gameObject;
+            WrappedToggles.Hide(root);
+            EditorApplication.delayCall += () => WrappedToggles.Hide(root);
+        }
+
+        void RevertMenu(SerializedProperty prop, int? delete) {
+            var menu = new GenericMenu();
+            VAPEditorGUI.AddApplyItems(menu, prop, delete.HasValue || !easePreviewing, RehideWrapped);
+            var revert = new GUIContent("Revert");
+            if (prop.prefabOverride && (delete.HasValue || !easePreviewing)) {
+                menu.AddItem(revert, false, () => {
+                    prop.serializedObject.Update();
+                    var current = prop.serializedObject.FindProperty(prop.propertyPath);
+                    if (current != null && current.prefabOverride) {
+                        PrefabUtility.RevertPropertyOverride(current, InteractionMode.UserAction);
+                        RehideWrapped();
+                    }
+                });
+            } else {
+                menu.AddDisabledItem(revert);
+            }
+            if (delete.HasValue && easePreviewing) {
+                menu.AddDisabledItem(new GUIContent("Delete"));
+            } else if (delete.HasValue) {
+                int index = delete.Value;
+                menu.AddItem(new GUIContent("Delete"), false, () => {
+                    serializedObject.Update();
+                    var array = serializedObject.FindProperty(nameof(VAPEyeLook.verticalEaseOuts));
+                    if (index < array.arraySize) {
+                        array.DeleteArrayElementAtIndex(index);
+                        serializedObject.ApplyModifiedProperties();
+                        if (testing == index) {
+                            testing = -1;
+                        } else if (testing > index) {
+                            testing--;
+                        }
+                    }
+                });
+            }
+            menu.ShowAsContext();
+        }
+
+        void DrawEaseEntry(Rect rect, int index, VRCAvatarDescriptor descriptor) {
+            var entry = easeList.serializedProperty.GetArrayElementAtIndex(index);
+            if (RightClick(new Rect(rect.x - 20f, rect.y, rect.width + 20f, rect.height))) {
+                RevertMenu(entry.Copy(), index);
+            }
+            var shape = entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.blendshape));
+            var amount = entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.amount));
+            var useLeft = entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.useLeft));
+            var useRight = entry.FindPropertyRelative(nameof(VAPEyeLook.VerticalEaseOut.useRight));
+            sideLeft ??= new GUIStyle(EditorStyles.miniButtonLeft);
+            sideRight ??= new GUIStyle(EditorStyles.miniButtonRight);
+            var row = new Rect(rect.x, rect.y + 2f, rect.width, EditorGUIUtility.singleLineHeight);
+            float x = row.x;
+            if (easePreviewing) {
+                bool on = testing == index;
+                bool now = EditorGUI.Toggle(new Rect(x, row.y, 18f, row.height), on);
+                if (now != on) {
+                    testing = now ? index : -1;
+                }
+                x += 20f;
+            }
+            var remover = new Rect(row.xMax - 20f, row.y, 20f, row.height);
+            float sliderWidth = Mathf.Max(90f, row.width * 0.32f);
+            var slider = new Rect(remover.x - sliderWidth - 4f, row.y, sliderWidth, row.height);
+            var rightButton = new Rect(slider.x - 26f, row.y, 22f, row.height);
+            var leftButton = new Rect(rightButton.x - 22f, row.y, 22f, row.height);
+            var search = new Rect(leftButton.x - 24f, row.y, 20f, row.height);
+            var field = new Rect(x, row.y, search.x - x - 2f, row.height);
+            EditorGUI.BeginProperty(field, GUIContent.none, shape);
+            VAPEditorGUI.StringField(field, shape);
+            EditorGUI.EndProperty();
+            if (GUI.Button(search, VAPParameterBehaviorsEditor.SearchContent, VAPParameterBehaviorsEditor.SearchStyle)) {
+                new VAPParameterBehaviorsEditor.BlendshapeSearch(VAPParameterBehaviorsEditor.AvatarBlendshapes(descriptor), VAPEditorGUI.Setter(shape)).Show(search);
+            }
+            bool l = useLeft.boolValue;
+            bool r = useRight.boolValue;
+            EditorGUI.BeginProperty(leftButton, GUIContent.none, useLeft);
+            bool pressLeft = GUI.Toggle(leftButton, l, "L", sideLeft) != l;
+            EditorGUI.EndProperty();
+            EditorGUI.BeginProperty(rightButton, GUIContent.none, useRight);
+            bool pressRight = GUI.Toggle(rightButton, r, "R", sideRight) != r;
+            EditorGUI.EndProperty();
+            if (pressLeft) {
+                (l, r) = Press(l, r);
+            } else if (pressRight) {
+                (r, l) = Press(r, l);
+            }
+            if (l != useLeft.boolValue) {
+                useLeft.boolValue = l;
+            }
+            if (r != useRight.boolValue) {
+                useRight.boolValue = r;
+            }
+            float labelWidth = EditorGUIUtility.labelWidth;
+            EditorGUIUtility.labelWidth = 0.01f;
+            EditorGUI.Slider(slider, amount, 0f, 1f, GUIContent.none);
+            EditorGUIUtility.labelWidth = labelWidth;
+            if (!easePreviewing && GUI.Button(remover, "-", EditorStyles.miniButton)) {
+                easeRemove = index;
+            }
+        }
+
+        static (bool pressed, bool other) Press(bool pressed, bool other) => pressed ? (false, true) : (true, other);
+
+        float lastTestLeft, lastTestRight;
 
         static float[] Limited((string name, float min, float max)[] limits, float[] values) {
             float Get(string name) {
@@ -246,17 +512,20 @@ namespace VAP.Editor {
                 return;
             }
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Eye Movement", EditorStyles.boldLabel);
+            var header = EditorGUILayout.GetControlRect();
+            EditorGUI.LabelField(header, "Eye Movement", EditorStyles.boldLabel);
+            var linkContent = new GUIContent("Edit on Avatar Descriptor");
+            float linkWidth = EditorStyles.linkLabel.CalcSize(linkContent).x;
+            if (EditorGUI.LinkButton(new Rect(header.xMax - linkWidth, header.y, linkWidth, header.height), linkContent)) {
+                EditorPrefs.SetBool("VRCSDK3_AvatarDescriptorEditor3_EyeLookFoldout", true);
+                EditorPrefs.SetBool("VRCSDK3_AvatarDescriptorEditor3_EyeLookFoldout_Movement", true);
+                Selection.activeGameObject = descriptor.gameObject;
+            }
             var movement = descriptor.customEyeLookSettings.eyeMovement;
             Table(new[] { "Setting", "Value" }, MovementColumns, new[] {
                 (new[] { "Eye Darting", $"{movement.excitement:0.0} (Calm 0, Excited 1)" }, false),
                 (new[] { "Eye Contact", $"{movement.confidence:0.0} (Shy 0, Confident 1)" }, false),
             }, false);
-            if (EditorGUILayout.LinkButton("Edit on Avatar Descriptor")) {
-                EditorPrefs.SetBool("VRCSDK3_AvatarDescriptorEditor3_EyeLookFoldout", true);
-                EditorPrefs.SetBool("VRCSDK3_AvatarDescriptorEditor3_EyeLookFoldout_Movement", true);
-                Selection.activeGameObject = descriptor.gameObject;
-            }
         }
 
         static float Angle(float value, float min, float max) => value >= 0f ? value * max : -value * min;
@@ -324,34 +593,78 @@ namespace VAP.Editor {
         static readonly string Deg = ((char)176).ToString();
 
         static GUIContent foundIcon;
+        static GUIStyle placeholderStyle;
 
-        static void Shapes(string header, string suffix, System.Collections.Generic.Dictionary<string, string[]> found) {
+        void DrawShapes(int start) {
+            if (target == null) {
+                return;
+            }
             foundIcon ??= new GUIContent(EditorGUIUtility.IconContent("TestPassed").image);
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField(header, EditorStyles.boldLabel);
-            foreach (string direction in new[] { "Up", "Down", "In", "Out" }) {
+            var c = (VAPEyeLook)target;
+            var shapes = Found(c);
+            var descriptor = VAPAvatar.Descriptor(c);
+            serializedObject.Update();
+            for (int row = 0; row < 4; row++) {
                 var rect = EditorGUILayout.GetControlRect();
                 float half = rect.width * 0.5f;
-                Shape(new Rect(rect.x, rect.y, half, rect.height), "EyeLook" + direction + "Left" + suffix, found);
-                Shape(new Rect(rect.x + half, rect.y, half, rect.height), "EyeLook" + direction + "Right" + suffix, found);
+                ShapeCell(new Rect(rect.x, rect.y, half - 4f, rect.height), start + row, shapes, descriptor);
+                ShapeCell(new Rect(rect.x + half + 4f, rect.y, half - 4f, rect.height), start + 4 + row, shapes, descriptor);
+            }
+            serializedObject.ApplyModifiedProperties();
+        }
+
+        void ShapeCell(Rect rect, int index, System.Collections.Generic.Dictionary<string, (string name, string[] paths)> shapes, VRCAvatarDescriptor descriptor) {
+            string defaultName = EyeLookBuild.BlendShapes[index];
+            var prop = serializedObject.FindProperty(EyeLookBuild.ShapeFields[index]);
+            if (RightClick(rect)) {
+                PropertyMenu(prop.Copy());
+            }
+            var entry = shapes[defaultName];
+            if (entry.paths.Length > 0) {
+                GUI.Label(new Rect(rect.x, rect.y + (rect.height - 16f) * 0.5f, 16f, 16f), new GUIContent(foundIcon.image, string.Join("\n", entry.paths)), GUIStyle.none);
+            }
+            var search = new Rect(rect.xMax - 20f, rect.y, 20f, rect.height);
+            var field = new Rect(rect.x + 20f, rect.y, search.x - rect.x - 22f, rect.height);
+            string control = "VAPEyeLookShape" + index;
+            var color = GUI.color;
+            if (entry.paths.Length == 0) {
+                GUI.color = new Color(color.r, color.g, color.b, color.a * 0.6f);
+            }
+            EditorGUI.BeginProperty(field, GUIContent.none, prop);
+            GUI.SetNextControlName(control);
+            VAPEditorGUI.StringField(field, prop);
+            EditorGUI.EndProperty();
+            GUI.color = color;
+            if (string.IsNullOrEmpty(prop.stringValue) && GUI.GetNameOfFocusedControl() != control && Event.current.type == EventType.Repaint) {
+                if (placeholderStyle == null) {
+                    placeholderStyle = new GUIStyle(EditorStyles.label) { padding = new RectOffset(3, 3, 0, 0) };
+                    var text = placeholderStyle.normal.textColor;
+                    placeholderStyle.normal.textColor = new Color(text.r, text.g, text.b, text.a * 0.5f);
+                }
+                placeholderStyle.Draw(field, new GUIContent(defaultName), false, false, false, false);
+            }
+            if (GUI.Button(search, VAPParameterBehaviorsEditor.SearchContent, VAPParameterBehaviorsEditor.SearchStyle)) {
+                new VAPParameterBehaviorsEditor.BlendshapeSearch(VAPParameterBehaviorsEditor.AvatarBlendshapes(descriptor), VAPEditorGUI.Setter(prop)).Show(search);
             }
         }
 
-        static GUIStyle missingStyle;
-
-        static void Shape(Rect rect, string shape, System.Collections.Generic.Dictionary<string, string[]> found) {
-            var label = new Rect(rect.x + 20f, rect.y, rect.width - 20f, rect.height);
-            if (found.TryGetValue(shape, out var paths) && paths.Length > 0) {
-                GUI.Label(new Rect(rect.x, rect.y + (rect.height - 16f) * 0.5f, 16f, 16f), foundIcon, GUIStyle.none);
-                EditorGUI.LabelField(label, new GUIContent(shape, string.Join("\n", paths)));
-                return;
+        void PropertyMenu(SerializedProperty prop) {
+            var menu = new GenericMenu();
+            VAPEditorGUI.AddApplyItems(menu, prop, true, RehideWrapped);
+            var revert = new GUIContent("Revert");
+            if (prop.prefabOverride) {
+                menu.AddItem(revert, false, () => {
+                    prop.serializedObject.Update();
+                    var current = prop.serializedObject.FindProperty(prop.propertyPath);
+                    if (current != null && current.prefabOverride) {
+                        PrefabUtility.RevertPropertyOverride(current, InteractionMode.UserAction);
+                        RehideWrapped();
+                    }
+                });
+            } else {
+                menu.AddDisabledItem(revert);
             }
-            if (missingStyle == null) {
-                missingStyle = new GUIStyle(EditorStyles.label);
-                var color = missingStyle.normal.textColor;
-                missingStyle.normal.textColor = new Color(color.r, color.g, color.b, color.a * 0.5f);
-            }
-            EditorGUI.LabelField(label, shape, missingStyle);
+            menu.ShowAsContext();
         }
     }
 }
