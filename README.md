@@ -21,6 +21,7 @@
   - [🧩 VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements)
   - [🧩 VRC Contact Smoothing & VRC PhysBone Smoothing](#-vrc-contact-smoothing--vrc-physbone-smoothing)
   - [🧩 VRC Eye Look](#-vrc-eye-look)
+  - [🧩 VRC Eye Look Deprecated Compatibility](#-vrc-eye-look-deprecated-compatibility)
   - [🧩 VRC Face Tracking BlendShape Set](#-vrc-face-tracking-blendshape-set)
   - [🧩 VRC Face Tracking BlendShape Set Hook](#-vrc-face-tracking-blendshape-set-hook)
   - [🧩 VRC Face Tracking Parameter Behaviors](#-vrc-face-tracking-parameter-behaviors)
@@ -447,7 +448,7 @@ Custom factors can be added in the **Frame Time** section, named after the param
 
 Handles the eye rotations and blinking, from both VRChat's simulated eye tracking and the user's own eye tracking. It also sets up the avatar descriptor's **Eye Look** and **Face Tracking** for you at build time.
 
-Older versions of VAP used two prefabs for this, **VAP Better Blink** and **VAP Eye Rotation**. If your avatar still has them, VRC Eye Look keeps their parameter names so your menus and animations keep working, and removes the old prefabs at build time.
+Older versions of VAP used two prefabs for this, **VAP Better Blink** and **VAP Eye Rotation**. If your menus and animations still use their parameter names, add **VRC Eye Look Deprecated Compatibility** so they keep working. Old copies of those prefabs are removed at build time.
 
 ### Instructions
 1. Add **VAP** > **VRC Eye Look** anywhere in the avatar.
@@ -455,9 +456,9 @@ Older versions of VAP used two prefabs for this, **VAP Better Blink** and **VAP 
 
 ### Compatibility Mode
 
-If an old prefab is anywhere on the avatar, the component says which one and switches only that prefab's parameters to their old names, so animations made for it keep working. If both are found, both apply. The old prefabs are still removed at build time.
+Add **VAP** > **VRC Eye Look Deprecated Compatibility** anywhere in the avatar to use the old parameter names. Turn on **VAP Better Blink**, **VAP Eye Rotation** or both, for the old prefabs your animations were made for. Each one only changes its own parameters.
 
-**Better Blink Prefab**
+**VAP Better Blink**
 
 | Name | Old Name |
 |-|-|
@@ -467,7 +468,7 @@ If an old prefab is anywhere on the avatar, the component says which one and swi
 
 It also adds the `VAP/BlinkLeft`, `VAP/BlinkRight`, `VAP/FT/EyeLidLeft` and `VAP/FT/EyeLidRight` outputs.
 
-**Eye Rotation Prefab**
+**VAP Eye Rotation**
 
 | Name | Old Name |
 |-|-|
@@ -475,7 +476,7 @@ It also adds the `VAP/BlinkLeft`, `VAP/BlinkRight`, `VAP/FT/EyeLidLeft` and `VAP
 
 It also adds the `VAP/FT/EyeLeftX`, `VAP/FT/EyeLeftY`, `VAP/FT/EyeRightX` and `VAP/FT/EyeRightY` outputs, with the same values as `VAP/EyeLeftX` and the other look outputs.
 
-The other names are the same in every mode.
+The other names stay the same.
 
 ### Behavior Parameters
 
@@ -522,6 +523,16 @@ VRC Eye Look also reads VRChat's `UserEyeTracking` to know when the user's own e
 | VAP/EyeRightY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
 | VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and Shut Lid Left without eye tracking. |
 | VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and Shut Lid Right without eye tracking. |
+
+## 🧩 VRC Eye Look Deprecated Compatibility
+
+Makes **VRC Eye Look** use the parameter names of the old **VAP Better Blink** and **VAP Eye Rotation** prefabs, so menus and animations made for them keep working.
+
+### Instructions
+1. Add **VAP** > **VRC Eye Look Deprecated Compatibility** anywhere in the avatar.
+2. Turn on **VAP Better Blink**, **VAP Eye Rotation** or both, for the old prefabs your animations were made for. Both are on by default.
+
+The names it changes are listed in [VRC Eye Look](#compatibility-mode).
 
 ## 🧩 VRC Face Tracking BlendShape Set
 

@@ -9,7 +9,6 @@ namespace VAP.Editor {
     [CustomEditor(typeof(VAPEyeLook))]
     public class VAPEyeLookEditor : UnityEditor.Editor {
         System.Collections.Generic.Dictionary<string, string[]> found;
-        (string label, OldPrefab kind)[] oldPrefabs;
         float[] preview;
         float[] limitedPreview;
 
@@ -33,25 +32,11 @@ namespace VAP.Editor {
 
         void ClearFound() {
             found = null;
-            oldPrefabs = null;
         }
 
-        (string label, OldPrefab kind)[] OldPrefabs(VAPEyeLook c) {
-            if (oldPrefabs == null) {
-                EyeLookOldPrefabSync.Sync(c);
-                var descriptor = VAPAvatar.Descriptor(c);
-                oldPrefabs = descriptor == null ? new (string, OldPrefab)[0] : EyeLookBuild.OldPrefabs(descriptor.gameObject)
-                    .Select(o => (o.go.name + " (" + Where(descriptor.transform, o.go.transform) + ")", o.kind)).ToArray();
-            }
-            return oldPrefabs;
-        }
-
-        static string Where(Transform root, Transform t) {
-            var parts = new System.Collections.Generic.List<string>();
-            for (var p = t.parent; p != null && p != root; p = p.parent) {
-                parts.Insert(0, p.name);
-            }
-            return parts.Count == 0 ? root.name : string.Join("/", parts);
+        static System.Collections.Generic.HashSet<OldPrefab> Compatible(VAPEyeLook c) {
+            var descriptor = VAPAvatar.Descriptor(c);
+            return EyeLookBuild.Compatible(descriptor != null ? descriptor.gameObject : null);
         }
 
         System.Collections.Generic.Dictionary<string, string[]> Found(VAPEyeLook c) {
@@ -70,13 +55,11 @@ namespace VAP.Editor {
                 return;
             }
             var c = (VAPEyeLook)target;
-            var old = OldPrefabs(c);
-            if (old.Length > 0) {
-                EditorGUILayout.HelpBox("Old prefabs found, using their old parameter names for compatibility:\n" +
-                    string.Join("\n", old.Select(o => o.label).Distinct()) +
-                    "\nThe old prefabs are removed at build.", MessageType.Warning);
+            var kinds = Compatible(c);
+            if (kinds.Count > 0) {
+                EditorGUILayout.HelpBox("The old parameter names are used for " + string.Join(" and ", kinds.OrderBy(k => k).Select(EyeLookBuild.Label)) +
+                    " because this avatar has a VRC Eye Look Deprecated Compatibility component.", MessageType.Warning);
             }
-            var kinds = old.Select(o => o.kind).ToList();
             DrawRotations(c);
             var shapes = Found(c);
             Shapes("EyeLook Blendshapes", "", shapes);
