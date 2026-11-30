@@ -1,4 +1,7 @@
-## Version 3.3.4
+## Version 3.4.1
+- Clamped eye rotation for diagonals.
+
+## Version 3.4.0
 - Deprecated Better Blink prefab & Eye Rotation prefab.
 - Added VRC Eye Look component.
 
