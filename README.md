@@ -520,14 +520,6 @@ VRC Eye Look also reads VRChat's `UserEyeTracking` to know when the user's own e
 | VAP/EyeRightY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
 | VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and Shut Lid Left without eye tracking. |
 | VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and Shut Lid Right without eye tracking. |
-| VAP/BlinkLeft | Float | 0 to 1 | 0 is open, 1 is fully shut. It's the left eyelid the other way around. Only added with the old Better Blink Prefab. |
-| VAP/BlinkRight | Float | 0 to 1 | 0 is open, 1 is fully shut. It's the right eyelid the other way around. Only added with the old Better Blink Prefab. |
-| VAP/FT/EyeLidLeft | Float | 0 to 1 | Same as VAP/EyeLidLeft. Only added with the old Better Blink Prefab. |
-| VAP/FT/EyeLidRight | Float | 0 to 1 | Same as VAP/EyeLidRight. Only added with the old Better Blink Prefab. |
-| VAP/FT/EyeLeftX | Float | -1 to 1 | Same as VAP/EyeLeftX. Only added with the old Eye Rotation Prefab. |
-| VAP/FT/EyeLeftY | Float | -1 to 1 | Same as VAP/EyeLeftY. Only added with the old Eye Rotation Prefab. |
-| VAP/FT/EyeRightX | Float | -1 to 1 | Same as VAP/EyeRightX. Only added with the old Eye Rotation Prefab. |
-| VAP/FT/EyeRightY | Float | -1 to 1 | Same as VAP/EyeRightY. Only added with the old Eye Rotation Prefab. |
 
 ## 🧩 VRC Face Tracking BlendShape Set
 
