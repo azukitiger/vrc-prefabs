@@ -8,8 +8,7 @@ using VRC.SDK3.Avatars.Components;
 namespace VAP.Editor {
     [CustomEditor(typeof(VAPEyeLook))]
     public class VAPEyeLookEditor : UnityEditor.Editor {
-        string[] found;
-        Mesh foundMesh;
+        System.Collections.Generic.Dictionary<string, string[]> found;
         (string label, OldPrefab kind)[] oldPrefabs;
         float[] preview;
         float[] limitedPreview;
@@ -55,14 +54,11 @@ namespace VAP.Editor {
             return parts.Count == 0 ? root.name : string.Join("/", parts);
         }
 
-        string[] Found(VAPEyeLook c) {
-            var descriptor = VAPAvatar.Descriptor(c);
-            var body = descriptor != null ? descriptor.transform.Find(EyeLookBuild.MeshPath) : null;
-            var renderer = body != null ? body.GetComponent<SkinnedMeshRenderer>() : null;
-            var mesh = renderer != null ? renderer.sharedMesh : null;
-            if (found == null && mesh != null || mesh != foundMesh) {
-                foundMesh = mesh;
-                found = mesh == null ? null : EyeLookBuild.BlendShapes.Where(n => mesh.GetBlendShapeIndex(n) >= 0).ToArray();
+        System.Collections.Generic.Dictionary<string, string[]> Found(VAPEyeLook c) {
+            if (found == null) {
+                var descriptor = VAPAvatar.Descriptor(c);
+                var meshes = descriptor != null ? EyeLookBuild.ShapeMeshes(descriptor.gameObject) : new System.Collections.Generic.List<(string path, Mesh mesh)>();
+                found = EyeLookBuild.BlendShapes.ToDictionary(shape => shape, shape => meshes.Where(m => m.mesh.GetBlendShapeIndex(shape) >= 0).Select(m => m.path).ToArray());
             }
             return found;
         }
@@ -82,6 +78,10 @@ namespace VAP.Editor {
             }
             var kinds = old.Select(o => o.kind).ToList();
             DrawRotations(c);
+            var shapes = Found(c);
+            Shapes("EyeLook Blendshapes", "", shapes);
+            Shapes("EyeRotate Blendshapes", "Rotate", shapes);
+            DrawMovement(VAPAvatar.Descriptor(c));
             foreach (var group in EyeLookBuild.Fields.Select(f => f.group).Distinct()) {
                 var rows = EyeLookBuild.Fields.Where(f => f.group == group)
                     .Select(f => (name: EyeLookBuild.Used(f, kinds), f))
@@ -90,11 +90,6 @@ namespace VAP.Editor {
                 EditorGUILayout.Space();
                 EditorGUILayout.LabelField(group, EditorStyles.boldLabel);
                 Table(new[] { "Parameter", "Type", "Range" }, ParameterColumns, rows, true);
-            }
-            var shapes = Found(c);
-            if (shapes != null) {
-                Shapes("EyeLook Blendshapes", "", shapes);
-                Shapes("EyeRotate Blendshapes", "Rotate", shapes);
             }
         }
 
@@ -136,6 +131,17 @@ namespace VAP.Editor {
                 : EyeLimits(avatar, HumanBodyBones.LeftEye).Concat(EyeLimits(avatar, HumanBodyBones.RightEye))).ToArray();
             if (!previewing) {
                 Table(new[] { "Muscle", "Range" }, RotationColumns, limits.Select(l => (new[] { l.name, $"{l.min:0.#}{Deg} to {l.max:0.#}{Deg}" }, false)).ToArray(), false);
+                if (fromDescriptor) {
+                    EditorGUILayout.HelpBox("The eye rotations are using the avatar descriptor's eye bones and rotation states. Click the button below to go back to the rig's eye rotations.", MessageType.Info);
+                    if (GUILayout.Button("Use Rig Eye Rotations")) {
+                        UseRig(descriptor);
+                    }
+                } else if (human) {
+                    EditorGUILayout.HelpBox("To set custom eye rotations, set the avatar's eye bones and their rotation states.", MessageType.Info);
+                    if (GUILayout.Button("Set Up Custom Eye Rotations")) {
+                        SetUpCustom(descriptor, animator);
+                    }
+                }
                 return;
             }
             var rig = human ? EyeLimits(avatar, HumanBodyBones.LeftEye).Concat(EyeLimits(avatar, HumanBodyBones.RightEye)).ToArray() : limits;
@@ -201,6 +207,73 @@ namespace VAP.Editor {
                 }
             }
             return result;
+        }
+
+        static readonly string[] EyeLookFoldouts = {
+            "VRCSDK3_AvatarDescriptorEditor3_EyeLookFoldout",
+            "VRCSDK3_AvatarDescriptorEditor3_EyeTransformFoldout",
+            "VRCSDK3_AvatarDescriptorEditor3_EyeRotationFoldout",
+        };
+
+        void SetUpCustom(VRCAvatarDescriptor descriptor, Animator animator) {
+            StopPreview();
+            var states = EyeLookPreview.RigStates(animator);
+            Undo.RecordObject(descriptor, "Set Up Custom Eye Rotations");
+            var settings = descriptor.customEyeLookSettings;
+            settings.leftEye = animator.GetBoneTransform(HumanBodyBones.LeftEye);
+            settings.rightEye = animator.GetBoneTransform(HumanBodyBones.RightEye);
+            settings.eyeGazeMode = VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.Both;
+            VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations State(int i) =>
+                new VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations { linked = false, left = states[i].left, right = states[i].right };
+            var current = new[] { settings.eyesLookingStraight, settings.eyesLookingUp, settings.eyesLookingDown, settings.eyesLookingLeft, settings.eyesLookingRight };
+            if (current.All(r => r == null || Zero(r.left) && Zero(r.right))) {
+                settings.eyesLookingStraight = State(0);
+                settings.eyesLookingUp = State(1);
+                settings.eyesLookingDown = State(2);
+                settings.eyesLookingLeft = State(3);
+                settings.eyesLookingRight = State(4);
+            }
+            descriptor.customEyeLookSettings = settings;
+            descriptor.enableEyeLook = true;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(descriptor);
+            foreach (var key in EyeLookFoldouts) {
+                EditorPrefs.SetBool(key, true);
+            }
+            Selection.activeGameObject = descriptor.gameObject;
+        }
+
+        static bool Zero(Quaternion q) =>
+            q.x == 0f && q.y == 0f && q.z == 0f && (q.w == 0f || q.w == 1f || q.w == -1f);
+
+        void UseRig(VRCAvatarDescriptor descriptor) {
+            StopPreview();
+            Undo.RecordObject(descriptor, "Use Rig Eye Rotations");
+            var settings = descriptor.customEyeLookSettings;
+            settings.leftEye = null;
+            settings.rightEye = null;
+            settings.eyeGazeMode = VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.FaceTracking;
+            descriptor.customEyeLookSettings = settings;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(descriptor);
+        }
+
+        static readonly float[] MovementColumns = { 0.45f, 0.55f };
+
+        static void DrawMovement(VRCAvatarDescriptor descriptor) {
+            if (descriptor == null) {
+                return;
+            }
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Eye Movement", EditorStyles.boldLabel);
+            var movement = descriptor.customEyeLookSettings.eyeMovement;
+            Table(new[] { "Setting", "Value" }, MovementColumns, new[] {
+                (new[] { "Eye Darting", $"{movement.excitement:0.0} (Calm 0, Excited 1)" }, false),
+                (new[] { "Eye Contact", $"{movement.confidence:0.0} (Shy 0, Confident 1)" }, false),
+            }, false);
+            if (EditorGUILayout.LinkButton("Edit on Avatar Descriptor")) {
+                EditorPrefs.SetBool("VRCSDK3_AvatarDescriptorEditor3_EyeLookFoldout", true);
+                EditorPrefs.SetBool("VRCSDK3_AvatarDescriptorEditor3_EyeLookFoldout_Movement", true);
+                Selection.activeGameObject = descriptor.gameObject;
+            }
         }
 
         static float Angle(float value, float min, float max) => value >= 0f ? value * max : -value * min;
@@ -269,7 +342,7 @@ namespace VAP.Editor {
 
         static GUIContent foundIcon;
 
-        static void Shapes(string header, string suffix, string[] found) {
+        static void Shapes(string header, string suffix, System.Collections.Generic.Dictionary<string, string[]> found) {
             foundIcon ??= new GUIContent(EditorGUIUtility.IconContent("TestPassed").image);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField(header, EditorStyles.boldLabel);
@@ -283,11 +356,11 @@ namespace VAP.Editor {
 
         static GUIStyle missingStyle;
 
-        static void Shape(Rect rect, string shape, string[] found) {
+        static void Shape(Rect rect, string shape, System.Collections.Generic.Dictionary<string, string[]> found) {
             var label = new Rect(rect.x + 20f, rect.y, rect.width - 20f, rect.height);
-            if (found.Contains(shape)) {
+            if (found.TryGetValue(shape, out var paths) && paths.Length > 0) {
                 GUI.Label(new Rect(rect.x, rect.y + (rect.height - 16f) * 0.5f, 16f, 16f), foundIcon, GUIStyle.none);
-                EditorGUI.LabelField(label, shape);
+                EditorGUI.LabelField(label, new GUIContent(shape, string.Join("\n", paths)));
                 return;
             }
             if (missingStyle == null) {

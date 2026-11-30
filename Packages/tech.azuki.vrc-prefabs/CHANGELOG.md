@@ -1,3 +1,6 @@
+## Version 3.4.2
+- Improve VRC Eye Look component.
+
 ## Version 3.4.1
 - Clamped eye rotation for diagonals.
 

@@ -23,7 +23,6 @@ namespace VAP.Editor {
         const string Log = "[VAP VRC Eye Look] ";
         internal const float Open = 0.75f;
         internal const float Closed = 0f;
-        internal const string MeshPath = "Body";
         internal static readonly string[] BlendShapes = {
             "EyeLookUpLeft", "EyeLookDownLeft", "EyeLookInLeft", "EyeLookOutLeft",
             "EyeLookUpRight", "EyeLookDownRight", "EyeLookInRight", "EyeLookOutRight",
@@ -247,7 +246,7 @@ namespace VAP.Editor {
                 descriptor.customEyeLookSettings = settings;
             }
 
-            string meshPath = MeshPath;
+            var meshes = ShapeMeshes(avatarRoot);
 
             var behaviors = c.gameObject.AddComponent<VAPParameterBehaviors>();
             behaviors.generateCorrectives = false;
@@ -260,7 +259,7 @@ namespace VAP.Editor {
             };
 
             var made = new List<Object>();
-            var builder = new Builder(n, meshPath, made);
+            var builder = new Builder(n, meshes, made);
             if (limits != null) {
                 ApplyLimits(avatarRoot, limits, saveAsset, c);
             }
@@ -372,11 +371,17 @@ namespace VAP.Editor {
                       string.Join(", ", limits.Select(l => $"{l.muscle} {l.min:0.#} to {l.max:0.#}")) + ".", c);
         }
 
-        internal static AnimatorController PreviewShapes(List<Object> made, out string[] raw, out string[] looks) {
+        internal static List<(string path, Mesh mesh)> ShapeMeshes(GameObject root) =>
+            root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(r => r.sharedMesh != null && BlendShapes.Any(b => r.sharedMesh.GetBlendShapeIndex(b) >= 0))
+                .Select(r => (AnimationUtility.CalculateTransformPath(r.transform, root.transform), r.sharedMesh))
+                .ToList();
+
+        internal static AnimatorController PreviewShapes(List<Object> made, List<(string path, Mesh mesh)> meshes, out string[] raw, out string[] looks) {
             var n = Resolve(new OldPrefab[0]);
             raw = new[] { n.rLX, n.rLY, n.rRX, n.rRY };
             looks = new[] { n.oLX, n.oLY, n.oRX, n.oRY };
-            return new Builder(n, MeshPath, made).PreviewShapes();
+            return new Builder(n, meshes, made).PreviewShapes();
         }
 
         static VRCAvatarDescriptor.FaceTrackingParameterBehavior Behavior(string output, string expression) => new VRCAvatarDescriptor.FaceTrackingParameterBehavior {
@@ -417,13 +422,13 @@ namespace VAP.Editor {
 
         class Builder {
             readonly Names n;
-            readonly string mesh;
+            readonly List<(string path, Mesh mesh)> meshes;
             readonly List<Object> made;
             readonly Motion none;
 
-            internal Builder(Names n, string mesh, List<Object> made) {
+            internal Builder(Names n, List<(string path, Mesh mesh)> meshes, List<Object> made) {
                 this.n = n;
-                this.mesh = mesh;
+                this.meshes = meshes;
                 this.made = made;
                 none = AssetDatabase.LoadAssetAtPath<AnimationClip>(SingleFramePath);
             }
@@ -461,7 +466,7 @@ namespace VAP.Editor {
             }
 
             AnimationClip Shape(params (string shape, float value)[] values) =>
-                Clip(string.Join(" + ", values.Select(v => v.shape)), values.Select(v => (mesh, typeof(SkinnedMeshRenderer), "blendShape." + v.shape, v.value)).ToArray());
+                Clip(string.Join(" + ", values.Select(v => v.shape)), values.SelectMany(v => meshes.Where(m => m.mesh.GetBlendShapeIndex(v.shape) >= 0).Select(m => (m.path, typeof(SkinnedMeshRenderer), "blendShape." + v.shape, v.value))).ToArray());
 
             AnimationClip Muscle(params (string muscle, float value)[] values) =>
                 Clip(string.Join(" + ", values.Select(v => v.muscle + " " + v.value)), values.Select(v => ("", typeof(Animator), v.muscle, v.value)).ToArray());
