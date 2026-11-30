@@ -287,5 +287,14 @@ namespace VAP.Editor {
             SceneView.RepaintAll();
         }
     }
+
+    internal class EyeLookBuildRequested : VRC.SDKBase.Editor.BuildPipeline.IVRCSDKBuildRequestedCallback {
+        public int callbackOrder => -1000;
+
+        public bool OnBuildRequested(VRC.SDKBase.Editor.BuildPipeline.VRCSDKRequestedBuildType requestedBuildType) {
+            EyeLookPreview.Stop();
+            return true;
+        }
+    }
 }
 #endif

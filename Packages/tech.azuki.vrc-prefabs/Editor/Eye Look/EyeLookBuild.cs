@@ -40,16 +40,6 @@ namespace VAP.Editor {
             { "d6a52cd9c9e0546459ac30f22aea6637", OldPrefab.EyeRotation },
         };
 
-        static readonly Dictionary<string, OldPrefab> OldPrefabAssets = new Dictionary<string, OldPrefab> {
-            { "403e388ac974f8c49a7f6e20989139b4", OldPrefab.BetterBlink },
-            { "e0d932ed363f7c846819c708794eda5c", OldPrefab.EyeRotation },
-        };
-
-        internal static readonly Dictionary<OldPrefab, string> OldChanges = new Dictionary<OldPrefab, string> {
-            { OldPrefab.BetterBlink, "old blink names, adds VAP/BlinkLeft, VAP/BlinkRight, VAP/FT/EyeLidLeft and VAP/FT/EyeLidRight" },
-            { OldPrefab.EyeRotation, "old eye rotation names, adds VAP/FT/EyeLeftX, EyeLeftY, EyeRightX and EyeRightY" },
-        };
-
         const OldPrefab Blink = OldPrefab.BetterBlink;
         const OldPrefab Rotation = OldPrefab.EyeRotation;
 
@@ -145,12 +135,6 @@ namespace VAP.Editor {
             foreach (var t in avatarRoot.GetComponentsInChildren<Transform>(true)) {
                 var go = t.gameObject;
                 var kinds = new HashSet<OldPrefab>();
-                if (PrefabUtility.IsAnyPrefabInstanceRoot(go)) {
-                    var source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(go);
-                    if (source != null && OldPrefabAssets.TryGetValue(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(source)), out var kind)) {
-                        kinds.Add(kind);
-                    }
-                }
                 if (vfType != null) {
                     foreach (var vf in go.GetComponents(vfType)) {
                         kinds.UnionWith(OldVRCFury(vf));
@@ -163,7 +147,29 @@ namespace VAP.Editor {
             return found;
         }
 
+        internal static string Label(OldPrefab kind) => kind == OldPrefab.BetterBlink ? "VAP Better Blink" : "VAP Eye Rotation";
+
+        internal static HashSet<OldPrefab> Compatible(GameObject avatarRoot) {
+            var kinds = new HashSet<OldPrefab>();
+            if (avatarRoot == null) {
+                return kinds;
+            }
+            foreach (var x in avatarRoot.GetComponentsInChildren<VAPEyeLookDeprecatedCompatibility>(true)) {
+                if (x.betterBlink) {
+                    kinds.Add(OldPrefab.BetterBlink);
+                }
+                if (x.eyeRotation) {
+                    kinds.Add(OldPrefab.EyeRotation);
+                }
+            }
+            return kinds;
+        }
+
         internal static void Process(GameObject avatarRoot, Action<Object> saveAsset) {
+            var oldKinds = Compatible(avatarRoot);
+            foreach (var x in avatarRoot.GetComponentsInChildren<VAPEyeLookDeprecatedCompatibility>(true)) {
+                Object.DestroyImmediate(x);
+            }
             var all = VAPAvatar.RootFirst(avatarRoot.GetComponentsInChildren<VAPEyeLook>(true)).ToList();
             if (all.Count == 0) {
                 return;
@@ -174,21 +180,7 @@ namespace VAP.Editor {
                 Debug.LogWarning(Log + $"{other.name}: only one VRC Eye Look is used per avatar; skipped.", other);
             }
 
-            var oldPrefabs = OldPrefabs(avatarRoot);
-            var oldKinds = new HashSet<OldPrefab>(oldPrefabs.Select(o => o.kind));
-            if (all.Any(x => x.oldBetterBlink)) {
-                oldKinds.Add(OldPrefab.BetterBlink);
-            }
-            if (all.Any(x => x.oldEyeRotation)) {
-                oldKinds.Add(OldPrefab.EyeRotation);
-            }
-            var oldObjects = oldPrefabs.Select(o => o.go).ToList();
-            foreach (var path in all.SelectMany(x => x.oldPrefabPaths ?? new string[0])) {
-                var t = avatarRoot.transform.Find(path);
-                if (t != null && t != avatarRoot.transform) {
-                    oldObjects.Add(t.gameObject);
-                }
-            }
+            var oldObjects = OldPrefabs(avatarRoot).Select(o => o.go).ToList();
             var oldType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
             foreach (var go in oldObjects.Distinct().ToList()) {
                 Debug.Log(Log + $"Removed the old \"{go.name}\" prefab; VRC Eye Look replaces it.", c);
@@ -219,8 +211,8 @@ namespace VAP.Editor {
             }
 
             var n = Resolve(oldKinds);
-            foreach (var kind in oldKinds.OrderBy(k => k)) {
-                Debug.Log(Log + $"Old {kind} prefab found: {OldChanges[kind]}.", c);
+            if (oldKinds.Count > 0) {
+                Debug.Log(Log + "VRC Eye Look Deprecated Compatibility found, so the old parameter names are used for " + string.Join(" and ", oldKinds.OrderBy(k => k).Select(Label)) + ".", c);
             }
             var root = avatarRoot.transform;
             var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();

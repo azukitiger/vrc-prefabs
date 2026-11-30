@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1135667359714693771}
   - component: {fileID: 1842785466697139697}
+  - component: {fileID: 2136194310227700095}
   m_Layer: 0
   m_Name: VAP Eye Rotation
   m_TagString: Untagged
@@ -44,3 +45,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a21bb732bdf61c44a99dc0c7348ece3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &2136194310227700095
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 389554146889344805}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07a761e8cb6696047b054bbe1d8f6e17, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  betterBlink: 0
+  eyeRotation: 1
