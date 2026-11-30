@@ -489,6 +489,8 @@ These are made for you.
 | EyeLidLeftForward | Float | `(1 - EyeClosedLeft) * 0.75 + EyeWideLeft * 0.25` |
 | EyeLidRightForward | Float | `(1 - EyeClosedRight) * 0.75 + EyeWideRight * 0.25` |
 
+After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.
+
 ### Expression Parameters Inputs
 
 | Property | Type | Range | Values |

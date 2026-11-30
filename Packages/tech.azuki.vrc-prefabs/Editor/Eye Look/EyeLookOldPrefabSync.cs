@@ -70,6 +70,7 @@ namespace VAP.Editor {
         public int callbackOrder => -1000;
 
         public bool OnBuildRequested(VRCSDKRequestedBuildType requestedBuildType) {
+            EyeLookPreview.Stop();
             EyeLookOldPrefabSync.SyncAll();
             return true;
         }

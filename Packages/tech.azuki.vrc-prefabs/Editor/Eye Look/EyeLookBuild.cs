@@ -87,6 +87,7 @@ namespace VAP.Editor {
 
         class Names {
             internal string bLX, bRX, bY, bLidL, bLidR;
+            internal string rLX, rLY, rRX, rRY;
             internal string track, sens, derp, blink, overL, overR, easeL, easeR, vEaseL, vEaseR;
             internal string oLX, oLY, oRX, oRY, oLidL, oLidR;
             internal string blinkL, blinkR;
@@ -97,6 +98,10 @@ namespace VAP.Editor {
             bLX = "EyeLeftXForward",
             bRX = "EyeRightXForward",
             bY = "EyeYForward",
+            rLX = "Driver/EyeLeftX",
+            rLY = "Driver/EyeLeftY",
+            rRX = "Driver/EyeRightX",
+            rRY = "Driver/EyeRightY",
             bLidL = "EyeLidLeftForward",
             bLidR = "EyeLidRightForward",
             track = "UserEyeTracking",
@@ -165,6 +170,7 @@ namespace VAP.Editor {
                 return;
             }
             var c = all[0];
+            EyeLookPreview.RestoreInto(avatarRoot);
             foreach (var other in all.Skip(1)) {
                 Debug.LogWarning(Log + $"{other.name}: only one VRC Eye Look is used per avatar; skipped.", other);
             }
@@ -366,6 +372,13 @@ namespace VAP.Editor {
                       string.Join(", ", limits.Select(l => $"{l.muscle} {l.min:0.#} to {l.max:0.#}")) + ".", c);
         }
 
+        internal static AnimatorController PreviewShapes(List<Object> made, out string[] raw, out string[] looks) {
+            var n = Resolve(new OldPrefab[0]);
+            raw = new[] { n.rLX, n.rLY, n.rRX, n.rRY };
+            looks = new[] { n.oLX, n.oLY, n.oRX, n.oRY };
+            return new Builder(n, MeshPath, made).PreviewShapes();
+        }
+
         static VRCAvatarDescriptor.FaceTrackingParameterBehavior Behavior(string output, string expression) => new VRCAvatarDescriptor.FaceTrackingParameterBehavior {
             targetMode = VRCAvatarDescriptor.ParameterBehaviorTargetMode.ForwardToAnimator,
             outputParameterName = output,
@@ -483,11 +496,11 @@ namespace VAP.Editor {
             }
 
             Motion[] LookMotions() {
-                var leftX = Line("Eye Left X", n.bLX, (-1f, Aap((n.oLX, -1f))), (1f, Aap((n.oLX, 1f))));
+                var leftX = Line("Eye Left X", n.bLX, (-1f, Aap((n.rLX, -1f))), (1f, Aap((n.rLX, 1f))));
                 var rightX = Line("Eye Right X", n.track,
-                    (0f, Line("Eye Right X Copy", n.bLX, (-1f, Aap((n.oRX, -1f))), (1f, Aap((n.oRX, 1f))))),
-                    (1f, Line("Eye Right X Tracked", n.bRX, (-1f, Aap((n.oRX, -1f))), (1f, Aap((n.oRX, 1f))))));
-                var y = Line("Eye Y", n.bY, (-1f, Aap((n.oLY, -1f), (n.oRY, -1f))), (1f, Aap((n.oLY, 1f), (n.oRY, 1f))));
+                    (0f, Line("Eye Right X Copy", n.bLX, (-1f, Aap((n.rRX, -1f))), (1f, Aap((n.rRX, 1f))))),
+                    (1f, Line("Eye Right X Tracked", n.bRX, (-1f, Aap((n.rRX, -1f))), (1f, Aap((n.rRX, 1f))))));
+                var y = Line("Eye Y", n.bY, (-1f, Aap((n.rLY, -1f), (n.rRY, -1f))), (1f, Aap((n.rLY, 1f), (n.rRY, 1f))));
                 return new Motion[] { leftX, rightX, y };
             }
 
@@ -495,14 +508,32 @@ namespace VAP.Editor {
                 var normal = Direct("Eye Rotation", LookMotions().Append(
                     Plane("Double Sensitivity", n.track, n.sens, (0f, 0f, null), (1f, 0f, null), (0f, 1f, null), (1f, 1f, Direct("Double", LookMotions())))).ToArray());
                 var derp = Direct("Derp",
-                    Line("Eye Left X", n.bLX, (-1f, Aap((n.oLX, -1f))), (4f, Aap((n.oLX, 1f)))),
-                    Line("Eye Right X", n.bRX, (-4f, Aap((n.oRX, -1f))), (1f, Aap((n.oRX, 1f)))),
-                    Line("Eye Left Y", n.bY, (-1.25f, Aap((n.oLY, -1f))), (1f, Aap((n.oLY, 1f)))),
-                    Line("Eye Right Y", n.bY, (-1f, Aap((n.oRY, -1f))), (1.25f, Aap((n.oRY, 1f)))));
+                    Line("Eye Left X", n.bLX, (-1f, Aap((n.rLX, -1f))), (4f, Aap((n.rLX, 1f)))),
+                    Line("Eye Right X", n.bRX, (-4f, Aap((n.rRX, -1f))), (1f, Aap((n.rRX, 1f)))),
+                    Line("Eye Left Y", n.bY, (-1.25f, Aap((n.rLY, -1f))), (1f, Aap((n.rLY, 1f)))),
+                    Line("Eye Right Y", n.bY, (-1f, Aap((n.rRY, -1f))), (1.25f, Aap((n.rRY, 1f)))));
                 return Line("Derp Rotation", n.derp, (0f, normal), (1f, derp));
             }
 
-            AnimationClip Reset() => Aap((n.oLX, 0f), (n.oRX, 0f), (n.oLY, 0f), (n.oRY, 0f));
+            internal const int LimitDirections = 16;
+
+            Motion[] LimitTrees() => new Motion[] { LimitTree("Eye Left Limit", n.rLX, n.rLY, n.oLX, n.oLY), LimitTree("Eye Right Limit", n.rRX, n.rRY, n.oRX, n.oRY) };
+
+            BlendTree LimitTree(string name, string x, string y, string outX, string outY) {
+                var tree = Tree(name, BlendTreeType.SimpleDirectional2D, x, y);
+                var children = new List<ChildMotion> { new ChildMotion { position = Vector2.zero, motion = Aap((outX, 0f), (outY, 0f)), timeScale = 1f, directBlendParameter = Weight } };
+                for (int i = 0; i < LimitDirections; i++) {
+                    float angle = i * Mathf.PI * 2f / LimitDirections;
+                    var point = new Vector2(Round(Mathf.Cos(angle)), Round(Mathf.Sin(angle)));
+                    children.Add(new ChildMotion { position = point, motion = Aap((outX, point.x), (outY, point.y)), timeScale = 1f, directBlendParameter = Weight });
+                }
+                tree.children = children.ToArray();
+                return tree;
+            }
+
+            static float Round(float v) => Mathf.Round(v * 10000f) / 10000f;
+
+            AnimationClip Reset() => Aap((n.rLX, 0f), (n.rRX, 0f), (n.rLY, 0f), (n.rRY, 0f));
 
             AnimatorController Controller(string name, params (string parameter, AnimatorControllerParameterType type, float value)[] parameters) {
                 var controller = Made(new AnimatorController { name = name });
@@ -614,32 +645,38 @@ namespace VAP.Editor {
                         Line(name + " Horizontal", x, (-1f, Shape((minus, 100f))), (0f, null), (1f, Shape((plus, 100f)))))),
                     (1f, null));
 
+            Motion[] ShapeTrees() => new Motion[] {
+                Direct("Left Eye Rotate",
+                    Line("Left Eye Rotate Horizontal", n.oLX, (-1f, Shape(("EyeLookOutLeftRotate", 100f))), (0f, null), (1f, Shape(("EyeLookInLeftRotate", 100f)))),
+                    Line("Left Eye Rotate Vertical", n.oLY, (-1f, Shape(("EyeLookDownLeftRotate", 100f))), (0f, null), (1f, Shape(("EyeLookUpLeftRotate", 100f))))),
+                Direct("Right Eye Rotate",
+                    Line("Right Eye Rotate Horizontal", n.oRX, (-1f, Shape(("EyeLookInRightRotate", 100f))), (0f, null), (1f, Shape(("EyeLookOutRightRotate", 100f)))),
+                    Line("Right Eye Rotate Vertical", n.oRY, (-1f, Shape(("EyeLookDownRightRotate", 100f))), (0f, null), (1f, Shape(("EyeLookUpRightRotate", 100f))))),
+                EaseOut("Eye Look Left", n.easeL, n.vEaseL, n.oLX, n.oLY, "EyeLookDownLeft", "EyeLookUpLeft", "EyeLookOutLeft", "EyeLookInLeft"),
+                EaseOut("Eye Look Right", n.easeR, n.vEaseR, n.oRX, n.oRY, "EyeLookDownRight", "EyeLookUpRight", "EyeLookInRight", "EyeLookOutRight"),
+            };
+
             internal AnimatorController Fx() {
-                var trees = new List<Motion> {
-                    Reset(),
-                    DerpTree(),
-                    Plane("Left Eye Rotate", n.oLX, n.oLY,
-                        (0f, 0f, null), (1f, 0f, Shape(("EyeLookInLeftRotate", 100f))), (0f, 1f, Shape(("EyeLookUpLeftRotate", 100f))),
-                        (1f, 1f, Shape(("EyeLookUpLeftRotate", 70f), ("EyeLookInLeftRotate", 70f))), (1f, -1f, Shape(("EyeLookDownLeftRotate", 70f), ("EyeLookInLeftRotate", 70f))),
-                        (-1f, 0f, Shape(("EyeLookOutLeftRotate", 100f))), (0f, -1f, Shape(("EyeLookDownLeftRotate", 100f))),
-                        (-1f, -1f, Shape(("EyeLookDownLeftRotate", 70f), ("EyeLookOutLeftRotate", 70f))), (-1f, 1f, Shape(("EyeLookUpLeftRotate", 70f), ("EyeLookOutLeftRotate", 70f)))),
-                    Plane("Right Eye Rotate", n.oRX, n.oRY,
-                        (0f, 0f, null), (1f, 0f, Shape(("EyeLookOutRightRotate", 100f))), (0f, 1f, Shape(("EyeLookUpRightRotate", 100f))),
-                        (1f, 1f, Shape(("EyeLookUpRightRotate", 70f), ("EyeLookOutRightRotate", 70f))), (1f, -1f, Shape(("EyeLookDownRightRotate", 70f), ("EyeLookOutRightRotate", 70f))),
-                        (-1f, 0f, Shape(("EyeLookInRightRotate", 100f))), (0f, -1f, Shape(("EyeLookDownRightRotate", 100f))),
-                        (-1f, -1f, Shape(("EyeLookDownRightRotate", 70f), ("EyeLookInRightRotate", 70f))), (-1f, 1f, Shape(("EyeLookUpRightRotate", 70f), ("EyeLookInRightRotate", 70f)))),
-                    EaseOut("Eye Look Left", n.easeL, n.vEaseL, n.oLX, n.oLY, "EyeLookDownLeft", "EyeLookUpLeft", "EyeLookOutLeft", "EyeLookInLeft"),
-                    EaseOut("Eye Look Right", n.easeR, n.vEaseR, n.oRX, n.oRY, "EyeLookDownRight", "EyeLookUpRight", "EyeLookInRight", "EyeLookOutRight"),
-                };
+                var trees = new List<Motion> { Reset(), DerpTree() };
+                trees.AddRange(LimitTrees());
+                trees.AddRange(ShapeTrees());
                 var controller = Controller("VAP Eye Look FX", Parameters(true));
                 controller.layers = new[] { BlinkLayer(), Layer("VAP Eye Look", Direct("VAP Eye Look", trees.ToArray())) };
                 return controller;
             }
 
+            internal AnimatorController PreviewShapes() {
+                var controller = Controller("VAP Eye Look Preview",
+                    F(Weight, 1f), F(n.rLX), F(n.rLY), F(n.rRX), F(n.rRY), F(n.oLX), F(n.oLY), F(n.oRX), F(n.oRY), F(n.easeL), F(n.easeR), F(n.vEaseL), F(n.vEaseR));
+                controller.layers = new[] { Layer("VAP Eye Look Preview", Direct("VAP Eye Look Preview", LimitTrees().Concat(ShapeTrees()).ToArray())) };
+                return controller;
+            }
+
             internal AnimatorController Additive() {
                 var controller = Controller("VAP Eye Look Additive", Parameters(false));
+                var limits = LimitTrees();
                 controller.layers = new[] {
-                    Layer("VAP Eye Look Additive", Direct("VAP Eye Look Additive", Reset(), DerpTree(),
+                    Layer("VAP Eye Look Additive", Direct("VAP Eye Look Additive", Reset(), DerpTree(), limits[0], limits[1],
                         Plane("Eye Left Rotation", n.oLX, n.oLY,
                             (0f, 0f, Muscle(("Left Eye In-Out", 0f), ("Left Eye Down-Up", 0f))), (-1f, 0f, Muscle(("Left Eye In-Out", 1f))), (1f, 0f, Muscle(("Left Eye In-Out", -1f))),
                             (0f, 1f, Muscle(("Left Eye Down-Up", 1f))), (0f, -1f, Muscle(("Left Eye Down-Up", -1f))),
@@ -657,7 +694,7 @@ namespace VAP.Editor {
             (string, AnimatorControllerParameterType, float)[] Parameters(bool fx) {
                 var list = new List<(string, AnimatorControllerParameterType, float)> {
                     F(Weight, 1f), F(n.track), F(n.sens, 0.6f), F(n.derp), F(n.bLX), F(n.bRX), F(n.bY),
-                    F(n.oLX), F(n.oLY), F(n.oRX), F(n.oRY),
+                    F(n.rLX), F(n.rLY), F(n.rRX), F(n.rRY), F(n.oLX), F(n.oLY), F(n.oRX), F(n.oRY),
                 };
                 if (n.ftLX != null) {
                     list.AddRange(new[] { F(n.ftLX), F(n.ftLY), F(n.ftRX), F(n.ftRY) });
