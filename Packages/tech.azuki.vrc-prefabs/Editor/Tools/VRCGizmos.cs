@@ -339,10 +339,10 @@ namespace VAP.Editor {
                 return icon;
             }
 
-            icon = c is VRCPhysBone ? MakeIcon(InBone)
-                : c is VRCPhysBoneCollider ? MakeIcon(InCollider)
-                : c is VRCContactReceiver ? MakeIcon(InReceiver)
-                : MakeIcon(InSender);
+            icon = c is VRCPhysBone ? VAPIcons.Make(InBone)
+                : c is VRCPhysBoneCollider ? VAPIcons.Make(InCollider)
+                : c is VRCContactReceiver ? VAPIcons.Make(InReceiver)
+                : VAPIcons.Make(InSender);
             typeIcons[type] = icon;
             return icon;
         }
@@ -354,7 +354,7 @@ namespace VAP.Editor {
             var d = (b - a).normalized;
             var n = new Vector2(-d.y, d.x) * 3.2f;
             const float knob = 3.8f;
-            return Segment(p, a, b) <= 2.6f
+            return VAPIcons.Segment(p, a, b) <= 2.6f
                 || Vector2.Distance(p, a - d + n) <= knob || Vector2.Distance(p, a - d - n) <= knob
                 || Vector2.Distance(p, b + d + n) <= knob || Vector2.Distance(p, b + d - n) <= knob;
         }
@@ -370,9 +370,9 @@ namespace VAP.Editor {
 
             var tip = new Vector2(toX, 16f);
             float back = toX > fromX ? -5.5f : 5.5f;
-            return Segment(p, new Vector2(fromX, 16f), tip) <= w
-                || Segment(p, tip, new Vector2(toX + back, 10.5f)) <= w
-                || Segment(p, tip, new Vector2(toX + back, 21.5f)) <= w;
+            return VAPIcons.Segment(p, new Vector2(fromX, 16f), tip) <= w
+                || VAPIcons.Segment(p, tip, new Vector2(toX + back, 10.5f)) <= w
+                || VAPIcons.Segment(p, tip, new Vector2(toX + back, 21.5f)) <= w;
         }
 
         static bool InSender(float px, float py) => InContact(px, py, 14f, 0f, 13f, 29f);
@@ -484,11 +484,11 @@ namespace VAP.Editor {
 
         static Texture2D cursorIcon, avatarIcon;
 
-        static Texture2D PinIcon() => pinIcon != null ? pinIcon : pinIcon = MakeIcon(InPin);
+        static Texture2D PinIcon() => pinIcon != null ? pinIcon : pinIcon = VAPIcons.Make(InPin);
 
-        static Texture2D CursorIcon() => cursorIcon != null ? cursorIcon : cursorIcon = MakeIcon(WithCollider(InCursor, -2f, 2f));
+        static Texture2D CursorIcon() => cursorIcon != null ? cursorIcon : cursorIcon = VAPIcons.Make(WithCollider(InCursor, -2f, 2f));
 
-        static Texture2D AvatarIcon() => avatarIcon != null ? avatarIcon : avatarIcon = MakeIcon(WithCollider(InAvatar, -3f, 2f));
+        static Texture2D AvatarIcon() => avatarIcon != null ? avatarIcon : avatarIcon = VAPIcons.Make(WithCollider(InAvatar, -3f, 2f));
 
         static readonly Vector2[] CursorShape =
         {
@@ -513,17 +513,11 @@ namespace VAP.Editor {
             var p = new Vector2(px, 32f - py);
             const float w = 1.25f;
             return (p - new Vector2(16f, 6.5f)).sqrMagnitude <= 3.6f * 3.6f
-                || Segment(p, new Vector2(16f, 11f), new Vector2(16f, 20f)) <= w
-                || Segment(p, new Vector2(16f, 13.5f), new Vector2(8.5f, 18f)) <= w
-                || Segment(p, new Vector2(16f, 13.5f), new Vector2(23.5f, 18f)) <= w
-                || Segment(p, new Vector2(16f, 20f), new Vector2(10f, 29.5f)) <= w
-                || Segment(p, new Vector2(16f, 20f), new Vector2(22f, 29.5f)) <= w;
-        }
-
-        static float Segment(Vector2 p, Vector2 a, Vector2 b) {
-            var ab = b - a;
-            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
-            return (p - (a + ab * t)).magnitude;
+                || VAPIcons.Segment(p, new Vector2(16f, 11f), new Vector2(16f, 20f)) <= w
+                || VAPIcons.Segment(p, new Vector2(16f, 13.5f), new Vector2(8.5f, 18f)) <= w
+                || VAPIcons.Segment(p, new Vector2(16f, 13.5f), new Vector2(23.5f, 18f)) <= w
+                || VAPIcons.Segment(p, new Vector2(16f, 20f), new Vector2(10f, 29.5f)) <= w
+                || VAPIcons.Segment(p, new Vector2(16f, 20f), new Vector2(22f, 29.5f)) <= w;
         }
 
         static bool InCollider(float px, float py) {
@@ -553,31 +547,6 @@ namespace VAP.Editor {
                 }
                 return d > br + 2f && main(px - shiftX, py - shiftY);
             };
-        }
-
-        static Texture2D MakeIcon(Func<float, float, bool> inside) {
-            const int size = 32;
-            const int samples = 4;
-            var icon = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear };
-            var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++) {
-                for (int x = 0; x < size; x++) {
-                    int hits = 0;
-                    for (int sy = 0; sy < samples; sy++) {
-                        for (int sx = 0; sx < samples; sx++) {
-                            if (inside(x + (sx + 0.5f) / samples, y + (sy + 0.5f) / samples)) {
-                                hits++;
-                            }
-                        }
-                    }
-
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(hits * 255 / (samples * samples)));
-                }
-            }
-
-            icon.SetPixels32(pixels);
-            icon.Apply();
-            return icon;
         }
 
         static bool InPin(float px, float py) {
@@ -802,7 +771,7 @@ namespace VAP.Editor {
 
         static Texture2D arrowIcon;
 
-        static Texture2D ArrowIcon() => arrowIcon != null ? arrowIcon : arrowIcon = MakeIcon((px, py) => {
+        static Texture2D ArrowIcon() => arrowIcon != null ? arrowIcon : arrowIcon = VAPIcons.Make((px, py) => {
             float y = 32f - py;
             return y >= 12f && y <= 20f && Mathf.Abs(px - 16f) <= 20f - y;
         });

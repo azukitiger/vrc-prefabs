@@ -10,6 +10,111 @@ using Object = UnityEngine.Object;
 
 namespace VAP.Editor {
     internal static class ControllerCopy {
+        internal const string DirectWeight = "VAP/DirectWeight";
+
+        internal static Component AddFullController(GameObject owner, Type vfType, Type feature, IEnumerable<string> globals,
+            params (RuntimeAnimatorController controller, VRCAvatarDescriptor.AnimLayerType type)[] controllers) {
+            var list = controllers.Where(x => x.controller != null).ToList();
+            var names = globals.ToList();
+            var vf = owner.AddComponent(vfType);
+            using var so = new SerializedObject(vf);
+            so.FindProperty("content").managedReferenceValue = Activator.CreateInstance(feature, true);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            so.Update();
+            var content = so.FindProperty("content");
+            var array = content.FindPropertyRelative("controllers");
+            array.arraySize = list.Count;
+            for (int i = 0; i < list.Count; i++) {
+                var entry = array.GetArrayElementAtIndex(i);
+                entry.FindPropertyRelative("controller.objRef").objectReferenceValue = list[i].controller;
+                entry.FindPropertyRelative("type").intValue = (int)list[i].type;
+            }
+            var globalParams = content.FindPropertyRelative("globalParams");
+            globalParams.arraySize = names.Count;
+            for (int i = 0; i < names.Count; i++) {
+                globalParams.GetArrayElementAtIndex(i).stringValue = names[i];
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return vf;
+        }
+
+        internal static void AddGlobals(Component vf, IEnumerable<string> names) {
+            using var so = new SerializedObject(vf);
+            var globals = so.FindProperty("content.globalParams");
+            if (globals == null || !globals.isArray) {
+                return;
+            }
+
+            var existing = new HashSet<string>();
+            for (int i = 0; i < globals.arraySize; i++) {
+                existing.Add(globals.GetArrayElementAtIndex(i).stringValue);
+            }
+
+            if (existing.Contains("*")) {
+                return;
+            }
+
+            foreach (string name in names.Where(existing.Add)) {
+                globals.GetArrayElementAtIndex(globals.arraySize++).stringValue = name;
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        internal static HashSet<AnimationClip> Clips(AnimatorController controller) {
+            var clips = new HashSet<AnimationClip>();
+            var seen = new HashSet<Object>();
+            if (controller != null) {
+                foreach (var layer in controller.layers) {
+                    Walk(layer.stateMachine, clips, seen);
+                }
+            }
+
+            return clips;
+        }
+
+        internal static HashSet<AnimationClip> Clips(AnimatorStateMachine machine) {
+            var clips = new HashSet<AnimationClip>();
+            Walk(machine, clips, new HashSet<Object>());
+            return clips;
+        }
+
+        static void Walk(AnimatorStateMachine machine, HashSet<AnimationClip> clips, HashSet<Object> seen) {
+            if (machine == null || !seen.Add(machine)) {
+                return;
+            }
+
+            foreach (var child in machine.states) {
+                if (child.state != null) {
+                    Walk(child.state.motion, clips, seen);
+                }
+            }
+
+            foreach (var child in machine.stateMachines) {
+                Walk(child.stateMachine, clips, seen);
+            }
+        }
+
+        static void Walk(Motion motion, HashSet<AnimationClip> clips, HashSet<Object> seen) {
+            if (motion is AnimationClip clip) {
+                clips.Add(clip);
+            } else if (motion is BlendTree tree && seen.Add(tree)) {
+                foreach (var child in tree.children) {
+                    Walk(child.motion, clips, seen);
+                }
+            }
+        }
+
+        internal static void SwapMotions(Object o, Func<Motion, Motion> swap) {
+            if (o is AnimatorState state) {
+                state.motion = swap(state.motion);
+            } else if (o is BlendTree tree) {
+                tree.children = tree.children.Select(c => {
+                    c.motion = swap(c.motion);
+                    return c;
+                }).ToArray();
+            }
+        }
         internal static IEnumerable<AnimatorController> FullControllers(Component vf) {
             if (vf == null) {
                 yield break;
@@ -120,14 +225,7 @@ namespace VAP.Editor {
                 }
 
                 RenameStrings(o, names);
-                if (o is AnimatorState state) {
-                    state.motion = RenameClip(state.motion, names, map);
-                } else if (o is BlendTree tree) {
-                    tree.children = tree.children.Select(c => {
-                        c.motion = RenameClip(c.motion, names, map);
-                        return c;
-                    }).ToArray();
-                }
+                SwapMotions(o, m => RenameClip(m, names, map));
             }
             foreach (var o in map.Values) {
                 saveAsset?.Invoke(o);

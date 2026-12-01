@@ -110,6 +110,16 @@ namespace VAP.Editor {
 
         internal static void Hide(GameObject root) => SetAll(root, true);
 
+        internal static void Rehide(Component owner) {
+            if (owner == null) {
+                return;
+            }
+            var top = PrefabUtility.GetOutermostPrefabInstanceRoot(owner);
+            var root = top != null ? top : owner.gameObject;
+            Hide(root);
+            EditorApplication.delayCall += () => Hide(root);
+        }
+
         static void SetAll(GameObject root, bool hidden) {
             if (root == null) {
                 return;

@@ -454,15 +454,21 @@ Handles the eye rotations and blinking, from both VRChat's simulated eye trackin
 
 ### Blendshapes
 
-The eyes also move the `EyeLook*` blendshapes (`EyeLookUpLeft`, `EyeLookDownLeft`, `EyeLookInLeft`, `EyeLookOutLeft` and the same for Right) and the `EyeRotate*` blendshapes (`EyeRotateUpLeft`, `EyeRotateDownLeft`, `EyeRotateInLeft`, `EyeRotateOutLeft` and the same for Right) on every mesh of the avatar that has them. If your mesh names them differently, type or search for its own blendshape in **EyeLook Blendshapes** or **EyeRotate Blendshapes**. Left empty, the default name is used. A check mark shows the blendshapes that were found.
+The eyes also move the `EyeLook*` blendshapes (`EyeLookUpLeft`, `EyeLookDownLeft`, `EyeLookInLeft`, `EyeLookOutLeft` and the same for Right) and the `EyeRotate*` blendshapes (`EyeRotateUpLeft`, `EyeRotateDownLeft`, `EyeRotateInLeft`, `EyeRotateOutLeft` and the same for Right) on every mesh of the avatar that has them. If your mesh names them differently, type or search for its own blendshape in **Eye Look Blendshapes** or **EyeRotate Blendshapes**. Left empty, the default name is used. A check mark shows the blendshapes that were found.
 
-### Vertical Ease Out
+### Eye Look Fade
 
-Some expressions look wrong when the eyes also look up or down. Instead of animating `VAP/EyeLook/LeftVerticalEaseOut` and `VAP/EyeLook/RightVerticalEaseOut` by hand, add the blendshapes to **Vertical Ease Out**, each one has an amount and **L** and **R** buttons for which eyes it eases out.
+Some eye blendshapes look wrong when combined with eye look blendshapes. Add eye blendshapes to **Eye Look Fade** and set each one an amount to fade, **Left Eye** and **Right Eye** buttons for which eyes it fades, and a **Fade Direction**: **Vertical** (the default) fades only the up and down `EyeLook*` blendshapes, and **All Directions** fades all of them.
 
-At build time, every animation in the avatar's animators that moves one of these blendshapes also eases out the up and down `EyeLook*` blendshapes, following how far the blendshape is moved. Animations that already set the ease out by hand are left as they are.
+At build time, every animation in the avatar's animators that moves one of these blendshapes also fades the `EyeLook*` blendshapes, following how far the blendshape is moved.
 
-While **Preview** is on, each entry gets a checkbox to try it: the blendshape is set to full and its ease out is applied, so you can see it together with the eye rotation sliders. Only one entry can be tried at a time.
+While **Preview** is on, each entry gets a checkbox to try it: the blendshape is set to full and its fade is applied, so you can see it together with the eye rotation sliders.
+
+### Eye Look Force Blink
+
+List parameters in **Eye Look Force Blink** to force shut the eyelids for VRC simulated eye tracking. The search button next to the name lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar, and you can also type any parameter name.
+
+Each entry has **Left Eye** and **Right Eye** buttons for which eyelids it shuts, a **Source Min** value and a **Source Max** value for the parameter, and a **Convert Min** value and **Convert Max** value for the blink (0 is open, 1 is fully shut). When there are several entries, any of them can shut the eyelid.
 
 ### Behavior Parameters
 
@@ -485,17 +491,6 @@ After Eye Sensitivity, each eye's X and Y are limited together to a round range,
 | UserEyeTrackingSensitivity | Float | 0 to 1 | 0 moves the eyes as far as the tracking says, 1 doubles how far they move. Only used while the user's own eye tracking is on. |
 | EyeLook/Derp | Float | 0 to 1 | 0 is normal, 1 makes the eyes point apart, the left eye out to the left and the right eye out to the right. Values in between blend smoothly. |
 | EyeLook/Blinking | Bool | Off or On | On blinks whenever VRChat's simulated eye tracking blinks, Off keeps the eyelids open. On by default. Not used while the user's own eye tracking is on. |
-
-### Animator Parameters Inputs
-
-| Property | Type | Range | Values |
-|-|-|-|-|
-| VAP/EyeLook/ShutLidLeft | Float | 0 to 1 | 0 leaves the left eyelid open, 1 shuts it. Values in between partly close it. Not used while the user's own eye tracking is on. |
-| VAP/EyeLook/ShutLidRight | Float | 0 to 1 | 0 leaves the right eyelid open, 1 shuts it. Values in between partly close it. Not used while the user's own eye tracking is on. |
-| VAP/EyeLook/LeftEaseOut | Float | 0 to 1 | 0 keeps the left EyeLook blendshapes working, 1 turns them off. The EyeRotate blendshapes and eye muscles keep working. |
-| VAP/EyeLook/RightEaseOut | Float | 0 to 1 | 0 keeps the right EyeLook blendshapes working, 1 turns them off. The EyeRotate blendshapes and eye muscles keep working. |
-
-VRC Eye Look also reads VRChat's `UserEyeTracking` to know when the user's own eye tracking is active.
 
 ### Animator Parameter Outputs
 

@@ -1,3 +1,6 @@
+## Version 3.5.0
+- Automatic Eye Look settings.
+
 ## Version 3.4.2
 - Improve VRC Eye Look component.
 

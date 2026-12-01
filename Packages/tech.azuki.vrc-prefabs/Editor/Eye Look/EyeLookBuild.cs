@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 
 #if VAP_NDMF
 [assembly: ExportsPlugin(typeof(VAP.Editor.EyeLookPlugin))]
-[assembly: ExportsPlugin(typeof(VAP.Editor.EyeLookVerticalEaseOutPlugin))]
+[assembly: ExportsPlugin(typeof(VAP.Editor.EyeLookFadePlugin))]
 #endif
 
 namespace VAP.Editor {
@@ -47,7 +47,7 @@ namespace VAP.Editor {
             "EyeRotateUpLeft", "EyeRotateDownLeft", "EyeRotateInLeft", "EyeRotateOutLeft",
             "EyeRotateUpRight", "EyeRotateDownRight", "EyeRotateInRight", "EyeRotateOutRight",
         };
-        internal const string Weight = "VAP/DirectWeight";
+        internal const string Weight = ControllerCopy.DirectWeight;
         const string BlinkDouble = "Driver/BlinkDouble";
         const string BlinkWeight = "Proxy/BlinkWeight";
         const string SingleFramePath = "Packages/tech.azuki.vrc-prefabs/Assets/Common/Single Frame.anim";
@@ -67,10 +67,10 @@ namespace VAP.Editor {
             ("blink", "EyeLook/Blinking", "BlinkActive", Blink, "Expression Parameters Inputs", "Bool", "Off or On"),
             ("overL", "VAP/EyeLook/ShutLidLeft", "VAP/BlinkLeftOverride", Blink, "Animator Parameters Inputs", "Float", "0 to 1"),
             ("overR", "VAP/EyeLook/ShutLidRight", "VAP/BlinkRightOverride", Blink, "Animator Parameters Inputs", "Float", "0 to 1"),
-            ("easeL", "VAP/EyeLook/LeftEaseOut", "VAP/EyeLook/LeftEaseOut", null, "Animator Parameters Inputs", "Float", "0 to 1"),
-            ("easeR", "VAP/EyeLook/RightEaseOut", "VAP/EyeLook/RightEaseOut", null, "Animator Parameters Inputs", "Float", "0 to 1"),
-            ("vEaseL", "VAP/EyeLook/LeftVerticalEaseOut", "VAP/EyeLook/LeftVerticalEaseOut", null, "Animator Parameters Inputs", "Float", "0 to 1"),
-            ("vEaseR", "VAP/EyeLook/RightVerticalEaseOut", "VAP/EyeLook/RightVerticalEaseOut", null, "Animator Parameters Inputs", "Float", "0 to 1"),
+            ("fadeL", "VAP/EyeLook/LeftEaseOut", "VAP/EyeLook/LeftEaseOut", null, "Animator Parameters Inputs", "Float", "0 to 1"),
+            ("fadeR", "VAP/EyeLook/RightEaseOut", "VAP/EyeLook/RightEaseOut", null, "Animator Parameters Inputs", "Float", "0 to 1"),
+            ("vFadeL", "VAP/EyeLook/LeftVerticalEaseOut", "VAP/EyeLook/LeftVerticalEaseOut", null, "Animator Parameters Inputs", "Float", "0 to 1"),
+            ("vFadeR", "VAP/EyeLook/RightVerticalEaseOut", "VAP/EyeLook/RightVerticalEaseOut", null, "Animator Parameters Inputs", "Float", "0 to 1"),
             ("oLX", "VAP/EyeLeftX", "VAP/EyeLeftX", null, "Animator Parameter Outputs", "Float", "-1 to 1"),
             ("oLY", "VAP/EyeLeftY", "VAP/EyeLeftY", null, "Animator Parameter Outputs", "Float", "-1 to 1"),
             ("oRX", "VAP/EyeRightX", "VAP/EyeRightX", null, "Animator Parameter Outputs", "Float", "-1 to 1"),
@@ -95,7 +95,7 @@ namespace VAP.Editor {
         class Names {
             internal string bLX, bRX, bY, bLidL, bLidR;
             internal string rLX, rLY, rRX, rRY;
-            internal string track, sens, derp, blink, overL, overR, easeL, easeR, vEaseL, vEaseR;
+            internal string track, sens, derp, blink, overL, overR, fadeL, fadeR, vFadeL, vFadeR;
             internal string oLX, oLY, oRX, oRY, oLidL, oLidR;
             internal string blinkL, blinkR;
             internal string ftLX, ftLY, ftRX, ftRY, ftLidL, ftLidR;
@@ -117,10 +117,10 @@ namespace VAP.Editor {
             blink = Name("blink", old),
             overL = Name("overL", old),
             overR = Name("overR", old),
-            easeL = Name("easeL", old),
-            easeR = Name("easeR", old),
-            vEaseL = Name("vEaseL", old),
-            vEaseR = Name("vEaseR", old),
+            fadeL = Name("fadeL", old),
+            fadeR = Name("fadeR", old),
+            vFadeL = Name("vFadeL", old),
+            vFadeR = Name("vFadeR", old),
             oLX = Name("oLX", old),
             oLY = Name("oLY", old),
             oRX = Name("oRX", old),
@@ -270,7 +270,8 @@ namespace VAP.Editor {
             };
 
             var made = new List<Object>();
-            var builder = new Builder(n, meshes, made, shapeNames);
+            var forceBlinks = ForceBlinks(c);
+            var builder = new Builder(n, meshes, made, shapeNames, forceBlinks);
             if (limits != null) {
                 ApplyLimits(avatarRoot, limits, saveAsset, c);
             }
@@ -280,7 +281,8 @@ namespace VAP.Editor {
                 saveAsset?.Invoke(o);
             }
 
-            var globals = new List<string> { Weight, n.bLX, n.bRX, n.bY, n.bLidL, n.bLidR, n.track, n.sens, n.derp, n.blink, n.overL, n.overR, n.easeL, n.easeR, n.vEaseL, n.vEaseR, n.oLX, n.oLY, n.oRX, n.oRY, n.oLidL, n.oLidR };
+            var globals = new List<string> { Weight, n.bLX, n.bRX, n.bY, n.bLidL, n.bLidR, n.track, n.sens, n.derp, n.blink, n.overL, n.overR, n.fadeL, n.fadeR, n.vFadeL, n.vFadeR, n.oLX, n.oLY, n.oRX, n.oRY, n.oLidL, n.oLidR };
+            globals.AddRange(forceBlinks.Select(e => e.parameter));
             if (n.blinkL != null) {
                 globals.Add(n.blinkL);
                 globals.Add(n.blinkR);
@@ -291,7 +293,7 @@ namespace VAP.Editor {
             if (n.ftLidL != null) {
                 globals.AddRange(new[] { n.ftLidL, n.ftLidR });
             }
-            AddFullController(c.gameObject, vfType, feature, globals.Distinct().ToList(),
+            ControllerCopy.AddFullController(c.gameObject, vfType, feature, globals.Distinct(),
                 (fx, VRCAvatarDescriptor.AnimLayerType.FX), (additive, VRCAvatarDescriptor.AnimLayerType.Additive));
             if (descriptor != null) {
                 Debug.Log(Log + "Turned on the descriptor's Eye Look and Face Tracking.", c);
@@ -299,18 +301,21 @@ namespace VAP.Editor {
             Debug.Log(Log + $"Built eye look and blinking from \"{n.bLX}\", \"{n.bRX}\", \"{n.bY}\", \"{n.bLidL}\" and \"{n.bLidR}\" into \"{n.oLX}\", \"{n.oLY}\", \"{n.oRX}\", \"{n.oRY}\", \"{n.oLidL}\" and \"{n.oLidR}\".", c);
         }
 
-        internal static void ProcessVerticalEaseOut(GameObject avatarRoot, Action<Object> saveAsset) {
+        internal static void ProcessFade(GameObject avatarRoot, Action<Object> saveAsset) {
             var all = VAPAvatar.RootFirst(avatarRoot.GetComponentsInChildren<VAPEyeLook>(true)).ToList();
             if (all.Count == 0) {
                 return;
             }
             var c = all[0];
             var n = Resolve(new OldPrefab[0]);
-            PatchVerticalEaseOut(avatarRoot, c, n, saveAsset);
+            PatchFade(avatarRoot, c, n, saveAsset);
             foreach (var x in all) {
                 Object.DestroyImmediate(x);
             }
         }
+
+        internal static List<VAPEyeLook.ForceBlink> ForceBlinks(VAPEyeLook c) =>
+            (c.forceBlinks ?? new List<VAPEyeLook.ForceBlink>()).Where(e => e != null && !string.IsNullOrEmpty(e.parameter) && (e.useLeft || e.useRight)).ToList();
 
         internal static (string muscle, float min, float max)[] DescriptorLimits(VRCAvatarDescriptor.CustomEyeLookSettings s) {
             Quaternion Left(VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations r) => r.left;
@@ -397,48 +402,52 @@ namespace VAP.Editor {
                 .Select(r => (AnimationUtility.CalculateTransformPath(r.transform, root.transform), r.sharedMesh))
                 .ToList();
 
-        internal static AnimatorController PreviewShapes(List<Object> made, List<(string path, Mesh mesh)> meshes, Dictionary<string, string> shapeNames, out string[] raw, out string[] looks, out string[] easeOuts) {
+        internal static AnimatorController PreviewShapes(List<Object> made, List<(string path, Mesh mesh)> meshes, Dictionary<string, string> shapeNames, out string[] raw, out string[] looks, out string[] fades) {
             var n = Resolve(new OldPrefab[0]);
             raw = new[] { n.rLX, n.rLY, n.rRX, n.rRY };
-            easeOuts = new[] { n.vEaseL, n.vEaseR };
+            fades = new[] { n.vFadeL, n.vFadeR, n.fadeL, n.fadeR };
             looks = new[] { n.oLX, n.oLY, n.oRX, n.oRY };
             return new Builder(n, meshes, made, shapeNames).PreviewShapes();
         }
 
-        static void PatchVerticalEaseOut(GameObject avatarRoot, VAPEyeLook c, Names n, Action<Object> saveAsset) {
-            var amounts = new Dictionary<string, (float left, float right)>();
-            foreach (var e in c.verticalEaseOuts ?? new List<VAPEyeLook.VerticalEaseOut>()) {
+        static void PatchFade(GameObject avatarRoot, VAPEyeLook c, Names n, Action<Object> saveAsset) {
+            var targets = new[] { n.vFadeL, n.vFadeR, n.fadeL, n.fadeR };
+            var amounts = new Dictionary<string, float[]>();
+            foreach (var e in c.verticalEaseOuts ?? new List<VAPEyeLook.Fade>()) {
                 if (e == null || string.IsNullOrEmpty(e.blendshape) || e.Left <= 0f && e.Right <= 0f) {
                     continue;
                 }
                 string key = "blendShape." + e.blendshape;
-                amounts.TryGetValue(key, out var a);
-                amounts[key] = (Mathf.Max(a.left, Mathf.Clamp01(e.Left)), Mathf.Max(a.right, Mathf.Clamp01(e.Right)));
+                if (!amounts.TryGetValue(key, out var a)) {
+                    amounts[key] = a = new float[targets.Length];
+                }
+                int offset = e.direction == VAPEyeLook.FadeDirection.All ? 2 : 0;
+                a[offset] = Mathf.Max(a[offset], Mathf.Clamp01(e.Left));
+                a[offset + 1] = Mathf.Max(a[offset + 1], Mathf.Clamp01(e.Right));
             }
             if (amounts.Count == 0) {
                 return;
             }
 
             int count = 0;
-            var patched = new Dictionary<(AnimationClip, string, string), AnimationClip>();
+            var patched = new Dictionary<(AnimationClip, string), AnimationClip>();
             var copies = new Dictionary<AnimatorController, AnimatorController>();
             var added = new Dictionary<AnimatorController, List<string>>();
 
-            bool Matches(AnimationClip clip, bool left) {
+            bool Matches(AnimationClip clip, int t) {
                 var bindings = AnimationUtility.GetCurveBindings(clip);
-                string manual = left ? n.vEaseL : n.vEaseR;
-                return !bindings.Any(b => b.type == typeof(Animator) && b.propertyName == manual)
-                    && bindings.Any(b => b.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(b.propertyName, out var a) && (left ? a.left : a.right) > 0f);
+                return !bindings.Any(b => b.type == typeof(Animator) && b.propertyName == targets[t])
+                    && bindings.Any(b => b.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(b.propertyName, out var a) && a[t] > 0f);
             }
 
-            AnimationCurve EaseCurve(AnimationClip clip, bool left) {
+            AnimationCurve FadeCurve(AnimationClip clip, int t) {
                 var curves = AnimationUtility.GetCurveBindings(clip)
-                    .Where(b => b.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(b.propertyName, out var a) && (left ? a.left : a.right) > 0f)
-                    .Select(b => (curve: AnimationUtility.GetEditorCurve(clip, b), amount: left ? amounts[b.propertyName].left : amounts[b.propertyName].right))
+                    .Where(b => b.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(b.propertyName, out var a) && a[t] > 0f)
+                    .Select(b => (curve: AnimationUtility.GetEditorCurve(clip, b), amount: amounts[b.propertyName][t]))
                     .Where(x => x.curve != null)
                     .ToList();
-                var times = curves.SelectMany(x => x.curve.keys.Select(k => k.time)).Distinct().OrderBy(t => t).ToList();
-                var curve = new AnimationCurve(times.Select(t => new Keyframe(t, Mathf.Clamp01(curves.Max(x => x.curve.Evaluate(t) / 100f * x.amount)))).ToArray());
+                var times = curves.SelectMany(x => x.curve.keys.Select(k => k.time)).Distinct().OrderBy(time => time).ToList();
+                var curve = new AnimationCurve(times.Select(time => new Keyframe(time, Mathf.Clamp01(curves.Max(x => x.curve.Evaluate(time) / 100f * x.amount)))).ToArray());
                 for (int i = 0; i < curve.length; i++) {
                     AnimationUtility.SetKeyLeftTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
                     AnimationUtility.SetKeyRightTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
@@ -446,24 +455,20 @@ namespace VAP.Editor {
                 return curve;
             }
 
-            AnimationClip Patch(AnimationClip clip, string left, string right) {
+            AnimationClip Patch(AnimationClip clip, bool[] active) {
                 if (clip == null) {
                     return null;
                 }
-                bool doLeft = left != null && Matches(clip, true);
-                bool doRight = right != null && Matches(clip, false);
-                if (!doLeft && !doRight) {
+                var doing = Enumerable.Range(0, targets.Length).Where(t => active[t] && Matches(clip, t)).ToArray();
+                if (doing.Length == 0) {
                     return clip;
                 }
-                var key = (clip, doLeft ? left : null, doRight ? right : null);
+                var key = (clip, string.Join(",", doing));
                 if (!patched.TryGetValue(key, out var copy)) {
                     copy = Object.Instantiate(clip);
                     copy.name = clip.name;
-                    if (doLeft) {
-                        AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), left), EaseCurve(clip, true));
-                    }
-                    if (doRight) {
-                        AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), right), EaseCurve(clip, false));
+                    foreach (int t in doing) {
+                        AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), targets[t]), FadeCurve(clip, t));
                     }
                     saveAsset?.Invoke(copy);
                     patched[key] = copy;
@@ -471,14 +476,14 @@ namespace VAP.Editor {
                 return copy;
             }
 
-            Motion SwapMotion(Motion motion, string left, string right, HashSet<Object> seen, HashSet<string> written) {
+            Motion SwapMotion(Motion motion, bool[] active, HashSet<Object> seen, HashSet<string> written) {
                 if (motion is AnimationClip clip) {
-                    var result = Patch(clip, left, right);
+                    var result = Patch(clip, active);
                     if (result != clip) {
                         var bindings = AnimationUtility.GetCurveBindings(result);
-                        foreach (string p in new[] { left, right }) {
-                            if (p != null && bindings.Any(b => b.type == typeof(Animator) && b.propertyName == p)) {
-                                written.Add(p);
+                        for (int t = 0; t < targets.Length; t++) {
+                            if (active[t] && bindings.Any(b => b.type == typeof(Animator) && b.propertyName == targets[t])) {
+                                written.Add(targets[t]);
                             }
                         }
                     }
@@ -486,7 +491,7 @@ namespace VAP.Editor {
                 }
                 if (motion is BlendTree tree && seen.Add(tree)) {
                     tree.children = tree.children.Select(ch => {
-                        ch.motion = SwapMotion(ch.motion, left, right, seen, written);
+                        ch.motion = SwapMotion(ch.motion, active, seen, written);
                         return ch;
                     }).ToArray();
                 }
@@ -513,19 +518,19 @@ namespace VAP.Editor {
                 return wrap;
             }
 
-            void SwapMachine(AnimatorStateMachine machine, string left, string right, HashSet<Object> seen) {
+            void SwapMachine(AnimatorStateMachine machine, bool[] active, HashSet<Object> seen) {
                 if (machine == null || !seen.Add(machine)) {
                     return;
                 }
                 foreach (var child in machine.states) {
                     if (child.state != null) {
                         var written = new HashSet<string>();
-                        var motion = SwapMotion(child.state.motion, left, right, seen, written);
+                        var motion = SwapMotion(child.state.motion, active, seen, written);
                         child.state.motion = WithReset(motion, written);
                     }
                 }
                 foreach (var child in machine.stateMachines) {
-                    SwapMachine(child.stateMachine, left, right, seen);
+                    SwapMachine(child.stateMachine, active, seen);
                 }
             }
 
@@ -539,10 +544,10 @@ namespace VAP.Editor {
                 }
                 var layers = controller.layers;
                 var sides = layers.Select(layer => {
-                    var clips = layer.syncedLayerIndex >= 0 ? new HashSet<AnimationClip>() : LayerClips(layer.stateMachine);
-                    return (left: clips.Any(cl => Matches(cl, true)), right: clips.Any(cl => Matches(cl, false)));
+                    var clips = layer.syncedLayerIndex >= 0 ? new HashSet<AnimationClip>() : ControllerCopy.Clips(layer.stateMachine);
+                    return Enumerable.Range(0, targets.Length).Select(t => clips.Any(cl => Matches(cl, t))).ToArray();
                 }).ToArray();
-                if (!sides.Any(s => s.left || s.right)) {
+                if (!sides.Any(s => s.Any(x => x))) {
                     copies[controller] = null;
                     return null;
                 }
@@ -551,22 +556,20 @@ namespace VAP.Editor {
                 var names = new List<string>();
                 var copyLayers = copy.layers;
                 for (int i = 0; i < copyLayers.Length; i++) {
-                    if (!sides[i].left && !sides[i].right) {
+                    if (!sides[i].Any(x => x)) {
                         continue;
                     }
                     count++;
-                    string left = sides[i].left ? n.vEaseL : null;
-                    string right = sides[i].right ? n.vEaseR : null;
-                    SwapMachine(copyLayers[i].stateMachine, left, right, new HashSet<Object>());
-                    foreach (string p in new[] { left, right }) {
-                        if (p == null) {
+                    SwapMachine(copyLayers[i].stateMachine, sides[i], new HashSet<Object>());
+                    for (int t = 0; t < targets.Length; t++) {
+                        if (!sides[i][t]) {
                             continue;
                         }
-                        if (copy.parameters.All(x => x.name != p)) {
-                            copy.AddParameter(p, AnimatorControllerParameterType.Float);
+                        if (copy.parameters.All(x => x.name != targets[t])) {
+                            copy.AddParameter(targets[t], AnimatorControllerParameterType.Float);
                         }
-                        if (!names.Contains(p)) {
-                            names.Add(p);
+                        if (!names.Contains(targets[t])) {
+                            names.Add(targets[t]);
                         }
                     }
                 }
@@ -591,50 +594,13 @@ namespace VAP.Editor {
                 if (vfType != null && vfType.IsInstanceOfType(component)) {
                     var globals = ControllerCopy.FullControllers(component).Where(added.ContainsKey).SelectMany(x => added[x]).ToList();
                     if (globals.Count > 0) {
-                        using var so = new SerializedObject(component);
-                        var list = so.FindProperty("content.globalParams");
-                        if (list != null && list.isArray) {
-                            foreach (string g in globals) {
-                                list.arraySize++;
-                                list.GetArrayElementAtIndex(list.arraySize - 1).stringValue = g;
-                            }
-                            so.ApplyModifiedPropertiesWithoutUndo();
-                        }
+                        ControllerCopy.AddGlobals(component, globals);
                     }
                 }
             }
             if (count > 0) {
-                Debug.Log(Log + $"Added vertical ease-out curves to {patched.Count} animations in {count} layers.", c);
+                Debug.Log(Log + $"Added eye look fade curves to {patched.Count} animations in {count} layers.", c);
             }
-        }
-
-        static HashSet<AnimationClip> LayerClips(AnimatorStateMachine machine) {
-            var clips = new HashSet<AnimationClip>();
-            var seen = new HashSet<Object>();
-            void Walk(Motion motion) {
-                if (motion is AnimationClip clip) {
-                    clips.Add(clip);
-                } else if (motion is BlendTree tree && seen.Add(tree)) {
-                    foreach (var child in tree.children) {
-                        Walk(child.motion);
-                    }
-                }
-            }
-            void WalkMachine(AnimatorStateMachine m) {
-                if (m == null || !seen.Add(m)) {
-                    return;
-                }
-                foreach (var child in m.states) {
-                    if (child.state != null) {
-                        Walk(child.state.motion);
-                    }
-                }
-                foreach (var child in m.stateMachines) {
-                    WalkMachine(child.stateMachine);
-                }
-            }
-            WalkMachine(machine);
-            return clips;
         }
 
         static VRCAvatarDescriptor.FaceTrackingParameterBehavior Behavior(string output, string expression) => new VRCAvatarDescriptor.FaceTrackingParameterBehavior {
@@ -650,37 +616,16 @@ namespace VAP.Editor {
             inputInverted = new bool[0],
         };
 
-        static void AddFullController(GameObject owner, Type vfType, Type feature, List<string> globals, params (AnimatorController controller, VRCAvatarDescriptor.AnimLayerType type)[] controllers) {
-            var list = controllers.Where(x => x.controller != null).ToList();
-            var vf = owner.AddComponent(vfType);
-            using var so = new SerializedObject(vf);
-            so.FindProperty("content").managedReferenceValue = Activator.CreateInstance(feature, true);
-            so.ApplyModifiedPropertiesWithoutUndo();
-            so.Update();
-            var content = so.FindProperty("content");
-            var array = content.FindPropertyRelative("controllers");
-            array.arraySize = list.Count;
-            for (int i = 0; i < list.Count; i++) {
-                var entry = array.GetArrayElementAtIndex(i);
-                entry.FindPropertyRelative("controller.objRef").objectReferenceValue = list[i].controller;
-                entry.FindPropertyRelative("type").intValue = (int)list[i].type;
-            }
-            var globalParams = content.FindPropertyRelative("globalParams");
-            globalParams.arraySize = globals.Count;
-            for (int i = 0; i < globals.Count; i++) {
-                globalParams.GetArrayElementAtIndex(i).stringValue = globals[i];
-            }
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
         class Builder {
             readonly Names n;
             readonly List<(string path, Mesh mesh)> meshes;
             readonly List<Object> made;
             readonly Motion none;
             readonly Dictionary<string, string> shapeNames;
+            readonly List<VAPEyeLook.ForceBlink> forceBlinks;
 
-            internal Builder(Names n, List<(string path, Mesh mesh)> meshes, List<Object> made, Dictionary<string, string> shapeNames) {
+            internal Builder(Names n, List<(string path, Mesh mesh)> meshes, List<Object> made, Dictionary<string, string> shapeNames, List<VAPEyeLook.ForceBlink> forceBlinks = null) {
+                this.forceBlinks = forceBlinks ?? new List<VAPEyeLook.ForceBlink>();
                 this.n = n;
                 this.meshes = meshes;
                 this.shapeNames = shapeNames ?? new Dictionary<string, string>();
@@ -864,11 +809,42 @@ namespace VAP.Editor {
 
             static float Inverted(float lid) => Mathf.Clamp01(1f - lid / Open);
 
+            AnimationClip BlinkAmount(float amount, bool left) {
+                float lid = Mathf.Lerp(Open, Closed, amount);
+                return left ? Lid(lid, null) : Lid(null, lid);
+            }
+
+            Motion ForceBlinkTree(string name, string input, bool left) {
+                var entries = forceBlinks.Where(e => left ? e.useLeft : e.useRight).ToList();
+                if (entries.Count == 0) {
+                    return Line(name, input, (0f, BlinkAmount(0f, left)), (1f, BlinkAmount(1f, left)));
+                }
+                Motion next = BlinkAmount(0f, left);
+                for (int i = entries.Count - 1; i >= 0; i--) {
+                    var e = entries[i];
+                    float from = e.inputFrom;
+                    float to = e.inputTo;
+                    if (Mathf.Approximately(from, to)) {
+                        to = from + 0.0001f;
+                    }
+                    float step = Mathf.Min(0.00001f, Mathf.Abs(to - from) * 0.5f) * Mathf.Sign(to - from);
+                    float blinkFrom = Mathf.Clamp01(e.outputFrom);
+                    var children = new List<(float, Motion)> { (from, next) };
+                    if (blinkFrom > 0f) {
+                        children.Add((from + step, BlinkAmount(blinkFrom, left)));
+                    }
+                    children.Add((to, BlinkAmount(Mathf.Clamp01(e.outputTo), left)));
+                    if (to < from) {
+                        children.Reverse();
+                    }
+                    next = Line(name + " " + e.parameter, e.parameter, children.ToArray());
+                }
+                return next;
+            }
+
             AnimatorControllerLayer BlinkLayer() {
                 var machine = Machine("VAP Eye Look Blink");
-                BlendTree Control() => Direct("Blink Control",
-                    Line("Left Blink", n.overL, (0f, Lid(Open, null)), (1f, Lid(Closed, null))),
-                    Line("Right Blink", n.overR, (0f, Lid(null, Open)), (1f, Lid(null, Closed))));
+                BlendTree Control() => Direct("Blink Control", ForceBlinkTree("Left Blink", n.overL, true), ForceBlinkTree("Right Blink", n.overR, false));
                 var curve = Made(new AnimationClip { name = "Blink Curve" });
                 AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkWeight),
                     new AnimationCurve(new Keyframe(0f, 0f, 30f, 30f), new Keyframe(0.1f, 1f, 0f, -30f), new Keyframe(0.2f, 0f, 0f, 0f)));
@@ -898,10 +874,10 @@ namespace VAP.Editor {
                 return new AnimatorControllerLayer { name = name, defaultWeight = 1f, stateMachine = machine };
             }
 
-            BlendTree EaseOut(string name, string ease, string verticalEase, string x, string y, string down, string up, string minus, string plus) =>
-                Line(name, ease,
+            BlendTree Fade(string name, string fade, string verticalFade, string x, string y, string down, string up, string minus, string plus) =>
+                Line(name, fade,
                     (0f, Direct(name + " Shapes",
-                        Line(name + " Vertical Ease Out", verticalEase,
+                        Line(name + " Vertical Fade", verticalFade,
                             (0f, Line(name + " Vertical", y, (-1f, Shape((down, 100f))), (0f, null), (1f, Shape((up, 100f))))),
                             (1f, null)),
                         Line(name + " Horizontal", x, (-1f, Shape((minus, 100f))), (0f, null), (1f, Shape((plus, 100f)))))),
@@ -914,8 +890,8 @@ namespace VAP.Editor {
                 Direct("Right Eye Rotate",
                     Line("Right Eye Rotate Horizontal", n.oRX, (-1f, Shape(("EyeRotateInRight", 100f))), (0f, null), (1f, Shape(("EyeRotateOutRight", 100f)))),
                     Line("Right Eye Rotate Vertical", n.oRY, (-1f, Shape(("EyeRotateDownRight", 100f))), (0f, null), (1f, Shape(("EyeRotateUpRight", 100f))))),
-                EaseOut("Eye Look Left", n.easeL, n.vEaseL, n.oLX, n.oLY, "EyeLookDownLeft", "EyeLookUpLeft", "EyeLookOutLeft", "EyeLookInLeft"),
-                EaseOut("Eye Look Right", n.easeR, n.vEaseR, n.oRX, n.oRY, "EyeLookDownRight", "EyeLookUpRight", "EyeLookInRight", "EyeLookOutRight"),
+                Fade("Eye Look Left", n.fadeL, n.vFadeL, n.oLX, n.oLY, "EyeLookDownLeft", "EyeLookUpLeft", "EyeLookOutLeft", "EyeLookInLeft"),
+                Fade("Eye Look Right", n.fadeR, n.vFadeR, n.oRX, n.oRY, "EyeLookDownRight", "EyeLookUpRight", "EyeLookInRight", "EyeLookOutRight"),
             };
 
             internal AnimatorController Fx() {
@@ -929,7 +905,7 @@ namespace VAP.Editor {
 
             internal AnimatorController PreviewShapes() {
                 var controller = Controller("VAP Eye Look Preview",
-                    F(Weight, 1f), F(n.rLX), F(n.rLY), F(n.rRX), F(n.rRY), F(n.oLX), F(n.oLY), F(n.oRX), F(n.oRY), F(n.easeL), F(n.easeR), F(n.vEaseL), F(n.vEaseR));
+                    F(Weight, 1f), F(n.rLX), F(n.rLY), F(n.rRX), F(n.rRY), F(n.oLX), F(n.oLY), F(n.oRX), F(n.oRY), F(n.fadeL), F(n.fadeR), F(n.vFadeL), F(n.vFadeR));
                 controller.layers = new[] { Layer("VAP Eye Look Preview", Direct("VAP Eye Look Preview", LimitTrees().Concat(ShapeTrees()).ToArray())) };
                 return controller;
             }
@@ -963,10 +939,13 @@ namespace VAP.Editor {
                 }
                 if (fx) {
                     list.AddRange(new[] {
-                        F(n.bLidL), F(n.bLidR), F(n.overL), F(n.overR), F(n.easeL), F(n.easeR), F(n.vEaseL), F(n.vEaseR),
+                        F(n.bLidL), F(n.bLidR), F(n.overL), F(n.overR), F(n.fadeL), F(n.fadeR), F(n.vFadeL), F(n.vFadeR),
                         F(n.oLidL, Open), F(n.oLidR, Open), F(BlinkWeight),
                         (n.blink, AnimatorControllerParameterType.Bool, 1f), (BlinkDouble, AnimatorControllerParameterType.Bool, 0f),
                     });
+                }
+                if (fx) {
+                    list.AddRange(forceBlinks.Select(e => F(e.parameter)));
                 }
                 if (fx && n.blinkL != null) {
                     list.Add(F(n.blinkL));
@@ -997,9 +976,9 @@ namespace VAP.Editor {
         }
     }
 
-    public class EyeLookVerticalEaseOutPlugin : Plugin<EyeLookVerticalEaseOutPlugin> {
-        public override string QualifiedName => "tech.azuki.vrc-prefabs.eye-look-vertical-ease-out";
-        public override string DisplayName => "VAP VRC Eye Look Vertical Ease Out";
+    public class EyeLookFadePlugin : Plugin<EyeLookFadePlugin> {
+        public override string QualifiedName => "tech.azuki.vrc-prefabs.eye-look-fade";
+        public override string DisplayName => "VAP VRC Eye Look Fade";
 
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
@@ -1007,8 +986,8 @@ namespace VAP.Editor {
                 .AfterPlugin("tech.azuki.vrc-prefabs.animation-combiner")
                 .BeforePlugin("nadena.dev.modular-avatar")
                 .BeforePlugin("tech.azuki.vrc-prefabs.expressions")
-                .Run("Add vertical ease-out to animations", ctx =>
-                    EyeLookBuild.ProcessVerticalEaseOut(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
+                .Run("Add eye look fade to animations", ctx =>
+                    EyeLookBuild.ProcessFade(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
         }
     }
 #endif

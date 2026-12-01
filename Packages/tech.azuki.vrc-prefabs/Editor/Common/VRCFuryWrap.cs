@@ -91,7 +91,7 @@ namespace VAP.Editor {
                 MessageType.Error));
 
         static GUIStyle barLeftStyle, barBoldStyle, barRightStyle;
-        static readonly Color OverrideColor = new Color(1f / 255f, 153f / 255f, 235f / 255f, 0.75f);
+        internal static readonly Color OverrideColor = new Color(1f / 255f, 153f / 255f, 235f / 255f, 0.75f);
 
         internal static bool Changed(SerializedProperty prop) => prop != null && prop.prefabOverride;
 
