@@ -454,7 +454,7 @@ namespace VAP.Editor {
             const float popupWidth = 80f;
 
             float dirLabelWidth = EditorStyles.label.CalcSize(new GUIContent("Fade Direction")).x;
-            float rightBlockWidth = gap + dirLabelWidth + popupWidth;
+            float rightBlockWidth = gap + dirLabelWidth + popupWidth + 4f;
 
             Label(ref x2, second.y, "Fade Value");
             float sliderWidth = Mathf.Max(0f, second.xMax - x2 - rightBlockWidth);
@@ -537,8 +537,8 @@ namespace VAP.Editor {
             }
             var parameter = entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.parameter));
             var row = FirstLine(rect);
-            var remover = new Rect(row.xMax - 20f, row.y, 20f, row.height);
-            var (leftButton, rightButton) = SideRects(remover.x - 4f, row);
+
+            var (leftButton, rightButton) = SideRects(row.xMax, row);
             var pick = new Rect(leftButton.x - 24f, row.y, 20f, row.height);
             var field = new Rect(row.x, row.y, pick.x - row.x - 2f, row.height);
             VAPEditorGUI.BeginField(field, parameter);
