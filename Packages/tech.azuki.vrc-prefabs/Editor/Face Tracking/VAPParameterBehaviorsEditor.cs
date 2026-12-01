@@ -232,12 +232,10 @@ namespace VAP.Editor {
             return ParameterBehaviorsBuild.WithSharedSet(ParameterBehaviorsBuild.Copy(c.parameterBehaviors[index]), c);
         }
 
-        void SearchButton(Rect search, SerializedProperty nameProp) {
-            if (!GUI.Button(search, SearchContent, SearchStyle)) {
-                return;
+        internal static void SearchButton(Rect search, GUIContent content, VRCAvatarDescriptor descriptor, SerializedProperty prop) {
+            if (GUI.Button(search, content, SearchStyle)) {
+                new SearchDropdown("Blendshape", "No blendshapes on this avatar", AvatarBlendshapes(descriptor), VAPEditorGUI.Setter(prop)).Show(search);
             }
-
-            new BlendshapeSearch(AvatarBlendshapes(), VAPEditorGUI.Setter(nameProp)).Show(search);
         }
 
         static readonly GUIContent SharedSetLabel = new GUIContent("Blendshapes Set",
@@ -428,7 +426,7 @@ namespace VAP.Editor {
                     VAPEditorGUI.WarningIcon(field, problem);
                 }
 
-                SearchButton(new Rect(field.xMax + 2f, g.mode.y, searchWidth, Line), nameProp);
+                SearchButton(new Rect(field.xMax + 2f, g.mode.y, searchWidth, Line), SearchContent, Descriptor, nameProp);
             }
         }
 
@@ -442,22 +440,6 @@ namespace VAP.Editor {
             imagePosition = ImagePosition.ImageOnly,
         };
 
-        List<(string mesh, string[] names)> AvatarBlendshapes() {
-            var result = new List<(string, string[])>();
-            var descriptor = Descriptor;
-            if (descriptor == null) {
-                return result;
-            }
-
-            foreach (var smr in descriptor.GetComponentsInChildren<SkinnedMeshRenderer>(true)) {
-                var names = Blendshapes.Names(smr.sharedMesh);
-                if (names.Length > 0) {
-                    result.Add((smr.name, names));
-                }
-            }
-            return result;
-        }
-
         internal static List<(string mesh, string[] names)> AvatarBlendshapes(VRCAvatarDescriptor descriptor) {
             var result = new List<(string, string[])>();
             if (descriptor == null) {
@@ -470,47 +452,6 @@ namespace VAP.Editor {
                 }
             }
             return result;
-        }
-
-        internal class BlendshapeSearch : UnityEditor.IMGUI.Controls.AdvancedDropdown {
-            readonly List<(string mesh, string[] names)> meshes;
-            readonly System.Action<string> onPick;
-            readonly Dictionary<int, string> ids = new Dictionary<int, string>();
-
-            public BlendshapeSearch(List<(string mesh, string[] names)> meshes, System.Action<string> onPick)
-                : base(new UnityEditor.IMGUI.Controls.AdvancedDropdownState()) {
-                this.meshes = meshes;
-                this.onPick = onPick;
-                minimumSize = new Vector2(320f, 400f);
-            }
-
-            protected override UnityEditor.IMGUI.Controls.AdvancedDropdownItem BuildRoot() {
-                var root = new UnityEditor.IMGUI.Controls.AdvancedDropdownItem("Blendshape");
-                int id = 1;
-                if (meshes.Count == 0) {
-                    root.AddChild(new UnityEditor.IMGUI.Controls.AdvancedDropdownItem("No blendshapes on this avatar") { id = id++, enabled = false });
-                }
-
-                foreach (var (mesh, names) in meshes) {
-                    var parent = meshes.Count == 1 ? root : new UnityEditor.IMGUI.Controls.AdvancedDropdownItem(mesh) { id = id++ };
-                    if (parent != root) {
-                        root.AddChild(parent);
-                    }
-
-                    foreach (var name in names) {
-                        var item = new UnityEditor.IMGUI.Controls.AdvancedDropdownItem(name) { id = id++ };
-                        ids[item.id] = name;
-                        parent.AddChild(item);
-                    }
-                }
-                return root;
-            }
-
-            protected override void ItemSelected(UnityEditor.IMGUI.Controls.AdvancedDropdownItem item) {
-                if (ids.TryGetValue(item.id, out var name)) {
-                    onPick(name);
-                }
-            }
         }
 
         ReorderableList GetTrackingList(SerializedProperty list) {

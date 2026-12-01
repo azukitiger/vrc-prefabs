@@ -131,7 +131,7 @@ namespace VAP.Editor {
         internal static void AddApplyItems(GenericMenu menu, IList<SerializedProperty> props, bool enabled, Action after) {
             var changed = props.Where(p => p != null && p.prefabOverride).ToList();
             var first = props.FirstOrDefault(p => p != null);
-            if (first == null) {
+            if (first == null || !enabled || changed.Count == 0) {
                 return;
             }
             var target = first.serializedObject.targetObject;
@@ -146,10 +146,6 @@ namespace VAP.Editor {
                 string path = paths[i];
                 string name = System.IO.Path.GetFileNameWithoutExtension(path);
                 var label = new GUIContent((i == paths.Count - 1 ? "Apply to Prefab '" : "Apply as Override in Prefab '") + name + "'");
-                if (!enabled || changed.Count == 0) {
-                    menu.AddDisabledItem(label);
-                    continue;
-                }
                 menu.AddItem(label, false, () => {
                     foreach (var p in changed) {
                         p.serializedObject.Update();
@@ -161,6 +157,51 @@ namespace VAP.Editor {
                     after?.Invoke();
                 });
             }
+        }
+
+        internal static bool PlainRow;
+
+        internal static int SourceArraySize(SerializedProperty array) {
+            var source = PrefabUtility.GetCorrespondingObjectFromSource(array.serializedObject.targetObject);
+            if (source == null) {
+                return int.MaxValue;
+            }
+            using var so = new SerializedObject(source);
+            return so.FindProperty(array.propertyPath)?.arraySize ?? 0;
+        }
+
+        internal static void BeginRow(Rect rect, bool added) {
+            PlainRow = added;
+            if (added && Event.current.type == EventType.Repaint) {
+                EditorGUI.DrawRect(new Rect(rect.x - 24f, rect.y, 2f, rect.height), VRCFuryWrap.OverrideColor);
+            }
+        }
+
+        internal static void BeginField(Rect rect, SerializedProperty prop) {
+            if (!PlainRow) {
+                EditorGUI.BeginProperty(rect, GUIContent.none, prop);
+            }
+        }
+
+        internal static void EndField() {
+            if (!PlainRow) {
+                EditorGUI.EndProperty();
+            }
+        }
+
+        internal static bool RightClick(Rect rect) {
+            var e = Event.current;
+            if (!rect.Contains(e.mousePosition)) {
+                return false;
+            }
+            if (e.type == EventType.MouseDown && e.button == 1) {
+                e.Use();
+                return true;
+            }
+            if (e.type == EventType.ContextClick || e.button == 1 && (e.type == EventType.MouseUp || e.type == EventType.MouseDrag)) {
+                e.Use();
+            }
+            return false;
         }
 
         internal static Action<string> Setter(SerializedProperty prop) {
@@ -188,21 +229,24 @@ namespace VAP.Editor {
             const float pickWidth = 20f;
             var rect = EditorGUILayout.GetControlRect();
             EditorGUI.PropertyField(new Rect(rect.x, rect.y, rect.width - pickWidth - 2f, rect.height), prop, label);
-            var pick = new Rect(rect.xMax - pickWidth, rect.y, pickWidth, rect.height);
-            if (!EditorGUI.DropdownButton(pick, PickContent, FocusType.Passive)) {
+            PickerButton(new Rect(rect.xMax - pickWidth, rect.y, pickWidth, rect.height), PickContent, prop, names, "No Blendshapes Sets on this avatar");
+        }
+
+        internal static void PickerButton(Rect pick, GUIContent content, SerializedProperty prop, Func<IEnumerable<string>> names, string empty) {
+            if (!EditorGUI.DropdownButton(pick, content, FocusType.Passive)) {
                 return;
             }
 
             var menu = new GenericMenu();
             var list = names().OrderBy(n => n).ToList();
             if (list.Count == 0) {
-                menu.AddDisabledItem(new GUIContent("No Blendshapes Sets on this avatar"));
+                menu.AddDisabledItem(new GUIContent(empty));
             }
 
             var set = Setter(prop);
             foreach (var n in list) {
                 string name = n;
-                menu.AddItem(new GUIContent(VAPEditorGUI.MenuName(name)), prop.stringValue == name, () => set(name));
+                menu.AddItem(new GUIContent(MenuName(name)), prop.stringValue == name, () => set(name));
             }
             menu.DropDown(pick);
         }

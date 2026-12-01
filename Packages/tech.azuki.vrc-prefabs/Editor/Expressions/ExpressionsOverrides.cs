@@ -64,10 +64,7 @@ namespace VAP.Editor {
                 }
             }
             if (cleared && c is Component owner) {
-                var top = PrefabUtility.GetOutermostPrefabInstanceRoot(owner);
-                var target = top != null ? top : owner.gameObject;
-                WrappedToggles.Hide(target);
-                EditorApplication.delayCall += () => WrappedToggles.Hide(target);
+                WrappedToggles.Rehide(owner);
             }
         }
 

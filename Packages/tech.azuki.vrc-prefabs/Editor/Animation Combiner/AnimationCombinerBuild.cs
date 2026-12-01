@@ -383,7 +383,7 @@ namespace VAP.Editor {
         }
 
         static AnimatorController Replace(AnimatorController controller, Func<AnimationClip, AnimationClip> combined, Action<Object> saveAsset) {
-            var used = Clips(controller);
+            var used = ControllerCopy.Clips(controller);
             if (!used.Any(c => combined(c) != null)) {
                 return null;
             }
@@ -391,14 +391,7 @@ namespace VAP.Editor {
             var map = new Dictionary<Object, Object>();
             var copy = ControllerCopy.Clone(controller, map);
             foreach (var o in map.Values) {
-                if (o is AnimatorState state) {
-                    state.motion = Swap(state.motion, combined);
-                } else if (o is BlendTree tree) {
-                    tree.children = tree.children.Select(c => {
-                        c.motion = Swap(c.motion, combined);
-                        return c;
-                    }).ToArray();
-                }
+                ControllerCopy.SwapMotions(o, m => Swap(m, combined));
             }
             foreach (var o in map.Values) {
                 saveAsset?.Invoke(o);
@@ -409,44 +402,6 @@ namespace VAP.Editor {
 
         static Motion Swap(Motion motion, Func<AnimationClip, AnimationClip> combined) =>
             motion is AnimationClip clip && combined(clip) is AnimationClip result ? result : motion;
-
-        internal static HashSet<AnimationClip> Clips(AnimatorController controller) {
-            var clips = new HashSet<AnimationClip>();
-            var seen = new HashSet<Object>();
-            if (controller != null) {
-                foreach (var layer in controller.layers) {
-                    Walk(layer.stateMachine, clips, seen);
-                }
-            }
-
-            return clips;
-        }
-
-        static void Walk(AnimatorStateMachine machine, HashSet<AnimationClip> clips, HashSet<Object> seen) {
-            if (machine == null || !seen.Add(machine)) {
-                return;
-            }
-
-            foreach (var child in machine.states) {
-                if (child.state != null) {
-                    Walk(child.state.motion, clips, seen);
-                }
-            }
-
-            foreach (var child in machine.stateMachines) {
-                Walk(child.stateMachine, clips, seen);
-            }
-        }
-
-        static void Walk(Motion motion, HashSet<AnimationClip> clips, HashSet<Object> seen) {
-            if (motion is AnimationClip clip) {
-                clips.Add(clip);
-            } else if (motion is BlendTree tree && seen.Add(tree)) {
-                foreach (var child in tree.children) {
-                    Walk(child.motion, clips, seen);
-                }
-            }
-        }
     }
 
 #if VAP_NDMF

@@ -10,8 +10,13 @@ namespace VAP {
     [AddComponentMenu("VAP/VRC Eye Look")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPEyeLook : MonoBehaviour, IEditorOnly {
+        public enum FadeDirection {
+            Vertical,
+            All,
+        }
+
         [Serializable]
-        public class VerticalEaseOut : ISerializationCallbackReceiver {
+        public class Fade {
             [NotKeyable]
             public string blendshape = "";
 
@@ -26,36 +31,42 @@ namespace VAP {
             public bool useRight = true;
 
             [NotKeyable]
-            [HideInInspector]
-            public float left = -1f;
-
-            [NotKeyable]
-            [HideInInspector]
-            public float right = -1f;
+            public FadeDirection direction = FadeDirection.Vertical;
 
             public float Left => useLeft ? amount : 0f;
 
             public float Right => useRight ? amount : 0f;
-
-            public void OnBeforeSerialize() {
-            }
-
-            public void OnAfterDeserialize() {
-                if (left < 0f && right < 0f) {
-                    return;
-                }
-                float l = Mathf.Max(0f, left);
-                float r = Mathf.Max(0f, right);
-                amount = Mathf.Max(l, r);
-                useLeft = l > 0f || r <= 0f;
-                useRight = r > 0f || l <= 0f;
-                left = -1f;
-                right = -1f;
-            }
         }
 
         [NotKeyable]
-        public List<VerticalEaseOut> verticalEaseOuts = new List<VerticalEaseOut>();
+        public List<Fade> verticalEaseOuts = new List<Fade>();
+
+        [Serializable]
+        public class ForceBlink {
+            [NotKeyable]
+            public string parameter = "";
+
+            [NotKeyable]
+            public float inputFrom;
+
+            [NotKeyable]
+            public float inputTo = 1f;
+
+            [NotKeyable]
+            public float outputFrom;
+
+            [NotKeyable]
+            public float outputTo = 1f;
+
+            [NotKeyable]
+            public bool useLeft = true;
+
+            [NotKeyable]
+            public bool useRight = true;
+        }
+
+        [NotKeyable]
+        public List<ForceBlink> forceBlinks = new List<ForceBlink>();
 
         [NotKeyable] public string lookUpLeft = "";
         [NotKeyable] public string lookDownLeft = "";

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -21,15 +22,15 @@ namespace VAP.Editor {
         const string Log = "[VAP Smoothing] ";
         internal const string Prefix = "VAP/Smooth/";
         const string StepSize = Prefix + "StepSizeOne";
-        const string ReceiverType = "VRCContactReceiver";
-        const string PhysBoneType = "VRCPhysBone";
+        internal const string ReceiverType = "VRCContactReceiver";
+        internal const string PhysBoneType = "VRCPhysBone";
         static readonly string[] PhysBoneSuffixes = { "_IsGrabbed", "_IsPosed", "_Angle", "_Stretch", "_Squish" };
         const string FrameTimeGuid = "d98fd14472eed544694d47b4b61947df";
         const string FrameTimePrefabGuid = "2e48dbcd6b001364bb18b2e986ba24cd";
         const string FrameTime = "FrameTime";
         const string TimeName = "Time";
         const string LastTimeName = "LastTime";
-        const string Weight = "VAP/DirectWeight";
+        const string Weight = ControllerCopy.DirectWeight;
         static readonly float[] SpeedSteps = { 0f, 0.2f, 0.364f, 0.663f, 1.207f, 2.197f, 4f };
         static readonly float[] SpeedValues = { 0f, 0.19f, 0.292f, 0.502f, 0.716f, 0.901f, 0.998f };
 
@@ -50,11 +51,65 @@ namespace VAP.Editor {
             string type = physBone ? PhysBoneType : ReceiverType;
             return c.GetComponents<Component>()
                 .Where(x => x != null && x.GetType().Name == type)
-                .Select(Parameter)
-                .Where(p => p != null)
-                .SelectMany(p => physBone ? PhysBoneSuffixes.Select(s => p + s) : new[] { p })
+                .SelectMany(SourceParameters)
                 .Distinct()
                 .ToList();
+        }
+
+        internal static IEnumerable<string> SourceParameters(Component source) {
+            string p = Parameter(source);
+            if (p == null) {
+                return Enumerable.Empty<string>();
+            }
+            return source.GetType().Name == PhysBoneType ? PhysBoneSuffixes.Select(s => p + s) : new[] { p }.Concat(AdvancedSuffixes(source).Select(s => p + s));
+        }
+
+        static readonly (string flag, string[] fields, string[] fallback)[] Advanced = {
+            ("SenderType", new[] { "PARAM_SENDER_TYPE" }, new[] { "_SenderType" }),
+            ("SenderLocalPosition", new[] { "PARAM_SENDER_LOCAL_POSITION_X", "PARAM_SENDER_LOCAL_POSITION_Y", "PARAM_SENDER_LOCAL_POSITION_Z" },
+                new[] { "_SenderLocalPositionX", "_SenderLocalPositionY", "_SenderLocalPositionZ" }),
+            ("SenderLossyScale", new[] { "PARAM_SENDER_LOSSY_SCALE_X", "PARAM_SENDER_LOSSY_SCALE_Y", "PARAM_SENDER_LOSSY_SCALE_Z" },
+                new[] { "_SenderLossyScaleX", "_SenderLossyScaleY", "_SenderLossyScaleZ" }),
+            ("SenderVelocity", new[] { "PARAM_SENDER_VELOCITY_X", "PARAM_SENDER_VELOCITY_Y", "PARAM_SENDER_VELOCITY_Z", "PARAM_SENDER_VELOCITY_MAGNITUDE" },
+                new[] { "_SenderVelocityX", "_SenderVelocityY", "_SenderVelocityZ", "_SenderVelocityMagnitude" }),
+            ("PointSeparation", new[] { "PARAM_POINT_SEPARATION" }, new[] { "_PointSeparation" }),
+            ("ProximitySpeed", new[] { "PARAM_PROXIMITY_SPEED" }, new[] { "_ProximitySpeed" }),
+        };
+
+        const BindingFlags AnyMember = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy;
+
+        static string Constant(Type type, string field, string fallback) =>
+            type.GetField(field, AnyMember)?.GetValue(null) as string ?? fallback;
+
+        static IEnumerable<string> AdvancedSuffixes(Component receiver) {
+            var type = receiver.GetType();
+            var field = type.GetField("advancedParameters", AnyMember);
+            if (field == null || !field.FieldType.IsEnum) {
+                yield break;
+            }
+            long flags = Convert.ToInt64(field.GetValue(receiver));
+            bool Has(string flag) =>
+                Enum.GetNames(field.FieldType).Contains(flag) && (flags & Convert.ToInt64(Enum.Parse(field.FieldType, flag))) != 0;
+            foreach (var (flag, fields, fallback) in Advanced) {
+                if (!Has(flag) || flag == "ProximitySpeed" && ReceiverKind(receiver) != "Proximity") {
+                    continue;
+                }
+                for (int i = 0; i < fields.Length; i++) {
+                    yield return Constant(type, fields[i], fallback[i]);
+                }
+            }
+            if (Has("CollisionTags") && type.GetField("collisionTags", AnyMember)?.GetValue(receiver) is IEnumerable<string> tags) {
+                string prefix = Constant(type, "PARAM_COLLISION_TAG_PREFIX", "_CollisionTag_");
+                foreach (string tag in tags.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct()) {
+                    yield return prefix + tag;
+                }
+            }
+        }
+
+        static string ReceiverKind(Component receiver) {
+            var type = receiver.GetType();
+            object kind = type.GetProperty("EffectiveReceiverType", AnyMember)?.GetValue(receiver) ?? type.GetField("receiverType", AnyMember)?.GetValue(receiver);
+            return kind?.ToString();
         }
 
         internal static string Input(VAPSmoothing c) =>
@@ -305,11 +360,12 @@ namespace VAP.Editor {
                 yield return x.axis;
             }
 
-            if (c is VAPPhysBoneSmoothing) {
-                foreach (string p in new[] { x.input, x.axis }) {
-                    if (p != null && PhysBoneSuffixes.FirstOrDefault(p.EndsWith) is string suffix) {
-                        yield return p.Substring(0, p.Length - suffix.Length);
-                    }
+            string type = c is VAPPhysBoneSmoothing ? PhysBoneType : ReceiverType;
+            foreach (var source in c.GetComponents<Component>().Where(s => s != null && s.GetType().Name == type)) {
+                string root = Parameter(source);
+                var names = SourceParameters(source).ToList();
+                if (root != null && new[] { x.input, x.axis }.Any(p => p != null && p != root && names.Contains(p))) {
+                    yield return root;
                 }
             }
         }
@@ -341,26 +397,7 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                using var so = new SerializedObject(vf);
-                var globals = so.FindProperty("content.globalParams");
-                if (globals == null || !globals.isArray) {
-                    continue;
-                }
-
-                var existing = new HashSet<string>();
-                for (int i = 0; i < globals.arraySize; i++) {
-                    existing.Add(globals.GetArrayElementAtIndex(i).stringValue);
-                }
-
-                if (existing.Contains("*")) {
-                    continue;
-                }
-
-                foreach (var p in used.Where(p => !existing.Contains(p))) {
-                    globals.GetArrayElementAtIndex(globals.arraySize++).stringValue = p;
-                }
-
-                so.ApplyModifiedPropertiesWithoutUndo();
+                ControllerCopy.AddGlobals(vf, used);
             }
         }
 
@@ -425,7 +462,7 @@ namespace VAP.Editor {
             }
 
             var globals = speeds.Keys.Concat(linear.Keys).Concat(contacts.SelectMany(x => Globals(x.c, x.x))).Distinct().ToList();
-            AddFullController(avatarRoot, vfType, feature, controller, globals.Append(Weight).Distinct());
+            ControllerCopy.AddFullController(avatarRoot, vfType, feature, globals.Append(Weight).Distinct(), (controller, VRCAvatarDescriptor.AnimLayerType.FX));
             return globals;
         }
 
@@ -548,28 +585,6 @@ namespace VAP.Editor {
             made.Add(machine);
             made.Add(state);
             controller.layers = new[] { new AnimatorControllerLayer { name = name, defaultWeight = 1f, stateMachine = machine } };
-        }
-
-        static void AddFullController(GameObject owner, Type vfType, Type feature, RuntimeAnimatorController controller, IEnumerable<string> globals) {
-            var vf = owner.AddComponent(vfType);
-            using var so = new SerializedObject(vf);
-            so.FindProperty("content").managedReferenceValue = Activator.CreateInstance(feature, true);
-            so.ApplyModifiedPropertiesWithoutUndo();
-            so.Update();
-            var content = so.FindProperty("content");
-            var controllers = content.FindPropertyRelative("controllers");
-            controllers.arraySize = 1;
-            var entry = controllers.GetArrayElementAtIndex(0);
-            entry.FindPropertyRelative("controller.objRef").objectReferenceValue = controller;
-            entry.FindPropertyRelative("type").intValue = (int)VRCAvatarDescriptor.AnimLayerType.FX;
-            var list = globals.ToList();
-            var globalParams = content.FindPropertyRelative("globalParams");
-            globalParams.arraySize = list.Count;
-            for (int i = 0; i < list.Count; i++) {
-                globalParams.GetArrayElementAtIndex(i).stringValue = list[i];
-            }
-
-            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static IEnumerable<ChildMotion> ContactTree(VAPSmoothing c, Contact x, AnimatorController controller, List<string> reset, AnimationClip single, List<Object> made) {

@@ -26,10 +26,11 @@ namespace VAP.Editor {
         static AnimatorControllerPlayable playable;
         static string[] looks;
         static string[] raw;
-        static string[] easeOuts;
+        static string[] fades;
         static string[] previewShapes = new string[0];
         static string testShape;
         static float testLeft, testRight;
+        static bool testAll;
         static List<SkinnedMeshRenderer> testMeshes = new List<SkinnedMeshRenderer>();
         static Dictionary<string, Dictionary<string, float>> weights = new Dictionary<string, Dictionary<string, float>>();
         static AnimationClip shapeClip;
@@ -83,7 +84,7 @@ namespace VAP.Editor {
             var names = EyeLookBuild.ShapeNames(Owner);
             previewShapes = names.Values.Distinct().ToArray();
             var meshes = EyeLookBuild.ShapeMeshes(target.gameObject, names.Values);
-            var controller = EyeLookBuild.PreviewShapes(made, meshes, names, out raw, out looks, out easeOuts);
+            var controller = EyeLookBuild.PreviewShapes(made, meshes, names, out raw, out looks, out fades);
             foreach (var o in made) {
                 o.hideFlags = HideFlags.HideAndDontSave;
             }
@@ -126,8 +127,10 @@ namespace VAP.Editor {
             for (int i = 0; i < raw.Length && i < look.Length; i++) {
                 playable.SetFloat(raw[i], look[i]);
             }
-            playable.SetFloat(easeOuts[0], testShape != null ? testLeft : 0f);
-            playable.SetFloat(easeOuts[1], testShape != null ? testRight : 0f);
+            playable.SetFloat(fades[0], testShape != null && !testAll ? testLeft : 0f);
+            playable.SetFloat(fades[1], testShape != null && !testAll ? testRight : 0f);
+            playable.SetFloat(fades[2], testShape != null && testAll ? testLeft : 0f);
+            playable.SetFloat(fades[3], testShape != null && testAll ? testRight : 0f);
             for (int i = 0; i < 3; i++) {
                 graph.Evaluate(0f);
             }
@@ -185,7 +188,8 @@ namespace VAP.Editor {
 
         internal static string TestShape => testShape;
 
-        internal static void Test(string shape, float left, float right) {
+        internal static void Test(string shape, float left, float right, bool all) {
+            testAll = all;
             if (!Active) {
                 return;
             }
@@ -337,7 +341,7 @@ namespace VAP.Editor {
             restRotations.Clear();
             testShape = null;
             testMeshes = new List<SkinnedMeshRenderer>();
-            easeOuts = null;
+            fades = null;
             SceneView.RepaintAll();
         }
     }
