@@ -1,3 +1,6 @@
+## Version 3.5.1
+- Global FrameTime.
+
 ## Version 3.5.0
 - Automatic Eye Look settings.
 

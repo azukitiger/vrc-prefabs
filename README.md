@@ -427,9 +427,9 @@ Smooths one parameter of a **VRC Contact Receiver** or a **VRC PhysBone** on the
 | Smoothing Factor | `Touch` (8), `Gesture` (20) or `Custom`; higher follows faster |
 | Rise Factor & Drop Factor | Shown instead of **Smoothing Factor** after clicking its chain icon. **Rise Factor** is used while the input goes up and **Drop Factor** while it goes down, so an output can, for example, snap on and fade out. Each also offers `None`, which follows the input directly in that direction; setting both to `None` stops the build. Click the chain icon again to go back to one factor |
 | Passes | `Double` smooths through an extra hidden step for a softer curve, `Single` moves straight toward the input |
-| Output Parameter | Receives the smoothed value |
+| Output Parameter | Receives the smoothed value. Left empty, the input followed by `_Smooth` is used |
 | Transform Output | Maps the smoothed value (X) and a second parameter (**Y Parameter**) to the output with a 2D blend. Drag the points in the graph or edit them in the list. The default points multiply the two. **Apply Before Smoothing** blends the raw input instead, so the result is what gets smoothed |
-| Timer | Counts, in seconds, how long the input is above **Start Above Value** (`0` by default), in the **Timer Parameter** (output followed by `Timer` if empty), and resets when it is at or below it. Click the chain icon to set a separate **Reset Below Value**, which can be equal or lower; in between, a timer that has started keeps counting and one that hasn't stays at `0` |
+| Timer | Counts, in seconds, how long the input is above **Start Above Value** (`0` by default), in the **Timer Parameter** (input followed by `_Timer` if empty), and resets when it is at or below it. Click the chain icon to set a separate **Reset Below Value**, which can be equal or lower; in between, a timer that has started keeps counting and one that hasn't stays at `0` |
 
 Each input can only be smoothed once, and an output or timer name used by two smoothings stops the build.
 
@@ -441,6 +441,7 @@ Added when any smoothing exists, or when **Frame Time** is turned on in a [VRC A
 |-|-|-|
 | VAP/Smooth/Touch | Float | Smoothing factor for touch, speed `8` |
 | VAP/Smooth/Gesture | Float | Smoothing factor for gestures, speed `20` |
+| VAP/Time/FrameTime | Float | Seconds the last frame took |
 | VAP/Smooth/StepSizeOne | Float | Seconds since the last frame, for counting time |
 
 Custom factors can be added in the **Frame Time** section, named after the parameter the animators use. They don't need to be global. At build time, matching parameters in that component's animators are renamed to `VAP/Smooth/Speed<value>` for **Smoothing** or `VAP/Smooth/Linear<value>` for **Linear**, and made global.

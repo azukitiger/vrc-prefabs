@@ -27,7 +27,7 @@ namespace VAP.Editor {
         static readonly string[] PhysBoneSuffixes = { "_IsGrabbed", "_IsPosed", "_Angle", "_Stretch", "_Squish" };
         const string FrameTimeGuid = "d98fd14472eed544694d47b4b61947df";
         const string FrameTimePrefabGuid = "2e48dbcd6b001364bb18b2e986ba24cd";
-        const string FrameTime = "FrameTime";
+        const string FrameTime = "VAP/Time/FrameTime";
         const string TimeName = "Time";
         const string LastTimeName = "LastTime";
         const string Weight = ControllerCopy.DirectWeight;
@@ -116,10 +116,10 @@ namespace VAP.Editor {
             !string.IsNullOrEmpty(c.InputParameter) ? c.InputParameter : Parameters(c).FirstOrDefault();
 
         internal static string Output(VAPSmoothing c, string input) =>
-            !string.IsNullOrEmpty(c.outputParameter) ? c.outputParameter : input == null ? null : "VAP/" + input;
+            !string.IsNullOrEmpty(c.outputParameter) ? c.outputParameter : input == null ? null : input + "_Smooth";
 
         internal static string TimerFor(VAPSmoothing c, string output) =>
-            !c.timer ? null : !string.IsNullOrEmpty(c.timerParameter) ? c.timerParameter : output == null ? null : output + "Timer";
+            !c.timer ? null : !string.IsNullOrEmpty(c.timerParameter) ? c.timerParameter : output == null ? null : Input(c) is string input ? input + "_Timer" : null;
 
         internal static string Axis(VAPSmoothing c, string input) =>
             !c.transformOutput ? null : !string.IsNullOrEmpty(c.transformParameter) ? c.transformParameter : Parameters(c).FirstOrDefault(p => p != input);
@@ -461,7 +461,7 @@ namespace VAP.Editor {
                 saveAsset?.Invoke(o);
             }
 
-            var globals = speeds.Keys.Concat(linear.Keys).Concat(contacts.SelectMany(x => Globals(x.c, x.x))).Distinct().ToList();
+            var globals = speeds.Keys.Concat(linear.Keys).Append(FrameTime).Concat(contacts.SelectMany(x => Globals(x.c, x.x))).Distinct().ToList();
             ControllerCopy.AddFullController(avatarRoot, vfType, feature, globals.Append(Weight).Distinct(), (controller, VRCAvatarDescriptor.AnimLayerType.FX));
             return globals;
         }
