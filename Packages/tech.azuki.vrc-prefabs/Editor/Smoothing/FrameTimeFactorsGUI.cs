@@ -1,9 +1,12 @@
 #if UNITY_EDITOR
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using UnityEditor;
-using UnityEditorInternal;
+using UnityEditor.UIElements;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace VAP.Editor {
     internal class FrameTimeFactorsGUI {
@@ -17,29 +20,93 @@ namespace VAP.Editor {
 
         readonly SerializedObject serializedObject;
         readonly string property;
-        ReorderableList list;
+        VAPList list;
+        VisualElement warnings;
+        string warningsKey;
 
         internal FrameTimeFactorsGUI(SerializedObject serializedObject, string property) {
             this.serializedObject = serializedObject;
             this.property = property;
         }
 
-        internal void Draw(List<VAPFrameTime.Factor> factors, bool locked) {
-            EditorGUILayout.LabelField(DefaultsLabel, EditorStyles.boldLabel);
-            using (new EditorGUI.DisabledScope(true)) {
-                foreach (var d in ContactSmoothingBuild.Defaults()) {
-                    Row(EditorGUILayout.GetControlRect(), d.parameter, d.kind, d.value);
+        static VisualElement Line(VisualElement name, VisualElement kind, VisualElement value) {
+            VAPUI.Grow(name);
+            name.style.marginRight = 4f;
+            kind.style.width = KindWidth;
+            kind.style.marginRight = 4f;
+            value.style.width = ValueWidth;
+            foreach (var e in new[] { name, kind, value }) {
+                e.style.marginLeft = 0f;
+            }
+            value.style.marginRight = 0f;
+            var row = VAPUI.Row(name, kind, value);
+            row.style.marginTop = row.style.marginBottom = 1f;
+            return row;
+        }
+
+        internal VisualElement Build() {
+            var root = new VisualElement();
+            root.Add(new Label(DefaultsLabel.text) { tooltip = DefaultsLabel.tooltip, style = { unityFontStyleAndWeight = FontStyle.Bold } });
+            foreach (var d in ContactSmoothingBuild.Defaults()) {
+                var row = Line(new TextField { value = d.parameter }, new EnumField(d.kind), new TextField { value = d.value.ToString(CultureInfo.InvariantCulture) });
+                row.style.marginLeft = 20f;
+                row.style.marginRight = 6f;
+                row.SetEnabled(false);
+                root.Add(row);
+            }
+            root.Add(VAPUI.Space(8f));
+            list = new VAPList(serializedObject, property, () => {
+                var row = new VAPListRow();
+                var parameter = new TextField();
+                var kind = new EnumField(VAPFrameTime.Kind.Smoothing);
+                var value = new FloatField();
+                parameter.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter)).stringValue = e.newValue));
+                kind.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)(VAPFrameTime.Kind)e.newValue));
+                value.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)).floatValue = e.newValue));
+                row.Root.Add(Line(parameter, kind, value));
+                return row;
+            }, (row, element, added) => {
+                var parameter = row.Root.Q<TextField>();
+                var kind = row.Root.Q<EnumField>();
+                var value = row.Root.Q<FloatField>();
+                var p = element.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter));
+                var k = element.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind));
+                var v = element.FindPropertyRelative(nameof(VAPFrameTime.Factor.value));
+                VAPUI.Set(parameter, p.stringValue);
+                if (!Equals(kind.value, (VAPFrameTime.Kind)k.enumValueIndex)) {
+                    kind.SetValueWithoutNotify((VAPFrameTime.Kind)k.enumValueIndex);
                 }
-            }
+                VAPUI.Set(value, v.floatValue);
+                VAPUI.SetOverride(parameter, !added && p.prefabOverride);
+                VAPUI.SetOverride(kind, !added && k.prefabOverride);
+                VAPUI.SetOverride(value, !added && v.prefabOverride);
+            }, element => {
+                element.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter)).stringValue = "";
+                element.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)VAPFrameTime.Kind.Smoothing;
+                element.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)).floatValue = 8f;
+            }, null);
+            list.Header(new Label(FactorsLabel.text) { tooltip = FactorsLabel.tooltip });
+            root.Add(list.Root);
+            warnings = new VisualElement();
+            root.Add(warnings);
+            return root;
+        }
 
-            EditorGUILayout.Space();
-            using (new EditorGUI.DisabledScope(locked)) {
-                list ??= MakeList();
-                list.draggable = list.displayAdd = list.displayRemove = !locked;
-                list.DoLayoutList();
+        void Write(int index, Action<SerializedProperty> set) {
+            serializedObject.Update();
+            var items = serializedObject.FindProperty(property);
+            if (index < 0 || index >= items.arraySize) {
+                return;
             }
+            set(items.GetArrayElementAtIndex(index));
+            serializedObject.ApplyModifiedProperties();
+        }
 
+        internal void Refresh(List<VAPFrameTime.Factor> factors, bool locked) {
+            list.Root.SetEnabled(!locked);
+            list.Refresh(!locked, !locked);
             var seen = new HashSet<string>();
+            var problems = new List<string>();
             foreach (var factor in factors) {
                 string problem = ContactSmoothingBuild.FactorProblem(factor);
                 if (problem == null && !seen.Add(factor.parameter)) {
@@ -47,51 +114,18 @@ namespace VAP.Editor {
                 }
 
                 if (problem != null) {
-                    EditorGUILayout.HelpBox(problem, MessageType.Warning);
+                    problems.Add(problem);
                 }
             }
-        }
-
-        ReorderableList MakeList() {
-            var prop = serializedObject.FindProperty(property);
-            var l = new ReorderableList(serializedObject, prop, true, true, true, true);
-            l.drawHeaderCallback = rect => EditorGUI.LabelField(rect, FactorsLabel);
-            l.elementHeight = EditorGUIUtility.singleLineHeight + 4f;
-            l.drawElementCallback = (rect, index, active, focused) => {
-                var e = prop.GetArrayElementAtIndex(index);
-                rect.y += 2f;
-                rect.height = EditorGUIUtility.singleLineHeight;
-                var (name, kind, value) = Split(rect);
-                var parameter = e.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter));
-                EditorGUI.PropertyField(name, parameter, GUIContent.none);
-                EditorGUI.PropertyField(kind, e.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)), GUIContent.none);
-                EditorGUI.PropertyField(value, e.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)), GUIContent.none);
-            };
-            l.onAddCallback = x => {
-                prop.arraySize++;
-                var e = prop.GetArrayElementAtIndex(prop.arraySize - 1);
-                e.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter)).stringValue = "";
-                e.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)VAPFrameTime.Kind.Smoothing;
-                e.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)).floatValue = 8f;
-                x.index = prop.arraySize - 1;
-            };
-            return l;
-        }
-
-        static void Row(Rect rect, string parameter, VAPFrameTime.Kind kind, float value) {
-            rect.xMin += 20f;
-            rect.xMax -= 6f;
-            var (name, kindRect, valueRect) = Split(rect);
-            EditorGUI.TextField(name, parameter);
-            EditorGUI.EnumPopup(kindRect, kind);
-            EditorGUI.TextField(valueRect, value.ToString(CultureInfo.InvariantCulture));
-        }
-
-        static (Rect, Rect, Rect) Split(Rect rect) {
-            var value = new Rect(rect.xMax - ValueWidth, rect.y, ValueWidth, rect.height);
-            var kind = new Rect(value.x - KindWidth - 4f, rect.y, KindWidth, rect.height);
-            var name = new Rect(rect.x, rect.y, kind.x - rect.x - 4f, rect.height);
-            return (name, kind, value);
+            string key = string.Join("|", problems);
+            if (key == warningsKey) {
+                return;
+            }
+            warningsKey = key;
+            warnings.Clear();
+            foreach (var problem in problems) {
+                warnings.Add(new HelpBox(problem, HelpBoxMessageType.Warning));
+            }
         }
     }
 }

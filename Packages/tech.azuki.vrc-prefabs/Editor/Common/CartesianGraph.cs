@@ -1,118 +1,170 @@
 #if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
 using System.Globalization;
-using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace VAP.Editor {
-    internal class CartesianGraph {
-        static readonly Color Background = new Color(0.16f, 0.16f, 0.16f);
-        static readonly Color Grid = new Color(1f, 1f, 1f, 0.06f);
-        static readonly Color Axis = new Color(1f, 1f, 1f, 0.25f);
-        static readonly Color Point = new Color(0.55f, 0.75f, 1f);
-        static readonly Color Selected = new Color(1f, 0.6f, 0.2f);
+    internal class CartesianGraph : VisualElement {
+        static readonly Color BackgroundColor = new Color(0.16f, 0.16f, 0.16f);
+        static readonly Color GridColor = new Color(1f, 1f, 1f, 0.06f);
+        static readonly Color AxisColor = new Color(1f, 1f, 1f, 0.25f);
+        static readonly Color PointColor = new Color(0.55f, 0.75f, 1f);
+        static readonly Color SelectedColor = new Color(1f, 0.6f, 0.2f);
+        static readonly Color ValueColor = new Color(0.85f, 0.85f, 0.85f);
+        static readonly Color LabelColor = new Color(0.6f, 0.6f, 0.6f);
         const float PointSize = 9f;
         const float Padding = 14f;
 
-        static GUIStyle valueStyle;
-        static GUIStyle ValueStyle => valueStyle ??= new GUIStyle(EditorStyles.miniLabel) { normal = { textColor = new Color(0.85f, 0.85f, 0.85f) } };
-        static GUIStyle axisStyle;
-        static GUIStyle AxisStyle => axisStyle ??= new GUIStyle(EditorStyles.miniLabel) { normal = { textColor = new Color(0.6f, 0.6f, 0.6f) } };
-
-        internal int selected = -1;
-        int dragging = -1;
+        readonly VisualElement layer = new VisualElement { pickingMode = PickingMode.Ignore };
+        readonly Label xLabel = new Label(), yLabel = new Label();
+        List<(Vector2 position, float value)> points = new List<(Vector2, float)>();
+        Rect bounds = new Rect(0f, 0f, 1f, 1f);
         Rect dragBounds;
+        int dragging = -1;
+        string key;
 
-        internal bool Draw(SerializedProperty points, string positionName, string valueName, string xLabel, string yLabel) {
-            var rect = GUILayoutUtility.GetRect(10f, 4000f, 180f, 180f);
-            rect = EditorGUI.IndentedRect(rect);
-            int id = GUIUtility.GetControlID(FocusType.Passive, rect);
-            var area = new Rect(rect.x + Padding, rect.y + Padding, rect.width - Padding * 2f, rect.height - Padding * 2f);
-            var bounds = dragging >= 0 ? dragBounds : Bounds(points, positionName);
-            Vector2 ToScreen(Vector2 p) => new Vector2(
-                area.x + (p.x - bounds.xMin) / bounds.width * area.width,
-                area.yMax - (p.y - bounds.yMin) / bounds.height * area.height);
-            Vector2 ToGraph(Vector2 s) => new Vector2(
-                bounds.xMin + (s.x - area.x) / area.width * bounds.width,
-                bounds.yMin + (area.yMax - s.y) / area.height * bounds.height);
+        internal int Selected { get; private set; } = -1;
+        internal Action<int, Vector2> Moved { get; set; }
+        internal Action<int> Picked { get; set; }
 
-            bool changed = false;
-            var e = Event.current;
-            switch (e.GetTypeForControl(id)) {
-                case EventType.MouseDown when GUI.enabled && e.button == 0 && rect.Contains(e.mousePosition):
-                    selected = Nearest(points, positionName, ToScreen, e.mousePosition);
-                    if (selected >= 0) {
-                        dragging = selected;
-                        dragBounds = bounds;
-                        GUIUtility.hotControl = id;
-                    }
-                    e.Use();
-                    break;
-                case EventType.MouseDrag when GUIUtility.hotControl == id && dragging >= 0 && dragging < points.arraySize:
-                    var p = ToGraph(e.mousePosition);
-                    if (!e.shift) {
-                        p = new Vector2(Mathf.Round(p.x * 20f) / 20f, Mathf.Round(p.y * 20f) / 20f);
-                    }
-
-                    points.GetArrayElementAtIndex(dragging).FindPropertyRelative(positionName).vector2Value = p;
-                    changed = true;
-                    e.Use();
-                    break;
-                case EventType.MouseUp when GUIUtility.hotControl == id:
-                    GUIUtility.hotControl = 0;
-                    dragging = -1;
-                    e.Use();
-                    break;
-                case EventType.Repaint:
-                    Paint(rect, area, bounds, points, positionName, valueName, ToScreen, xLabel, yLabel);
-                    break;
+        internal CartesianGraph() {
+            style.height = 180f;
+            style.backgroundColor = BackgroundColor;
+            style.overflow = Overflow.Hidden;
+            layer.style.position = Position.Absolute;
+            layer.style.left = layer.style.top = layer.style.right = layer.style.bottom = 0f;
+            Add(layer);
+            foreach (var label in new[] { xLabel, yLabel }) {
+                label.pickingMode = PickingMode.Ignore;
+                label.style.position = Position.Absolute;
+                label.style.fontSize = 10f;
+                label.style.color = LabelColor;
+                Add(label);
             }
-            return changed;
+            xLabel.style.right = 4f;
+            xLabel.style.bottom = 0f;
+            yLabel.style.left = 4f;
+            yLabel.style.top = 0f;
+            RegisterCallback<GeometryChangedEvent>(_ => Paint(true));
+            RegisterCallback<PointerDownEvent>(Down);
+            RegisterCallback<PointerMoveEvent>(MoveTo);
+            RegisterCallback<PointerUpEvent>(Up);
         }
 
-        void Paint(Rect rect, Rect area, Rect bounds, SerializedProperty points, string positionName, string valueName,
-            System.Func<Vector2, Vector2> toScreen, string xLabel, string yLabel) {
-            EditorGUI.DrawRect(rect, Background);
-            float step = GridStep(Mathf.Max(bounds.width, bounds.height));
-            for (float x = Mathf.Ceil(bounds.xMin / step) * step; x <= bounds.xMax; x += step) {
-                float sx = toScreen(new Vector2(x, 0f)).x;
-                EditorGUI.DrawRect(new Rect(sx, area.y, 1f, area.height), Mathf.Abs(x) < step * 0.01f ? Axis : Grid);
-            }
-            for (float y = Mathf.Ceil(bounds.yMin / step) * step; y <= bounds.yMax; y += step) {
-                float sy = toScreen(new Vector2(0f, y)).y;
-                EditorGUI.DrawRect(new Rect(area.x, sy, area.width, 1f), Mathf.Abs(y) < step * 0.01f ? Axis : Grid);
-            }
-            AxisStyle.alignment = TextAnchor.LowerRight;
-            AxisStyle.Draw(new Rect(rect.x, rect.yMax - 14f, rect.width - 4f, 14f), new GUIContent("X: " + xLabel), false, false, false, false);
-            AxisStyle.alignment = TextAnchor.UpperLeft;
-            AxisStyle.Draw(new Rect(rect.x + 4f, rect.y, rect.width, 14f), new GUIContent("Y: " + yLabel), false, false, false, false);
+        Rect Area => new Rect(Padding, Padding, Mathf.Max(1f, layout.width - Padding * 2f), Mathf.Max(1f, layout.height - Padding * 2f));
 
-            for (int i = 0; i < points.arraySize; i++) {
-                var element = points.GetArrayElementAtIndex(i);
-                var s = toScreen(element.FindPropertyRelative(positionName).vector2Value);
-                EditorGUI.DrawRect(new Rect(s.x - PointSize / 2f, s.y - PointSize / 2f, PointSize, PointSize), i == selected ? Selected : Point);
-                string value = element.FindPropertyRelative(valueName).floatValue.ToString("0.###", CultureInfo.InvariantCulture);
-                ValueStyle.Draw(new Rect(s.x + PointSize / 2f + 2f, s.y - 8f, 60f, 16f), new GUIContent(value), false, false, false, false);
-            }
+        Vector2 ToScreen(Vector2 p) {
+            var area = Area;
+            var b = dragging >= 0 ? dragBounds : bounds;
+            return new Vector2(area.x + (p.x - b.xMin) / b.width * area.width, area.yMax - (p.y - b.yMin) / b.height * area.height);
         }
 
-        static int Nearest(SerializedProperty points, string positionName, System.Func<Vector2, Vector2> toScreen, Vector2 mouse) {
+        Vector2 ToGraph(Vector2 s) {
+            var area = Area;
+            var b = dragging >= 0 ? dragBounds : bounds;
+            return new Vector2(b.xMin + (s.x - area.x) / area.width * b.width, b.yMin + (area.yMax - s.y) / area.height * b.height);
+        }
+
+        internal void Set(List<(Vector2 position, float value)> values, int selected, string x, string y) {
+            points = values;
+            Selected = selected;
+            xLabel.text = "X: " + x;
+            yLabel.text = "Y: " + y;
+            if (dragging < 0) {
+                bounds = Bounds(points);
+            }
+            Paint(false);
+        }
+
+        void Down(PointerDownEvent e) {
+            if (e.button != 0 || !enabledInHierarchy) {
+                return;
+            }
             int best = -1;
-            float bestDistance = PointSize * 1.5f;
-            for (int i = 0; i < points.arraySize; i++) {
-                float d = Vector2.Distance(toScreen(points.GetArrayElementAtIndex(i).FindPropertyRelative(positionName).vector2Value), mouse);
-                if (d < bestDistance) {
+            float distance = PointSize * 1.5f;
+            for (int i = 0; i < points.Count; i++) {
+                float d = Vector2.Distance(ToScreen(points[i].position), (Vector2)e.localPosition);
+                if (d < distance) {
                     best = i;
-                    bestDistance = d;
+                    distance = d;
                 }
             }
-            return best;
+            Selected = best;
+            Picked?.Invoke(best);
+            if (best >= 0) {
+                dragging = best;
+                dragBounds = bounds;
+                this.CapturePointer(e.pointerId);
+            }
+            Paint(true);
+            e.StopPropagation();
         }
 
-        static Rect Bounds(SerializedProperty points, string positionName) {
+        void MoveTo(PointerMoveEvent e) {
+            if (dragging < 0 || dragging >= points.Count) {
+                return;
+            }
+            var p = ToGraph(e.localPosition);
+            if (!e.shiftKey) {
+                p = new Vector2(Mathf.Round(p.x * 20f) / 20f, Mathf.Round(p.y * 20f) / 20f);
+            }
+            points[dragging] = (p, points[dragging].value);
+            Moved?.Invoke(dragging, p);
+            Paint(true);
+        }
+
+        void Up(PointerUpEvent e) {
+            if (dragging >= 0) {
+                dragging = -1;
+                this.ReleasePointer(e.pointerId);
+                bounds = Bounds(points);
+                Paint(true);
+            }
+        }
+
+        void Paint(bool force) {
+            var b = dragging >= 0 ? dragBounds : bounds;
+            string next = layout.width + "|" + layout.height + "|" + b + "|" + Selected + "|" + string.Join(";", points);
+            if (!force && next == key) {
+                return;
+            }
+            key = next;
+            layer.Clear();
+            if (float.IsNaN(layout.width) || layout.width <= 0f) {
+                return;
+            }
+            var area = Area;
+            float step = GridStep(Mathf.Max(b.width, b.height));
+            for (float x = Mathf.Ceil(b.xMin / step) * step; x <= b.xMax; x += step) {
+                layer.Add(Box(ToScreen(new Vector2(x, 0f)).x, area.y, 1f, area.height, Mathf.Abs(x) < step * 0.01f ? AxisColor : GridColor));
+            }
+            for (float y = Mathf.Ceil(b.yMin / step) * step; y <= b.yMax; y += step) {
+                layer.Add(Box(area.x, ToScreen(new Vector2(0f, y)).y, area.width, 1f, Mathf.Abs(y) < step * 0.01f ? AxisColor : GridColor));
+            }
+            for (int i = 0; i < points.Count; i++) {
+                var s = ToScreen(points[i].position);
+                layer.Add(Box(s.x - PointSize / 2f, s.y - PointSize / 2f, PointSize, PointSize, i == Selected ? SelectedColor : PointColor));
+                var value = new Label(points[i].value.ToString("0.###", CultureInfo.InvariantCulture)) { pickingMode = PickingMode.Ignore };
+                value.style.position = Position.Absolute;
+                value.style.left = s.x + PointSize / 2f + 2f;
+                value.style.top = s.y - 8f;
+                value.style.fontSize = 10f;
+                value.style.color = ValueColor;
+                layer.Add(value);
+            }
+        }
+
+        static VisualElement Box(float x, float y, float w, float h, Color color) => new VisualElement {
+            pickingMode = PickingMode.Ignore,
+            style = { position = Position.Absolute, left = x, top = y, width = w, height = h, backgroundColor = color },
+        };
+
+        static Rect Bounds(List<(Vector2 position, float value)> points) {
             var min = Vector2.zero;
             var max = Vector2.one;
-            for (int i = 0; i < points.arraySize; i++) {
-                var p = points.GetArrayElementAtIndex(i).FindPropertyRelative(positionName).vector2Value;
+            foreach (var (p, _) in points) {
                 min = Vector2.Min(min, p);
                 max = Vector2.Max(max, p);
             }

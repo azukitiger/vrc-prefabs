@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 using VRC.SDK3.Avatars.Components;
@@ -21,36 +22,22 @@ namespace VAP.Editor {
             "Meshes whose blendshapes are hooked. The ones with blendshapes renamed to the target set are added to the " +
             "avatar's Face Tracking Meshes at build time.");
 
-        public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(VAPInspectorHeader.Create("VRC Face Tracking BlendShape Set Hook", DrawFields, this), this);
-
-        void DrawFields() {
-            if (target == null) {
-                return;
-            }
-
-            bool locked = targets.Any(VAPPrefabLock.IsFromPrefab);
-            serializedObject.Update();
-            var nameProp = serializedObject.FindProperty("blendshapesSet").FindPropertyRelative("setName");
-            var formatProp = serializedObject.FindProperty("nameFormat");
-            using (new EditorGUI.DisabledScope(locked)) {
-                EditorGUILayout.PropertyField(serializedObject.FindProperty("meshes"), MeshesLabel, true);
-                VAPEditorGUI.SetFieldWithPicker(nameProp, TargetLabel, () => VAPEditorGUI.AvatarSets(Descriptor).Keys);
-                VAPEditorGUI.StringField(formatProp, FormatLabel);
-            }
-            serializedObject.ApplyModifiedProperties();
-
-            if (targets.Length == 1) {
-                status ??= new Cached<(string, MessageType)>(0.5, MakeStatus);
-                var (text, type) = status.Value;
-                if (text != null) {
-                    EditorGUILayout.HelpBox(text, type);
-                }
-            }
+        public override VisualElement CreateInspectorGUI() {
+            var root = new VisualElement();
+            var fields = new VisualElement();
+            fields.Add(new PropertyField(serializedObject.FindProperty("meshes"), MeshesLabel.text) { tooltip = MeshesLabel.tooltip });
+            fields.Add(VAPUI.PickerField(TargetLabel.text, TargetLabel.tooltip, "blendshapesSet.setName", () => VAPEditorGUI.AvatarSets(Descriptor).Keys, "No Blendshapes Sets on this avatar", () => serializedObject));
+            var format = new TextField(FormatLabel.text) { bindingPath = "nameFormat", tooltip = FormatLabel.tooltip };
+            format.AddToClassList(TextField.alignedFieldUssClassName);
+            fields.Add(format);
+            root.Add(fields);
+            root.Add(VAPUI.Status(500, () => targets.Length == 1 && target != null ? MakeStatus() : (null, MessageType.None)));
+            VAPUI.Every(root, 300, () => fields.SetEnabled(!targets.Any(VAPPrefabLock.IsFromPrefab)));
+            VAPInspectorHeader.Attach(root, "VRC Face Tracking BlendShape Set Hook", this);
+            return VAPPrefabLock.AddEditButton(root, this);
         }
 
         VRCAvatarDescriptor Descriptor => VAPAvatar.Descriptor(target as Component);
-
-        Cached<(string, MessageType)> status;
 
         (string, MessageType) MakeStatus() {
             var hook = (VAPBlendshapeSetHook)target;

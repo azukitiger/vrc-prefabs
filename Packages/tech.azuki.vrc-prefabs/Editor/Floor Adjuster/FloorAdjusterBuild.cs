@@ -15,6 +15,9 @@ namespace VAP.Editor {
     internal static class FloorAdjusterBuild {
         const string Log = "[VAP Rig Floor Adjuster] ";
 
+        static readonly System.Reflection.FieldInfo ParentName =
+            typeof(SkeletonBone).GetField("parentName", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+
         internal static void Process(GameObject avatarRoot, Action<Object> saveAsset) {
             var all = avatarRoot.GetComponentsInChildren<VAPFloorAdjuster>(true);
             if (all.Length == 0) {
@@ -120,10 +123,15 @@ namespace VAP.Editor {
                 }
 
                 var skeleton = new System.Collections.Generic.List<SkeletonBone>();
+                string rootName = human.skeleton.Length > 0 ? human.skeleton[0].name : null;
                 for (int i = 0; i < human.skeleton.Length; i++) {
                     var bone = human.skeleton[i];
                     if (i == 0) {
                         bone.name = temp.name;
+                    } else if (ParentName != null && (string)ParentName.GetValue(bone) == rootName) {
+                        object boxed = bone;
+                        ParentName.SetValue(boxed, temp.name);
+                        bone = (SkeletonBone)boxed;
                     }
 
                     if (names.Contains(bone.name)) {

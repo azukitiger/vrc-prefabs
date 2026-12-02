@@ -8,7 +8,6 @@ namespace VAP.Editor {
     [CustomEditor(typeof(VAPToggle))]
     public class VAPToggleEditor : UnityEditor.Editor {
         internal const string FeatureType = "VF.Model.Feature.Toggle";
-        const float RowHeight = 26f, SliderWidth = 200f, CheckWidth = 16f;
         readonly WrappedEditor wrap = new WrappedEditor(FeatureType, "VRCFury Toggle", "VAP.Toggle.Open.");
 
         VAPToggle Owner => (VAPToggle)wrap.Owner;
@@ -29,48 +28,101 @@ namespace VAP.Editor {
             return (path, icon, param);
         }
 
-        void DrawDefault() {
+        bool Changed(VAPToggle source) => source == null
+            ? Owner.overrideDefault
+            : Owner.overrideDefault != source.overrideDefault ||
+              (Owner.overrideDefault && (Owner.defaultOn != source.defaultOn || !Mathf.Approximately(Owner.defaultValue, source.defaultValue)));
+
+        VisualElement Top() {
+            var root = VAPMenuUI.Box();
+            var header = new VisualElement();
+            root.Add(header);
+            var path = VAPMenuUI.PathField(() => serializedObject, "menuPath", () => Wrapped != null ? MenuPaths.Folder(VRCFuryToggleDefaults.MenuName(Wrapped)) : "", true);
+            path.style.marginBottom = 2f;
+            root.Add(path);
+            var list = VAPMenuUI.List();
+            root.Add(list);
+            var row = VAPMenuUI.Row(0, false);
+            list.Add(row);
+            var line = VAPUI.Row();
+            line.style.height = VAPMenuUI.RowHeight;
+            row.Add(line);
+            var toggle = new Toggle { style = { width = VAPMenuUI.CheckWidth, marginLeft = 0f, marginRight = 0f } };
+            var slider = new Slider(0f, 100f) { showInputField = true, style = { width = VAPMenuUI.DefaultWidth } };
+            toggle.RegisterValueChangedCallback(e => SetValue(true, e.newValue, 0f));
+            slider.RegisterValueChangedCallback(e => SetValue(false, false, e.newValue / 100f));
+            VisualElement name = null;
+            string key = null;
+            VAPUI.ContextMenu(row, menu => {
+                if (Owner == null || Wrapped == null) {
+                    return;
+                }
+                var source = PrefabUtility.GetCorrespondingObjectFromSource(Owner);
+                if (!Changed(source)) {
+                    return;
+                }
+                var (_, ownOn, ownValue) = VRCFuryToggleDefaults.GetDefault(Wrapped);
+                menu.AppendAction("Revert Default", _ => {
+                    if (source == null) {
+                        SetOverride(false, ownOn, ownValue);
+                    } else {
+                        SetOverride(source.overrideDefault, source.defaultOn, source.defaultValue);
+                    }
+                });
+            });
+            void Refresh() {
+                if (Owner == null || Wrapped == null) {
+                    return;
+                }
+                var (isSlider, ownOn, ownValue) = VRCFuryToggleDefaults.GetDefault(Wrapped);
+                bool on = Owner.overrideDefault ? Owner.defaultOn : ownOn;
+                float value = Owner.overrideDefault ? Owner.defaultValue : ownValue;
+                var (fullPath, icon, param) = Info();
+                var steps = MenuSection.CleanName(fullPath).Split('/').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+                if (steps.Count > 0) {
+                    steps.RemoveAt(steps.Count - 1);
+                }
+                if (steps.Count == 0) {
+                    steps.Add("Main Menu");
+                }
+                string full = MenuSection.CleanName(fullPath);
+                string shortName = full.Substring(full.LastIndexOf('/') + 1).Trim();
+                string info = MenuSection.ParamInfo(string.IsNullOrEmpty(param) ? "VRCFury parameter" : param, isSlider ? "Float" : "Bool", SyncedBits(isSlider), true);
+                string next = string.Join("/", steps) + "|" + SyncedBits(isSlider) + "|" + full + "|" + (icon != null ? icon.GetInstanceID() : 0) + "|" + info + "|" + isSlider;
+                if (next != key) {
+                    key = next;
+                    header.Clear();
+                    header.Add(VAPMenuUI.Header(steps, null, SyncedBits(isSlider) + " synced bits"));
+                    line.Clear();
+                    name = VAPMenuUI.Name(icon, shortName.Length == 0 ? "No menu path" : shortName, full.Length == 0 ? info : full + "\n" + info);
+                    name.style.marginRight = 8f;
+                    line.Add(name);
+                    line.Add(isSlider ? (VisualElement)slider : toggle);
+                }
+                if (isSlider) {
+                    VAPUI.Set(slider, Mathf.Round(value * 100f));
+                } else {
+                    toggle.SetValueWithoutNotify(on);
+                }
+                VAPMenuUI.SetEdge(row, Changed(PrefabUtility.GetCorrespondingObjectFromSource(Owner)), ExpressionsOverrides.Bar, true);
+            }
+            Refresh();
+            VAPUI.Every(root, 250, Refresh);
+            return root;
+        }
+
+        void SetValue(bool isToggle, bool on, float value) {
             if (Owner == null || Wrapped == null) {
                 return;
             }
-
-            var (slider, ownOn, ownValue) = VRCFuryToggleDefaults.GetDefault(Wrapped);
-            bool on = Owner.overrideDefault ? Owner.defaultOn : ownOn;
-            float value = Owner.overrideDefault ? Owner.defaultValue : ownValue;
-
-            var source = PrefabUtility.GetCorrespondingObjectFromSource(Owner);
-            bool changed = source == null
-                ? Owner.overrideDefault
-                : Owner.overrideDefault != source.overrideDefault ||
-                  (Owner.overrideDefault && (Owner.defaultOn != source.defaultOn || !Mathf.Approximately(Owner.defaultValue, source.defaultValue)));
-
-            EditorGUILayout.Space(6f);
-            VAPEditorGUI.BeginMenuBox();
-            var header = EditorGUILayout.GetControlRect();
-            var steps = MenuSection.CleanName(Info().path).Split('/').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
-            if (steps.Count > 0) {
-                steps.RemoveAt(steps.Count - 1);
+            var (isSlider, ownOn, ownValue) = VRCFuryToggleDefaults.GetDefault(Wrapped);
+            if (isToggle) {
+                value = Owner.overrideDefault ? Owner.defaultValue : ownValue;
+            } else {
+                on = Owner.overrideDefault ? Owner.defaultOn : ownOn;
             }
-
-            if (steps.Count == 0) {
-                steps.Add("Main Menu");
-            }
-
-            SubMenusSection.DrawHeader(header, steps, null, SyncedBits(slider) + " synced bits");
-            serializedObject.Update();
-            VAPEditorGUI.MenuPathField(serializedObject.FindProperty("menuPath"), MenuPaths.Folder(VRCFuryToggleDefaults.MenuName(Wrapped)), true);
-            serializedObject.ApplyModifiedProperties();
-            EditorGUILayout.Space(2f);
-
-            MenuSection.DrawList(1, i => RowHeight + 4f, (row, content, i) => {
-                MenuSection.DrawRow(row, 0, false);
-                if (changed) {
-                    ExpressionsOverrides.DrawRightEdgeBar(row);
-                }
-
-                DrawItem(new Rect(content.x, content.y + 2f, content.width, RowHeight), slider, on, value, ownOn, ownValue, changed, source);
-            });
-            VAPEditorGUI.EndMenuBox();
+            bool same = isSlider ? Mathf.Approximately(value, ownValue) : on == ownOn;
+            SetOverride(!same, on, value);
         }
 
         int SyncedBits(bool slider) {
@@ -83,39 +135,6 @@ namespace VAP.Editor {
             return bits == 0 ? 7 : Mathf.Clamp(bits, 1, 8);
         }
 
-        void DrawItem(Rect rect, bool slider, bool on, float value, bool ownOn, float ownValue, bool changed, VAPToggle source) {
-            if (changed && ExpressionsOverrides.ContextClick(rect)) {
-                if (source == null) {
-                    ExpressionsOverrides.ShowRevert("Revert Default", () => SetOverride(false, ownOn, ownValue));
-                } else {
-                    ExpressionsOverrides.ShowRevert("Revert Default", () => SetOverride(source.overrideDefault, source.defaultOn, source.defaultValue));
-                }
-            }
-
-            float line = EditorGUIUtility.singleLineHeight;
-            float y = rect.y + (rect.height - line) * 0.5f;
-            var control = slider ? new Rect(rect.xMax - SliderWidth, y, SliderWidth, line) : new Rect(rect.xMax - CheckWidth, y, CheckWidth, line);
-            var (path, icon, param) = Info();
-            string full = MenuSection.CleanName(path);
-            string name = full.Substring(full.LastIndexOf('/') + 1).Trim();
-            string info = MenuSection.ParamInfo(string.IsNullOrEmpty(param) ? "VRCFury parameter" : param, slider ? "Float" : "Bool", SyncedBits(slider), true);
-            MenuSection.DrawName(new Rect(rect.x, rect.y, control.x - rect.x - 8f, rect.height), icon, new GUIContent(name.Length == 0 ? "No menu path" : name, full.Length == 0 ? info : full + "\n" + info));
-
-            EditorGUI.BeginChangeCheck();
-            if (slider) {
-                value = EditorGUI.Slider(control, Mathf.Round(value * 100f), 0f, 100f) / 100f;
-            } else {
-                on = EditorGUI.Toggle(control, on);
-            }
-
-            if (!EditorGUI.EndChangeCheck()) {
-                return;
-            }
-
-            bool same = slider ? Mathf.Approximately(value, ownValue) : on == ownOn;
-            SetOverride(!same, on, value);
-        }
-
         void SetOverride(bool enabled, bool on, float value) {
             Undo.RecordObject(Owner, enabled ? "Change Default" : "Revert Default");
             Owner.overrideDefault = enabled;
@@ -125,15 +144,15 @@ namespace VAP.Editor {
             PrefabUtility.RecordPrefabInstancePropertyModifications(Owner);
         }
 
-        void DrawInfo(Rect rect) {
+        (string, string, bool) WrappedInfo() {
             var (_, _, param) = Info();
             using var so = new SerializedObject(Wrapped);
-            VRCFuryWrap.BarLabels(rect, rect.x, "Toggle", param, 0.6f, VRCFuryWrap.Changed(so.FindProperty("content")));
+            return ("Toggle", param, VRCFuryWrap.Changed(so.FindProperty("content")));
         }
 
         internal static bool IsWrappable(Component c) => VRCFuryWrap.HasFeature(c, FeatureType);
 
-        public override VisualElement CreateInspectorGUI() => wrap.Build(this, DrawDefault, DrawInfo, null, true);
+        public override VisualElement CreateInspectorGUI() => wrap.Build(this, Wrapped != null && Owner != null ? Top() : new VisualElement(), WrappedInfo, null, true);
     }
 }
 #endif

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEditorInternal;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -51,102 +52,158 @@ namespace VAP.Editor {
         readonly List<int> shown = new List<int>();
         int[] shownSnapshot = new int[0];
 
-        public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(VAPInspectorHeader.Create("VRC Face Tracking Parameter Behaviors", DrawFields, this), this);
+        HelpBox multi, note;
+        VisualElement single, sharedRow, blendshapeExtras;
+        Image setIcon;
+        Button copyAll, paste;
+        Button[] tabs;
+        TextField sharedField;
+        Toggle perToggle, generateToggle;
+        VisualElement correctivesRoot;
 
-        void DrawFields() {
+        bool Locked => targets.Any(VAPPrefabLock.IsFromPrefab);
+
+        public override VisualElement CreateInspectorGUI() {
+            var root = new VisualElement();
+            copyAll = new Button(() => EditorGUIUtility.systemCopyBuffer = FaceTrackingClipboard.SerializeParameterBehaviors(
+                Enumerable.Range(0, ((VAPParameterBehaviors)target).parameterBehaviors.Count).Select(BuildCopy).ToList())) {
+                text = CopyAll.text,
+                tooltip = CopyAll.tooltip,
+                style = { width = 70f, marginRight = 0f, borderTopRightRadius = 0f, borderBottomRightRadius = 0f },
+            };
+            paste = new Button(() => {
+                serializedObject.Update();
+                PasteBehaviors(serializedObject.FindProperty("parameterBehaviors"));
+            }) { text = Paste.text, tooltip = Paste.tooltip, style = { width = 70f, marginLeft = 0f, marginRight = 0f, borderTopLeftRadius = 0f, borderBottomLeftRadius = 0f, borderLeftWidth = 0f } };
+            root.Add(VAPUI.Row(VAPUI.Grow(new VisualElement()), copyAll, paste));
+            multi = new HelpBox("Select one component to edit its Parameter Behaviors.", HelpBoxMessageType.None);
+            root.Add(multi);
+            single = new VisualElement();
+            root.Add(single);
+
+            sharedField = new TextField(SharedSetLabel.text) { bindingPath = "blendshapesSet", tooltip = SharedSetLabel.tooltip };
+            sharedField.AddToClassList(TextField.alignedFieldUssClassName);
+            VAPUI.Grow(sharedField);
+            setIcon = new Image { style = { width = 16f, height = 16f, flexShrink = 0f, marginRight = 2f } };
+            perToggle = new Toggle { text = PerBehaviorLabel.text, tooltip = PerBehaviorLabel.tooltip, bindingPath = "perBehaviorSet" };
+            perToggle.style.width = 95f;
+            perToggle.style.marginLeft = 6f;
+            sharedRow = VAPUI.Row(sharedField, setIcon, perToggle);
+            sharedRow.style.marginBottom = 2f;
+            single.Add(sharedRow);
+
+            tabs = new Button[TabNames.Length];
+            var tabRow = VAPUI.Row();
+            for (int i = 0; i < TabNames.Length; i++) {
+                int index = i;
+                tabs[i] = new Button(() => {
+                    Tab = index;
+                    if (reorderable != null) {
+                        reorderable.index = -1;
+                    }
+                    if (trackingList != null) {
+                        trackingList.index = -1;
+                    }
+                    Refresh();
+                }) { tooltip = TabTips[i] };
+                VAPUI.Grow(tabs[i]);
+                tabs[i].style.marginLeft = tabs[i].style.marginRight = 0f;
+                tabRow.Add(tabs[i]);
+            }
+            single.Add(tabRow);
+            note = new HelpBox("Some entries have a problem. Hover the warning icon in the field for details.", HelpBoxMessageType.Warning);
+            single.Add(note);
+            single.Add(new IMGUIContainer(DrawLists));
+            blendshapeExtras = new VisualElement();
+            generateToggle = new Toggle { text = GenerateLabel.text, tooltip = GenerateLabel.tooltip, bindingPath = nameof(VAPParameterBehaviors.generateCorrectives) };
+            blendshapeExtras.Add(generateToggle);
+            correctivesRoot = correctives.Build();
+            blendshapeExtras.Add(correctivesRoot);
+            single.Add(blendshapeExtras);
+            Refresh();
+            VAPUI.Every(root, 250, Refresh);
+            VAPInspectorHeader.Attach(root, "VRC Face Tracking Parameter Behaviors", this);
+            return VAPPrefabLock.AddEditButton(root, this);
+        }
+
+        void Refresh() {
             if (target == null) {
                 return;
             }
-
             serializedObject.Update();
+            bool one = targets.Length == 1;
+            bool locked = Locked;
+            copyAll.SetEnabled(one);
+            paste.SetEnabled(one && !locked);
+            multi.style.display = one ? DisplayStyle.None : DisplayStyle.Flex;
+            single.style.display = one ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!one) {
+                return;
+            }
+            sharedRow.SetEnabled(!locked);
+            var setProp = serializedObject.FindProperty("blendshapesSet");
+            bool per = PerBehavior;
+            sharedField.SetEnabled(!per);
+            string problem = !per && !string.IsNullOrEmpty(setProp.stringValue) ? SetProblem(setProp.stringValue) : null;
+            bool showIcon = !per && !string.IsNullOrEmpty(setProp.stringValue) && (problem != null || Descriptor != null);
+            setIcon.style.visibility = showIcon ? Visibility.Visible : Visibility.Hidden;
+            setIcon.image = EditorGUIUtility.IconContent(problem != null ? "console.warnicon.sml" : "TestPassed").image;
+            setIcon.tooltip = problem ?? $"Found \"{setProp.stringValue}\" on this avatar.";
 
             var list = serializedObject.FindProperty("parameterBehaviors");
             var keyList = serializedObject.FindProperty("trackingKeyBehaviors");
-            bool locked = targets.Any(VAPPrefabLock.IsFromPrefab);
-            using (new EditorGUI.DisabledScope(targets.Length > 1))
-            using (new EditorGUILayout.HorizontalScope()) {
-                GUILayout.FlexibleSpace();
-                if (GUILayout.Button(CopyAll, EditorStyles.miniButtonLeft, GUILayout.Width(70))) {
-                    EditorGUIUtility.systemCopyBuffer = FaceTrackingClipboard.SerializeParameterBehaviors(
-                        Enumerable.Range(0, ((VAPParameterBehaviors)target).parameterBehaviors.Count).Select(BuildCopy).ToList());
-                }
-
-                using (new EditorGUI.DisabledScope(locked)) {
-                    if (GUILayout.Button(Paste, EditorStyles.miniButtonRight, GUILayout.Width(70))) {
-                        PasteBehaviors(list);
-                    }
-                }
-            }
-
-            if (targets.Length > 1) {
-                EditorGUILayout.HelpBox("Select one component to edit its Parameter Behaviors.", MessageType.None);
-            } else {
-                using (new EditorGUI.DisabledScope(locked)) {
-                    DrawSharedSet();
-                }
-
-                DrawTabs(list, keyList);
-                if (Tab == TabTrackingKey) {
-                    using (new EditorGUI.DisabledScope(locked)) {
-                        GetTrackingList(keyList).DoLayoutList();
-                    }
-                } else {
-                    using (new EditorGUI.DisabledScope(locked)) {
-                        shown.Clear();
-                        for (int i = 0; i < list.arraySize; i++) {
-                            if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(i))) == Tab) {
-                                shown.Add(i);
-                            }
-                        }
-
-                        shownSnapshot = shown.ToArray();
-                        DrawTabNote(list);
-                        GetList(list).DoLayoutList();
-                    }
-                    if (Tab == TabBlendshape) {
-                        var generate = serializedObject.FindProperty(nameof(VAPParameterBehaviors.generateCorrectives));
-                        EditorGUI.BeginChangeCheck();
-                        bool on = EditorGUILayout.ToggleLeft(GenerateLabel, generate.boolValue);
-                        if (EditorGUI.EndChangeCheck()) {
-                            generate.boolValue = on;
-                        }
-
-                        if (generate.boolValue) {
-                            correctives.Draw(locked);
-                        }
-                    }
-                }
-            }
-            serializedObject.ApplyModifiedProperties();
-        }
-
-        void DrawTabs(SerializedProperty list, SerializedProperty keyList) {
             var counts = new int[TabNames.Length];
             for (int i = 0; i < list.arraySize; i++) {
                 counts[TabOfMode(ModeOf(list.GetArrayElementAtIndex(i)))]++;
             }
-
             counts[TabTrackingKey] = keyList?.arraySize ?? 0;
-            if (serializedObject.FindProperty(nameof(VAPParameterBehaviors.generateCorrectives)).boolValue) {
+            bool generate = serializedObject.FindProperty(nameof(VAPParameterBehaviors.generateCorrectives)).boolValue;
+            if (generate) {
                 counts[TabBlendshape] += correctives.Count;
             }
-
-            var labels = new GUIContent[TabNames.Length];
-            for (int i = 0; i < labels.Length; i++) {
-                labels[i] = new GUIContent($"{TabNames[i]} ({counts[i]})", TabTips[i]);
+            for (int i = 0; i < tabs.Length; i++) {
+                tabs[i].text = $"{TabNames[i]} ({counts[i]})";
+                VAPUI.Toggled(tabs[i], i == Tab);
             }
-
-            int picked = GUILayout.Toolbar(Tab, labels, EditorStyles.miniButton);
-            if (picked != Tab) {
-                Tab = picked;
-                if (reorderable != null) {
-                    reorderable.index = -1;
-                }
-
-                if (trackingList != null) {
-                    trackingList.index = -1;
+            shown.Clear();
+            if (Tab != TabTrackingKey) {
+                for (int i = 0; i < list.arraySize; i++) {
+                    if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(i))) == Tab) {
+                        shown.Add(i);
+                    }
                 }
             }
+            note.style.display = Tab != TabTrackingKey && HasProblem(list) ? DisplayStyle.Flex : DisplayStyle.None;
+            blendshapeExtras.style.display = Tab == TabBlendshape ? DisplayStyle.Flex : DisplayStyle.None;
+            generateToggle.SetEnabled(true);
+            correctivesRoot.style.display = generate ? DisplayStyle.Flex : DisplayStyle.None;
+            if (Tab == TabBlendshape && generate) {
+                correctives.Refresh(locked);
+            }
+        }
+
+        void DrawLists() {
+            if (target == null || targets.Length != 1) {
+                return;
+            }
+            serializedObject.Update();
+            var list = serializedObject.FindProperty("parameterBehaviors");
+            var keyList = serializedObject.FindProperty("trackingKeyBehaviors");
+            using (new EditorGUI.DisabledScope(Locked)) {
+                if (Tab == TabTrackingKey) {
+                    GetTrackingList(keyList).DoLayoutList();
+                } else {
+                    shown.Clear();
+                    for (int i = 0; i < list.arraySize; i++) {
+                        if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(i))) == Tab) {
+                            shown.Add(i);
+                        }
+                    }
+                    shownSnapshot = shown.ToArray();
+                    GetList(list).DoLayoutList();
+                }
+            }
+            serializedObject.ApplyModifiedProperties();
         }
 
         ReorderableList GetList(SerializedProperty list) {
@@ -243,30 +300,6 @@ namespace VAP.Editor {
         static readonly GUIContent PerBehaviorLabel = new GUIContent("Per Behavior",
             "Give each behavior its own Blendshapes Set instead of this one.");
 
-        void DrawSharedSet() {
-            var setProp = serializedObject.FindProperty("blendshapesSet");
-            var perProp = serializedObject.FindProperty("perBehaviorSet");
-            var row = EditorGUILayout.GetControlRect();
-            const float toggleWidth = 95f;
-            var labelRect = new Rect(row.x, row.y, EditorGUIUtility.labelWidth, row.height);
-            var toggleRect = new Rect(row.xMax - toggleWidth, row.y, toggleWidth, row.height);
-            var field = new Rect(labelRect.xMax, row.y, toggleRect.x - labelRect.xMax - 6f, row.height);
-            EditorGUI.LabelField(labelRect, SharedSetLabel);
-            using (new EditorGUI.DisabledScope(perProp.boolValue)) {
-                VAPEditorGUI.StringField(field, setProp);
-                if (!perProp.boolValue && !string.IsNullOrEmpty(setProp.stringValue)) {
-                    SetIcon(field, setProp.stringValue);
-                }
-            }
-            EditorGUI.BeginChangeCheck();
-            bool per = EditorGUI.ToggleLeft(toggleRect, PerBehaviorLabel, perProp.boolValue);
-            if (EditorGUI.EndChangeCheck()) {
-                perProp.boolValue = per;
-            }
-
-            EditorGUILayout.Space(2f);
-        }
-
         bool PerBehavior => serializedObject.FindProperty("perBehaviorSet").boolValue;
 
         string SharedSet {
@@ -315,19 +348,15 @@ namespace VAP.Editor {
             return sets.Value.ContainsKey(name) ? null : "No Blendshapes Set with this name on this avatar.";
         }
 
-        void DrawTabNote(SerializedProperty list) {
-            bool any = false;
+        bool HasProblem(SerializedProperty list) {
             foreach (int i in shown) {
                 var e = list.GetArrayElementAtIndex(i);
-                any |= Tab == TabBlendshape ? BlendshapeProblem(e.FindPropertyRelative("targetBlendshapeName").stringValue) != null
-                     : Tab == TabBlendSet && SetProblem(e.FindPropertyRelative("targetBlendSetName").stringValue) != null;
-                if (any) {
-                    break;
+                if (Tab == TabBlendshape ? BlendshapeProblem(e.FindPropertyRelative("targetBlendshapeName").stringValue) != null
+                    : Tab == TabBlendSet && SetProblem(e.FindPropertyRelative("targetBlendSetName").stringValue) != null) {
+                    return true;
                 }
             }
-            if (any) {
-                EditorGUILayout.HelpBox("Some entries have a problem. Hover the warning icon in the field for details.", MessageType.Warning);
-            }
+            return false;
         }
 
         Cached<HashSet<string>> ftShapes;

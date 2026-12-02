@@ -79,13 +79,6 @@ namespace VAP.Editor {
             public System.Action<bool> Set;
         }
 
-        public static VisualElement Create(string title, System.Action onGUI, UnityEditor.Editor editor = null, Toggle toggle = null) {
-            var root = new VisualElement();
-            root.Add(new IMGUIContainer(onGUI));
-            Attach(root, title, editor, toggle);
-            return root;
-        }
-
         static void RepaintOnHover(VisualElement root) {
             root.RegisterCallback<MouseMoveEvent>(e => RepaintContainer(e.target), TrickleDown.TrickleDown);
             root.RegisterCallback<MouseOutEvent>(e => RepaintContainer(e.target), TrickleDown.TrickleDown);
@@ -104,9 +97,8 @@ namespace VAP.Editor {
         public static void Attach(VisualElement inspectorRoot, string title, UnityEditor.Editor editor = null, Toggle toggle = null) {
 #if !VAP_NDMF
             inspectorRoot.Clear();
-            inspectorRoot.Add(new IMGUIContainer(() => EditorGUILayout.HelpBox(
-                "NDMF is not installed, so this component does nothing when the avatar is built. " +
-                "Install NDMF (nadena.dev.ndmf) from the VRChat Creator Companion.", MessageType.Error)));
+            inspectorRoot.Add(new HelpBox("NDMF is not installed, so this component does nothing when the avatar is built. " +
+                "Install NDMF (nadena.dev.ndmf) from the VRChat Creator Companion.", HelpBoxMessageType.Error));
 #endif
             if (editor != null) {
                 inspectorRoot.Add(NotInAvatarWarning(editor));

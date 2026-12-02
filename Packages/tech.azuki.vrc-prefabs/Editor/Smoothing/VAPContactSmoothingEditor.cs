@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using UnityEditorInternal;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -22,11 +22,8 @@ namespace VAP.Editor {
             "Smoothing used when the value goes up. None follows the input directly.");
         static readonly GUIContent DecreaseLabel = new GUIContent("Drop Factor",
             "Smoothing used when the value goes down. None follows the input directly.");
-        static GUIContent linkedIcon, unlinkedIcon;
-        static GUIContent LinkedIcon => linkedIcon ??= new GUIContent(EditorGUIUtility.IconContent("Linked").image,
-            "Rise and drop use the same factor. Click to set them separately.");
-        static GUIContent UnlinkedIcon => unlinkedIcon ??= new GUIContent(EditorGUIUtility.IconContent("Unlinked").image,
-            "Rise and drop use separate factors. Click to use one factor for both.");
+        const string LinkedTip = "Rise and drop use the same factor. Click to set them separately.";
+        const string UnlinkedTip = "Rise and drop use separate factors. Click to use one factor for both.";
         static readonly GUIContent PassesLabel = new GUIContent("Passes",
             "Double smooths through an extra hidden step for a softer curve. Single moves the output straight toward the input.");
         static readonly GUIContent SpeedLabel = new GUIContent("Speed", "Higher follows faster. Touch is 8, Gesture is 20.");
@@ -38,6 +35,8 @@ namespace VAP.Editor {
             "The timer resets when the input is at or below this value. In between, a timer that has started keeps counting.");
         static readonly GUIContent TimerParameterLabel = new GUIContent("Timer Parameter",
             "Animator parameter that receives the touch time. If empty, the output parameter followed by Timer.");
+        const string TimerLinkedTip = "The timer resets at the start value. Click to reset at a lower value.";
+        const string TimerUnlinkedTip = "The timer resets at its own value. Click to reset at the start value.";
 
         static readonly GUIContent TransformLabel = new GUIContent("Transform Output",
             "Map the smoothed value and another parameter to the output with a 2D blend, like a PhysBone Stretch that fades in and out with a smoothed IsGrabbed.");
@@ -45,259 +44,406 @@ namespace VAP.Editor {
             "Parameter used as the Y axis. It is not smoothed itself.");
         static readonly GUIContent BeforeLabel = new GUIContent("Apply Before Smoothing",
             "Transform the input before it is smoothed, so the smoothing follows the 2D blend result. Off transforms the smoothed value.");
-        static readonly GUIContent PointsTooltip = new GUIContent("", "Drag points in the graph to move them, hold Shift to move freely.");
-
-        readonly CartesianGraph graph = new CartesianGraph();
-        ReorderableList pointList;
-
-        static GUIStyle placeholderStyle;
-        static GUIStyle PlaceholderStyle => placeholderStyle ??= new GUIStyle(EditorStyles.label) {
-            normal = { textColor = new Color(0.5f, 0.5f, 0.5f) },
-            padding = new RectOffset(3, 3, 0, 0),
-        };
+        const string PointsTip = "Drag points in the graph to move them, hold Shift to move freely.";
+        const string ValueTip = "Value at this point. With Apply Before Smoothing on it is what gets smoothed, otherwise it is the output.";
 
         bool PhysBone => target is VAPPhysBoneSmoothing;
+        bool Single => targets.Length == 1;
 
-        public override VisualElement CreateInspectorGUI() =>
-            VAPPrefabLock.AddEditButton(VAPInspectorHeader.Create(PhysBone ? "VRC PhysBone Smoothing" : "VRC Contact Smoothing", DrawFields, this), this);
+        VisualElement content, messages, transformBody, timerBody, resetRow;
+        Pick input, axis;
+        Factor rise, drop;
+        UnityEngine.UIElements.Toggle transformToggle, timerToggle;
+        TextField output, timerParameter;
+        System.Action outputPlaceholder, timerPlaceholder;
+        CartesianGraph graph;
+        VAPList points;
+        Button timerLink;
+        string messagesKey;
 
-        void DrawFields() {
-            if (target == null) {
-                return;
-            }
+        public override VisualElement CreateInspectorGUI() {
+            var root = new VisualElement();
+            content = new VisualElement();
+            root.Add(content);
+            input = new Pick(this, PhysBone ? PhysBoneLabel : ContactLabel, PhysBone ? nameof(VAPPhysBoneSmoothing.physBoneParameter) : nameof(VAPContactSmoothing.contactParameter),
+                PhysBone ? "No PhysBone parameters found" : "No contacts found");
+            content.Add(input.Root);
+            rise = new Factor(this, nameof(VAPSmoothing.smoothing), nameof(VAPSmoothing.customSpeed), nameof(VAPSmoothing.splitSmoothing));
+            drop = new Factor(this, nameof(VAPSmoothing.decreaseSmoothing), nameof(VAPSmoothing.decreaseCustomSpeed), null);
+            content.Add(rise.Root);
+            content.Add(drop.Root);
+            content.Add(Field(nameof(VAPSmoothing.passes), PassesLabel));
+            output = Text(nameof(VAPSmoothing.outputParameter), OutputLabel);
+            outputPlaceholder = VAPUI.Placeholder(output, () => Single ? ContactSmoothingBuild.Output((VAPSmoothing)target, ContactSmoothingBuild.Input((VAPSmoothing)target)) : null);
+            content.Add(output);
+            content.Add(VAPUI.Space(4f));
 
-            serializedObject.Update();
-            var c = (VAPSmoothing)target;
-            bool single = targets.Length == 1;
-            using (new EditorGUI.DisabledScope(targets.Any(VAPPrefabLock.IsFromPrefab))) {
-                if (single) {
-                    DrawInput(c);
-                }
-
-                var split = serializedObject.FindProperty(nameof(VAPSmoothing.splitSmoothing));
-                bool splitOn = split.boolValue && !split.hasMultipleDifferentValues;
-                DrawSmoothing(nameof(VAPSmoothing.smoothing), nameof(VAPSmoothing.customSpeed), splitOn ? IncreaseLabel : SmoothingLabel, splitOn, split);
-                if (splitOn) {
-                    DrawSmoothing(nameof(VAPSmoothing.decreaseSmoothing), nameof(VAPSmoothing.decreaseCustomSpeed), DecreaseLabel, true);
-                }
-
-                EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(VAPSmoothing.passes)), PassesLabel);
-                string output = single ? ContactSmoothingBuild.Output(c, ContactSmoothingBuild.Input(c)) : null;
-                Field(nameof(VAPSmoothing.outputParameter), OutputLabel, output);
-                EditorGUILayout.Space(4f);
-                ToggleBox(nameof(VAPSmoothing.transformOutput), TransformLabel, () => {
-                    if (single) {
-                        DrawTransform(c);
-                    }
-                });
-                ToggleBox(nameof(VAPSmoothing.timer), TimerLabel, () => {
-                    Field(nameof(VAPSmoothing.timerParameter), TimerParameterLabel, output == null ? null : output + "Timer");
-                    DrawTimerValues();
-                });
-            }
-            serializedObject.ApplyModifiedProperties();
-
-            if (!single) {
-                return;
-            }
-
-            if (VAPAvatar.Descriptor(c) != null && ContactSmoothingBuild.SmoothedBy(c) is VAPSmoothing owner) {
-                EditorGUILayout.HelpBox($"This does nothing because {ContactSmoothingBuild.Input(c)} is already smoothed on {owner.name}.", MessageType.Error);
-            } else if (ContactSmoothingBuild.Problem(c, ContactSmoothingBuild.Resolve(c)) is string problem) {
-                EditorGUILayout.HelpBox(problem, MessageType.Warning);
-            } else {
-                foreach (var (name, by) in ContactSmoothingBuild.Repeats(c)) {
-                    EditorGUILayout.HelpBox(ContactSmoothingBuild.RepeatMessage(name, by), MessageType.Error);
-                }
-            }
-        }
-
-        void DrawTransform(VAPSmoothing c) {
-            string input = ContactSmoothingBuild.Input(c);
-            string axis = ContactSmoothingBuild.Axis(c, input);
-            Pick(TransformByLabel, serializedObject.FindProperty(nameof(VAPSmoothing.transformParameter)), ContactSmoothingBuild.Parameters(c), axis);
-            var before = serializedObject.FindProperty(nameof(VAPSmoothing.transformBeforeSmoothing));
-            EditorGUILayout.PropertyField(before, BeforeLabel);
-            string xName = VAPEditorGUI.MenuName(input ?? "Input") + (before.boolValue ? "" : " (smoothed)");
-            var points = serializedObject.FindProperty(nameof(VAPSmoothing.transformPoints));
-            EditorGUILayout.Space(2f);
-            int wasSelected = graph.selected = pointList?.index ?? -1;
-            if (graph.Draw(points, nameof(VAPSmoothing.TransformPoint.position), nameof(VAPSmoothing.TransformPoint.value),
-                xName, VAPEditorGUI.MenuName(axis ?? "None")) || graph.selected != wasSelected) {
-                Repaint();
-            }
-
-            GUI.Label(GUILayoutUtility.GetLastRect(), PointsTooltip);
-            EditorGUILayout.Space(2f);
-            pointList ??= PointList(points);
-            pointList.serializedProperty = points;
-            if (graph.selected != pointList.index) {
-                pointList.index = graph.selected;
-            }
-
-            pointList.DoLayoutList();
-        }
-
-        ReorderableList PointList(SerializedProperty points) {
-            const float gap = 4f;
-            var list = new ReorderableList(serializedObject, points, true, true, true, true);
-            Rect[] Columns(Rect r) {
-                float w = (r.width - gap * 2f) / 3f;
-                return new[]
-                {
-                    new Rect(r.x, r.y, w, r.height),
-                    new Rect(r.x + w + gap, r.y, w, r.height),
-                    new Rect(r.x + (w + gap) * 2f, r.y, w, r.height),
-                };
-            }
-            list.drawHeaderCallback = r => {
-                r.xMin += 14f;
-                var cols = Columns(r);
-                EditorGUI.LabelField(cols[0], "Pos X");
-                EditorGUI.LabelField(cols[1], "Pos Y");
-                EditorGUI.LabelField(cols[2], new GUIContent("Value", "Value at this point. With Apply Before Smoothing on it is what gets smoothed, otherwise it is the output."));
-            };
-            list.drawElementCallback = (r, i, active, focused) => {
-                var element = list.serializedProperty.GetArrayElementAtIndex(i);
-                var position = element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position));
-                var value = element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.value));
-                r.y += 1f;
-                r.height = EditorGUIUtility.singleLineHeight;
-                var cols = Columns(r);
-                var p = position.vector2Value;
-                EditorGUI.BeginChangeCheck();
-                p.x = EditorGUI.FloatField(cols[0], p.x);
-                p.y = EditorGUI.FloatField(cols[1], p.y);
-                if (EditorGUI.EndChangeCheck()) {
-                    position.vector2Value = p;
-                }
-
-                EditorGUI.PropertyField(cols[2], value, GUIContent.none);
-            };
-            list.onAddCallback = l => {
-                var prop = l.serializedProperty;
-                prop.arraySize++;
-                var element = prop.GetArrayElementAtIndex(prop.arraySize - 1);
+            transformBody = new VisualElement();
+            axis = new Pick(this, TransformByLabel, nameof(VAPSmoothing.transformParameter), PhysBone ? "No PhysBone parameters found" : "No contacts found");
+            transformBody.Add(axis.Root);
+            transformBody.Add(Field(nameof(VAPSmoothing.transformBeforeSmoothing), BeforeLabel));
+            graph = new CartesianGraph { tooltip = PointsTip };
+            graph.style.marginTop = graph.style.marginBottom = 2f;
+            graph.Moved = (index, position) => WritePoint(index, p => p.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position)).vector2Value = position);
+            graph.Picked = index => points.Select(index);
+            transformBody.Add(graph);
+            points = new VAPList(serializedObject, nameof(VAPSmoothing.transformPoints), PointRow, BindPoint, element => {
                 element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position)).vector2Value = new Vector2(0.5f, 0.5f);
                 element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.value)).floatValue = 0f;
-                l.index = prop.arraySize - 1;
-            };
-            return list;
-        }
+            }, Refresh);
+            points.SelectionChanged = _ => Refresh();
+            var header = VAPUI.Row(Column(VAPUI.Text("Pos X")), Column(VAPUI.Text("Pos Y")), Column(new Label("Value") { tooltip = ValueTip }));
+            header.style.height = VAPUI.Line;
+            points.Header(header);
+            transformBody.Add(points.Root);
+            content.Add(ToggleBox(nameof(VAPSmoothing.transformOutput), TransformLabel, transformBody, out transformToggle));
 
-        void DrawInput(VAPSmoothing c) {
-            var prop = serializedObject.FindProperty(PhysBone ? nameof(VAPPhysBoneSmoothing.physBoneParameter) : nameof(VAPContactSmoothing.contactParameter));
-            Pick(PhysBone ? PhysBoneLabel : ContactLabel, prop, ContactSmoothingBuild.Parameters(c), ContactSmoothingBuild.Input(c));
-        }
-
-        void Pick(GUIContent label, SerializedProperty prop, List<string> found, string current) {
-            var options = found.Select(p => new GUIContent(VAPEditorGUI.MenuName(p))).ToList();
-            int index = current == null ? -1 : found.IndexOf(current);
-            if (current != null && index < 0) {
-                index = options.Count;
-                options.Add(new GUIContent(VAPEditorGUI.MenuName(current) + " (missing)"));
-            }
-            if (options.Count == 0) {
-                using (new EditorGUI.DisabledScope(true)) {
-                    EditorGUILayout.Popup(label, 0, new[] { new GUIContent(PhysBone ? "No PhysBone parameters found" : "No contacts found") });
+            timerBody = new VisualElement();
+            timerParameter = Text(nameof(VAPSmoothing.timerParameter), TimerParameterLabel);
+            timerPlaceholder = VAPUI.Placeholder(timerParameter, () => {
+                if (!Single) {
+                    return null;
                 }
+                var c = (VAPSmoothing)target;
+                string o = ContactSmoothingBuild.Output(c, ContactSmoothingBuild.Input(c));
+                return o == null ? null : o + "Timer";
+            });
+            timerBody.Add(timerParameter);
+            var start = new FloatField(TimerStartLabel.text) { bindingPath = nameof(VAPSmoothing.timerStart), tooltip = TimerStartLabel.tooltip };
+            start.AddToClassList(BaseField<float>.alignedFieldUssClassName);
+            timerLink = LinkButton(start.labelElement, () => Flip(nameof(VAPSmoothing.splitTimer)));
+            start.RegisterValueChangedCallback(_ => ClampTimer(true));
+            timerBody.Add(start);
+            var reset = new FloatField(TimerResetLabel.text) { bindingPath = nameof(VAPSmoothing.timerReset), tooltip = TimerResetLabel.tooltip };
+            reset.AddToClassList(BaseField<float>.alignedFieldUssClassName);
+            reset.RegisterValueChangedCallback(_ => ClampTimer(false));
+            resetRow = reset;
+            timerBody.Add(reset);
+            content.Add(ToggleBox(nameof(VAPSmoothing.timer), TimerLabel, timerBody, out timerToggle));
 
-                return;
-            }
-            EditorGUI.BeginChangeCheck();
-            int picked = EditorGUILayout.Popup(label, Mathf.Max(index, 0), options.ToArray());
-            if (EditorGUI.EndChangeCheck() && picked < found.Count) {
-                prop.stringValue = found[picked];
-            }
+            messages = new VisualElement();
+            root.Add(messages);
+            Refresh();
+            VAPUI.Every(root, 200, Refresh);
+            VAPInspectorHeader.Attach(root, PhysBone ? "VRC PhysBone Smoothing" : "VRC Contact Smoothing", this);
+            return VAPPrefabLock.AddEditButton(root, this);
         }
 
-        void DrawSmoothing(string property, string customProperty, GUIContent label, bool allowNone, SerializedProperty link = null) {
-            var smoothing = serializedObject.FindProperty(property);
-            var values = SmoothingSpeeds.Entries.Select(e => e.name).Append("").ToList();
-            if (allowNone) {
-                values.Add(VAPSmoothing.None);
-            }
-
-            var options = values.Select(v => new GUIContent(Display(v))).ToList();
-            string current = smoothing.stringValue;
-            int index = values.IndexOf(current);
-            if (index < 0) {
-                index = options.Count;
-                options.Add(new GUIContent(current + " (missing)"));
-            }
-            bool custom = !smoothing.hasMultipleDifferentValues && string.IsNullOrEmpty(smoothing.stringValue);
-            var rect = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), label);
-            if (link != null) {
-                LinkButton(rect, link);
-            }
-
-            var popupRect = rect;
-            if (custom) {
-                popupRect.width = (rect.width - 4f) * 0.5f;
-            }
-
-            int indent = EditorGUI.indentLevel;
-            EditorGUI.indentLevel = 0;
-            EditorGUI.showMixedValue = smoothing.hasMultipleDifferentValues;
-            EditorGUI.BeginChangeCheck();
-            int picked = EditorGUI.Popup(popupRect, index, options.ToArray());
-            if (EditorGUI.EndChangeCheck() && picked < values.Count) {
-                smoothing.stringValue = values[picked];
-            }
-
-            EditorGUI.showMixedValue = false;
-            if (custom) {
-                var speedRect = new Rect(popupRect.xMax + 4f, rect.y, rect.xMax - popupRect.xMax - 4f, rect.height);
-                EditorGUI.PropertyField(speedRect, serializedObject.FindProperty(customProperty), new GUIContent("", SpeedLabel.tooltip));
-            }
-            EditorGUI.indentLevel = indent;
+        static VisualElement Column(VisualElement element) {
+            VAPUI.Grow(element);
+            element.style.marginRight = 4f;
+            return element;
         }
 
-        static readonly GUIContent TimerLinkedIcon = new GUIContent("", "The timer resets at the start value. Click to reset at a lower value.");
-        static readonly GUIContent TimerUnlinkedIcon = new GUIContent("", "The timer resets at its own value. Click to reset at the start value.");
+        static PropertyField Field(string path, GUIContent label) => new PropertyField { bindingPath = path, label = label.text, tooltip = label.tooltip };
 
-        static void LinkButton(Rect field, SerializedProperty link, GUIContent linkedTip = null, GUIContent unlinkedTip = null) {
-            var icon = new Rect(field.x - 20f, field.y, 18f, field.height);
+        static TextField Text(string path, GUIContent label) {
+            var field = new TextField(label.text) { bindingPath = path, tooltip = label.tooltip };
+            field.AddToClassList(BaseField<string>.alignedFieldUssClassName);
+            return field;
+        }
+
+        static VisualElement ToggleBox(string path, GUIContent label, VisualElement body, out UnityEngine.UIElements.Toggle toggle) {
+            var box = VAPUI.Box();
+            box.style.marginTop = 2f;
+            toggle = new UnityEngine.UIElements.Toggle { text = label.text, tooltip = label.tooltip, bindingPath = path };
+            var text = toggle.Q<Label>(className: UnityEngine.UIElements.Toggle.textUssClassName);
+            if (text != null) {
+                text.style.unityFontStyleAndWeight = FontStyle.Bold;
+            }
+            box.Add(toggle);
+            box.Add(body);
+            return box;
+        }
+
+        static Button LinkButton(VisualElement label, System.Action click) {
+            var button = new Button(click);
+            button.style.position = Position.Absolute;
+            button.style.right = 2f;
+            button.style.top = 0f;
+            button.style.width = 18f;
+            button.style.height = VAPUI.Line;
+            button.style.backgroundColor = Color.clear;
+            button.style.borderTopWidth = button.style.borderBottomWidth = button.style.borderLeftWidth = button.style.borderRightWidth = 0f;
+            button.style.paddingLeft = button.style.paddingRight = 0f;
+            button.Add(new Image { pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleToFit, style = { flexGrow = 1f } });
+            label.style.position = Position.Relative;
+            label.Add(button);
+            return button;
+        }
+
+        static void SetLink(Button button, SerializedProperty link, string linkedTip, string unlinkedTip) {
             bool linked = !link.boolValue || link.hasMultipleDifferentValues;
-            var content = linked ? LinkedIcon : UnlinkedIcon;
-            var tip = linked ? linkedTip : unlinkedTip;
-            if (tip != null) {
-                content = new GUIContent(content.image, tip.tooltip);
-            }
-
-            if (GUI.Button(icon, content, EditorStyles.iconButton)) {
-                link.boolValue = linked;
-            }
+            button.Q<Image>().image = EditorGUIUtility.IconContent(linked ? "Linked" : "Unlinked").image;
+            button.tooltip = linked ? linkedTip : unlinkedTip;
         }
 
-        void DrawTimerValues() {
+        void Flip(string path) {
+            serializedObject.Update();
+            var link = serializedObject.FindProperty(path);
+            link.boolValue = !link.boolValue || link.hasMultipleDifferentValues;
+            serializedObject.ApplyModifiedProperties();
+            Refresh();
+        }
+
+        void ClampTimer(bool startChanged) {
+            serializedObject.Update();
             var split = serializedObject.FindProperty(nameof(VAPSmoothing.splitTimer));
-            bool splitOn = split.boolValue && !split.hasMultipleDifferentValues;
-            var rect = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), TimerStartLabel);
-            LinkButton(rect, split, TimerLinkedIcon, TimerUnlinkedIcon);
             var start = serializedObject.FindProperty(nameof(VAPSmoothing.timerStart));
             var reset = serializedObject.FindProperty(nameof(VAPSmoothing.timerReset));
-            int indent = EditorGUI.indentLevel;
-            EditorGUI.indentLevel = 0;
-            EditorGUI.BeginChangeCheck();
-            EditorGUI.PropertyField(rect, start, GUIContent.none);
-            bool startChanged = EditorGUI.EndChangeCheck();
-            EditorGUI.indentLevel = indent;
-            if (!splitOn) {
+            if (!split.boolValue || split.hasMultipleDifferentValues || start.hasMultipleDifferentValues || reset.hasMultipleDifferentValues || reset.floatValue <= start.floatValue) {
                 return;
             }
-
-            EditorGUI.BeginChangeCheck();
-            EditorGUILayout.PropertyField(reset, TimerResetLabel);
-            bool resetChanged = EditorGUI.EndChangeCheck();
-            if (start.hasMultipleDifferentValues || reset.hasMultipleDifferentValues || reset.floatValue <= start.floatValue) {
-                return;
-            }
-
-            if (resetChanged) {
-                reset.floatValue = start.floatValue;
-            } else if (startChanged) {
+            if (startChanged) {
                 start.floatValue = reset.floatValue;
+            } else {
+                reset.floatValue = start.floatValue;
+            }
+            serializedObject.ApplyModifiedProperties();
+        }
+
+        class Pick {
+            readonly VAPContactSmoothingEditor editor;
+            readonly string path, empty;
+            readonly PopupField<string> popup;
+            List<string> found = new List<string>();
+            string key;
+
+            internal VisualElement Root => popup;
+
+            internal Pick(VAPContactSmoothingEditor editor, GUIContent label, string path, string empty) {
+                this.editor = editor;
+                this.path = path;
+                this.empty = empty;
+                popup = new PopupField<string>(label.text, new List<string> { "" }, 0) { tooltip = label.tooltip };
+                popup.AddToClassList(BaseField<string>.alignedFieldUssClassName);
+                popup.RegisterValueChangedCallback(e => {
+                    int index = popup.index;
+                    if (index < 0 || index >= found.Count) {
+                        return;
+                    }
+                    editor.serializedObject.Update();
+                    editor.serializedObject.FindProperty(path).stringValue = found[index];
+                    editor.serializedObject.ApplyModifiedProperties();
+                });
+                VAPUI.ContextMenu(popup, menu => VAPUI.ApplyRevertItems(menu, new[] { editor.Prop(path) }, null));
+            }
+
+            internal void Refresh(List<string> parameters, string current) {
+                found = parameters;
+                var options = found.Select(VAPEditorGUI.MenuName).ToList();
+                int index = current == null ? -1 : found.IndexOf(current);
+                if (current != null && index < 0) {
+                    index = options.Count;
+                    options.Add(VAPEditorGUI.MenuName(current) + " (missing)");
+                }
+                bool none = options.Count == 0;
+                if (none) {
+                    options.Add(empty);
+                    index = 0;
+                }
+                string next = string.Join("|", options) + "|" + index;
+                if (next != key) {
+                    key = next;
+                    popup.choices = options;
+                    popup.SetValueWithoutNotify(options[Mathf.Max(index, 0)]);
+                }
+                popup.SetEnabled(!none);
+                VAPUI.MarkOverride(popup, editor.Prop(path).prefabOverride);
+            }
+        }
+
+        class Factor {
+            readonly VAPContactSmoothingEditor editor;
+            readonly string path, customPath;
+            readonly PopupField<string> popup;
+            readonly FloatField speed;
+            readonly Button link;
+            List<string> values = new List<string>();
+            string key;
+
+            internal VisualElement Root => popup;
+
+            internal Factor(VAPContactSmoothingEditor editor, string path, string customPath, string linkPath) {
+                this.editor = editor;
+                this.path = path;
+                this.customPath = customPath;
+                popup = new PopupField<string>(SmoothingLabel.text, new List<string> { "" }, 0);
+                popup.AddToClassList(BaseField<string>.alignedFieldUssClassName);
+                popup.RegisterValueChangedCallback(e => {
+                    int index = popup.index;
+                    if (index < 0 || index >= values.Count) {
+                        return;
+                    }
+                    editor.serializedObject.Update();
+                    editor.serializedObject.FindProperty(path).stringValue = values[index];
+                    editor.serializedObject.ApplyModifiedProperties();
+                    editor.Refresh();
+                });
+                speed = new FloatField { bindingPath = customPath, tooltip = SpeedLabel.tooltip };
+                VAPUI.Grow(speed);
+                speed.style.marginRight = 0f;
+                popup.Add(speed);
+                if (linkPath != null) {
+                    link = LinkButton(popup.labelElement, () => editor.Flip(linkPath));
+                }
+                VAPUI.ContextMenu(popup, menu => VAPUI.ApplyRevertItems(menu, new[] { editor.Prop(path), editor.Prop(customPath) }, null));
+            }
+
+            internal void Refresh(GUIContent label, bool allowNone, SerializedProperty linkProp) {
+                popup.label = label.text;
+                popup.tooltip = label.tooltip;
+                var smoothing = editor.serializedObject.FindProperty(path);
+                values = SmoothingSpeeds.Entries.Select(e => e.name).Append("").ToList();
+                if (allowNone) {
+                    values.Add(VAPSmoothing.None);
+                }
+                var options = values.Select(Display).ToList();
+                string current = smoothing.stringValue;
+                int index = values.IndexOf(current);
+                if (index < 0) {
+                    index = options.Count;
+                    options.Add(current + " (missing)");
+                }
+                string next = string.Join("|", options) + "|" + index;
+                if (next != key) {
+                    key = next;
+                    popup.choices = options;
+                    popup.SetValueWithoutNotify(options[index]);
+                }
+                popup.showMixedValue = smoothing.hasMultipleDifferentValues;
+                bool custom = !smoothing.hasMultipleDifferentValues && string.IsNullOrEmpty(smoothing.stringValue);
+                speed.style.display = custom ? DisplayStyle.Flex : DisplayStyle.None;
+                var input = popup.Q(className: BasePopupField<string, string>.inputUssClassName);
+                if (input != null) {
+                    VAPUI.Grow(input);
+                    input.style.marginRight = custom ? 4f : 0f;
+                }
+                VAPUI.MarkOverride(popup, smoothing.prefabOverride);
+                if (link != null && linkProp != null) {
+                    SetLink(link, linkProp, LinkedTip, UnlinkedTip);
+                }
+            }
+        }
+
+        SerializedProperty Prop(string path) {
+            serializedObject.Update();
+            return serializedObject.FindProperty(path);
+        }
+
+        VAPListRow PointRow() {
+            var row = new VAPListRow();
+            var x = new FloatField();
+            var y = new FloatField();
+            var value = new FloatField();
+            x.RegisterValueChangedCallback(e => WritePoint(row.Index, p => {
+                var position = p.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position));
+                position.vector2Value = new Vector2(e.newValue, position.vector2Value.y);
+            }));
+            y.RegisterValueChangedCallback(e => WritePoint(row.Index, p => {
+                var position = p.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position));
+                position.vector2Value = new Vector2(position.vector2Value.x, e.newValue);
+            }));
+            value.RegisterValueChangedCallback(e => WritePoint(row.Index, p => p.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.value)).floatValue = e.newValue));
+            var line = VAPUI.Row(Column(x), Column(y), Column(value));
+            line.style.marginTop = line.style.marginBottom = 1f;
+            row.Root.Add(line);
+            return row;
+        }
+
+        void BindPoint(VAPListRow row, SerializedProperty element, bool added) {
+            var fields = row.Root.Query<FloatField>().ToList();
+            var position = element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position));
+            var value = element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.value));
+            VAPUI.Set(fields[0], position.vector2Value.x);
+            VAPUI.Set(fields[1], position.vector2Value.y);
+            VAPUI.Set(fields[2], value.floatValue);
+            VAPUI.SetOverride(fields[0], !added && position.prefabOverride);
+            VAPUI.SetOverride(fields[1], !added && position.prefabOverride);
+            VAPUI.SetOverride(fields[2], !added && value.prefabOverride);
+        }
+
+        void WritePoint(int index, System.Action<SerializedProperty> set) {
+            serializedObject.Update();
+            var list = serializedObject.FindProperty(nameof(VAPSmoothing.transformPoints));
+            if (index < 0 || index >= list.arraySize) {
+                return;
+            }
+            set(list.GetArrayElementAtIndex(index));
+            serializedObject.ApplyModifiedProperties();
+            Refresh();
+        }
+
+        void Refresh() {
+            if (target == null || serializedObject == null) {
+                return;
+            }
+            serializedObject.Update();
+            var c = (VAPSmoothing)target;
+            content.SetEnabled(!targets.Any(VAPPrefabLock.IsFromPrefab));
+            input.Root.style.display = Single ? DisplayStyle.Flex : DisplayStyle.None;
+            if (Single) {
+                input.Refresh(ContactSmoothingBuild.Parameters(c), ContactSmoothingBuild.Input(c));
+            }
+            var split = serializedObject.FindProperty(nameof(VAPSmoothing.splitSmoothing));
+            bool splitOn = split.boolValue && !split.hasMultipleDifferentValues;
+            rise.Refresh(splitOn ? IncreaseLabel : SmoothingLabel, splitOn, split);
+            drop.Root.style.display = splitOn ? DisplayStyle.Flex : DisplayStyle.None;
+            if (splitOn) {
+                drop.Refresh(DecreaseLabel, true, null);
+            }
+            outputPlaceholder();
+            timerPlaceholder();
+
+            var transform = serializedObject.FindProperty(nameof(VAPSmoothing.transformOutput));
+            transformBody.style.display = transform.boolValue && !transform.hasMultipleDifferentValues && Single ? DisplayStyle.Flex : DisplayStyle.None;
+            transformToggle.showMixedValue = transform.hasMultipleDifferentValues;
+            if (Single && transform.boolValue) {
+                string inputName = ContactSmoothingBuild.Input(c);
+                string axisName = ContactSmoothingBuild.Axis(c, inputName);
+                axis.Refresh(ContactSmoothingBuild.Parameters(c), axisName);
+                var before = serializedObject.FindProperty(nameof(VAPSmoothing.transformBeforeSmoothing));
+                string xName = VAPEditorGUI.MenuName(inputName ?? "Input") + (before.boolValue ? "" : " (smoothed)");
+                var list = serializedObject.FindProperty(nameof(VAPSmoothing.transformPoints));
+                var values = Enumerable.Range(0, list.arraySize).Select(i => {
+                    var e = list.GetArrayElementAtIndex(i);
+                    return (e.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position)).vector2Value, e.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.value)).floatValue);
+                }).ToList();
+                graph.Set(values, points.Selected, xName, VAPEditorGUI.MenuName(axisName ?? "None"));
+                points.Refresh(true);
+            }
+
+            var timer = serializedObject.FindProperty(nameof(VAPSmoothing.timer));
+            timerBody.style.display = timer.boolValue && !timer.hasMultipleDifferentValues ? DisplayStyle.Flex : DisplayStyle.None;
+            timerToggle.showMixedValue = timer.hasMultipleDifferentValues;
+            var splitTimer = serializedObject.FindProperty(nameof(VAPSmoothing.splitTimer));
+            SetLink(timerLink, splitTimer, TimerLinkedTip, TimerUnlinkedTip);
+            resetRow.style.display = splitTimer.boolValue && !splitTimer.hasMultipleDifferentValues ? DisplayStyle.Flex : DisplayStyle.None;
+
+            RefreshMessages(c);
+        }
+
+        void RefreshMessages(VAPSmoothing c) {
+            var list = new List<(string text, HelpBoxMessageType type)>();
+            if (Single) {
+                if (VAPAvatar.Descriptor(c) != null && ContactSmoothingBuild.SmoothedBy(c) is VAPSmoothing owner) {
+                    list.Add(($"This does nothing because {ContactSmoothingBuild.Input(c)} is already smoothed on {owner.name}.", HelpBoxMessageType.Error));
+                } else if (ContactSmoothingBuild.Problem(c, ContactSmoothingBuild.Resolve(c)) is string problem) {
+                    list.Add((problem, HelpBoxMessageType.Warning));
+                } else {
+                    foreach (var (name, by) in ContactSmoothingBuild.Repeats(c)) {
+                        list.Add((ContactSmoothingBuild.RepeatMessage(name, by), HelpBoxMessageType.Error));
+                    }
+                }
+            }
+            string key = string.Join("|", list.Select(x => x.type + x.text));
+            if (key == messagesKey) {
+                return;
+            }
+            messagesKey = key;
+            messages.Clear();
+            foreach (var (text, type) in list) {
+                messages.Add(new HelpBox(text, type));
             }
         }
 
@@ -308,34 +454,6 @@ namespace VAP.Editor {
 
             var entry = SmoothingSpeeds.Find(value);
             return entry == null ? value : $"{entry.name} ({entry.speed.ToString(System.Globalization.CultureInfo.InvariantCulture)})";
-        }
-
-        void ToggleBox(string property, GUIContent label, System.Action body) {
-            var toggle = serializedObject.FindProperty(property);
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox)) {
-                EditorGUI.showMixedValue = toggle.hasMultipleDifferentValues;
-                EditorGUI.BeginChangeCheck();
-                bool on = EditorGUILayout.ToggleLeft(label, toggle.boolValue, EditorStyles.boldLabel);
-                if (EditorGUI.EndChangeCheck()) {
-                    toggle.boolValue = on;
-                }
-
-                EditorGUI.showMixedValue = false;
-                if (toggle.boolValue && !toggle.hasMultipleDifferentValues) {
-                    body();
-                }
-            }
-        }
-
-        void Field(string property, GUIContent label, string placeholder) {
-            var prop = serializedObject.FindProperty(property);
-            var rect = EditorGUILayout.GetControlRect();
-            VAPEditorGUI.StringField(rect, prop, label);
-            if (!prop.hasMultipleDifferentValues && string.IsNullOrEmpty(prop.stringValue) && !string.IsNullOrEmpty(placeholder)
-                && Event.current.type == EventType.Repaint) {
-                var field = new Rect(rect.x + EditorGUIUtility.labelWidth + 2f, rect.y, rect.width - EditorGUIUtility.labelWidth - 2f, rect.height);
-                PlaceholderStyle.Draw(field, new GUIContent(placeholder), false, false, false, false);
-            }
         }
     }
 }

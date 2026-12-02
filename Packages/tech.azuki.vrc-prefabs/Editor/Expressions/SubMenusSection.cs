@@ -1,14 +1,16 @@
 #if UNITY_EDITOR
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 using VRC.SDK3.Avatars.ScriptableObjects;
 
 namespace VAP.Editor {
     internal class SubMenusSection {
         const string RootLabel = "Main Menu";
-        const float ChildIndent = 16f, HeaderHeight = 22f, Gap = 4f;
+        const float ChildIndent = 16f, HeaderHeight = 22f;
 
         class Entry {
             public VRCExpressionsMenu menu;
@@ -21,7 +23,10 @@ namespace VAP.Editor {
 
         readonly VAPExpressions owner;
         readonly Dictionary<VRCExpressionsMenu, MenuSection> sections = new Dictionary<VRCExpressionsMenu, MenuSection>();
-        static GUIStyle stepStyle, stepBoldStyle, slashStyle;
+        readonly List<Action> updates = new List<Action>();
+        string key;
+
+        internal VisualElement Root { get; } = new VisualElement();
 
         internal SubMenusSection(VAPExpressions owner) {
             this.owner = owner;
@@ -81,7 +86,7 @@ namespace VAP.Editor {
             }
         }
 
-        GenericMenu.MenuFunction Restore(Entry e) {
+        Action Restore(Entry e) {
             var links = e.removedLinks;
             return () => {
                 foreach (var (m, i) in links) {
@@ -103,99 +108,77 @@ namespace VAP.Editor {
             return entries.Count == 1 ? entries[0].steps : null;
         }
 
-        internal void Draw() {
+        internal void Refresh() {
             var entries = Entries();
+            string next = string.Join(";", entries.Select(e => e.menu.GetInstanceID() + ":" + string.Join("/", e.steps) + ":" + e.Removed + ":" + (e.parent != null)));
+            if (next != key) {
+                key = next;
+                Rebuild(entries);
+            }
+            foreach (var update in updates) {
+                update();
+            }
+        }
+
+        void Rebuild(List<Entry> entries) {
+            Root.Clear();
+            updates.Clear();
             if (entries.Count == 1) {
-                Section(entries[0].menu).Draw();
+                var single = Section(entries[0].menu);
+                single.RestoreSection = null;
+                Root.Add(single.Root);
+                updates.Add(single.Refresh);
                 return;
             }
             foreach (var e in entries) {
+                var entry = e;
                 var menu = e.menu;
-                EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-                string key = "VAP.SubMenu." + menu.GetInstanceID();
-                bool open = SessionState.GetBool(key, false);
-                var header = EditorGUILayout.GetControlRect(false, HeaderHeight);
-                bool changed = ExpressionsOverrides.MenuChanged(owner, menu);
-                if (changed) {
-                    ExpressionsOverrides.DrawBar(header, e.parent != null && owner.IsRemoved(e.parent, e.control));
-                }
-
-                if (e.parent != null && ExpressionsOverrides.ContextClick(header)) {
-                    var context = new GenericMenu();
-                    var parent = e.parent;
-                    int control = e.control;
-                    if (e.Removed && !owner.IsRemoved(parent, control)) {
-                        context.AddItem(new GUIContent("Restore Sub Menu"), false, Restore(e));
-                    } else {
-                        ExpressionsOverrides.AddRemoveItems(context, owner, parent, control, true);
+                var box = VAPUI.Box();
+                box.style.marginBottom = 2f;
+                string openKey = "VAP.SubMenu." + menu.GetInstanceID();
+                var foldout = new Foldout { value = SessionState.GetBool(openKey, false), tooltip = menu.name };
+                var toggle = foldout.Q<Toggle>();
+                toggle.style.height = HeaderHeight;
+                toggle.style.marginLeft = 2f;
+                toggle.style.marginTop = toggle.style.marginBottom = 0f;
+                var steps = VAPMenuUI.Steps(e.steps, false);
+                steps.SetEnabled(!e.Removed);
+                VAPUI.Grow(steps);
+                steps.style.justifyContent = Justify.FlexStart;
+                (toggle.Q(className: Toggle.inputUssClassName) ?? toggle).Add(steps);
+                foldout.contentContainer.style.marginLeft = ChildIndent;
+                var section = Section(menu);
+                section.RestoreSection = e.Removed ? Restore(e) : null;
+                foldout.Add(section.Root);
+                foldout.RegisterValueChangedCallback(ev => {
+                    if (ev.target == foldout) {
+                        SessionState.SetBool(openKey, ev.newValue);
+                        if (ev.newValue) {
+                            section.Refresh();
+                        }
                     }
-
-                    context.ShowAsContext();
-                    Event.current.Use();
+                });
+                box.Add(foldout);
+                if (e.parent != null) {
+                    VAPUI.ContextMenu(toggle, context => {
+                        if (entry.Removed && !owner.IsRemoved(entry.parent, entry.control)) {
+                            context.AppendAction("Restore Sub Menu", _ => Restore(entry)());
+                        } else {
+                            ExpressionsOverrides.AddRemoveActions(context, owner, entry.parent, entry.control, true);
+                        }
+                    });
                 }
-                float line = EditorGUIUtility.singleLineHeight;
-                var foldout = new Rect(header.x + 2f, header.y + (header.height - line) * 0.5f, header.width - 2f, line);
-                bool now = EditorGUI.Foldout(foldout, open, new GUIContent("", menu.name), true);
-                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && header.Contains(Event.current.mousePosition)) {
-                    now = !open;
-                    Event.current.Use();
-                }
-                if (now != open) {
-                    SessionState.SetBool(key, now);
-                }
-
-                using (new EditorGUI.DisabledScope(e.Removed)) {
-                    DrawSteps(new Rect(foldout.x + 16f, header.y, foldout.width - 16f, header.height), e.steps, changed);
-                }
-
-                if (now) {
-                    var section = Section(menu);
-                    section.RestoreSection = e.Removed ? Restore(e) : null;
-                    EditorGUILayout.BeginHorizontal();
-                    GUILayout.Space(ChildIndent);
-                    EditorGUILayout.BeginVertical();
-                    section.Draw();
-                    EditorGUILayout.EndVertical();
-                    EditorGUILayout.EndHorizontal();
-                }
-                EditorGUILayout.EndVertical();
+                updates.Add(() => {
+                    bool changed = ExpressionsOverrides.MenuChanged(owner, menu);
+                    bool parentRemoved = entry.parent != null && owner.IsRemoved(entry.parent, entry.control);
+                    VAPMenuUI.SetEdge(box, changed, parentRemoved ? VAPMenuUI.RemovedBar : ExpressionsOverrides.Bar, false);
+                    steps.style.unityFontStyleAndWeight = changed ? FontStyle.Bold : StyleKeyword.Null;
+                    if (foldout.value) {
+                        section.Refresh();
+                    }
+                });
+                Root.Add(box);
             }
-        }
-
-        internal static void DrawHeader(Rect header, List<string> steps, GUIContent title, string bits) {
-            float bitsWidth = bits != null ? VAPEditorGUI.RightMini.CalcSize(new GUIContent(bits)).x + 8f : 0f;
-            var left = new Rect(header.x, header.y, header.width - bitsWidth, header.height);
-            if (steps != null) {
-                DrawSteps(left, steps, true);
-            } else {
-                EditorGUI.LabelField(left, title, EditorStyles.boldLabel);
-            }
-
-            if (bits != null) {
-                EditorGUI.LabelField(header, bits, VAPEditorGUI.RightMini);
-            }
-        }
-
-        internal static float DrawSteps(Rect rect, List<string> steps, bool bold) {
-            stepStyle ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
-            stepBoldStyle ??= new GUIStyle(stepStyle) { fontStyle = FontStyle.Bold };
-            var style = bold ? stepBoldStyle : stepStyle;
-            slashStyle ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.6f, 0.6f, 0.6f) } };
-            float x = rect.x;
-            for (int i = 0; i < steps.Count && x < rect.xMax; i++) {
-                if (i > 0) {
-                    GUI.Label(new Rect(x, rect.y, 10f, rect.height), "/", slashStyle);
-                    x += 10f + Gap;
-                }
-                string name = steps[i];
-                float w = style.CalcSize(new GUIContent(name)).x;
-                if (Event.current.type == EventType.Repaint) {
-                    GUI.Label(new Rect(x, rect.y, Mathf.Min(w, rect.xMax - x), rect.height), name, style);
-                }
-
-                x += w + Gap;
-            }
-            return x - Gap;
         }
     }
 }

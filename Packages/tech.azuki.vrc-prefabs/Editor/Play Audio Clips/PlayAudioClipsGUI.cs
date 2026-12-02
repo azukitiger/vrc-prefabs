@@ -1,16 +1,18 @@
 #if UNITY_EDITOR
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using AnimatorController = UnityEditor.Animations.AnimatorController;
-using UnityEditorInternal;
+using UnityEditor.UIElements;
 using UnityEngine;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
 
 namespace VAP.Editor {
     internal class PlayAudioClipsGUI {
         readonly SerializedObject serializedObject;
         readonly string property;
-        readonly Dictionary<string, ReorderableList> lists = new Dictionary<string, ReorderableList>();
-        readonly Dictionary<string, ReorderableList> unstored = new Dictionary<string, ReorderableList>();
         readonly Dictionary<StateMachineBehaviour, string> names = new Dictionary<StateMachineBehaviour, string>();
         readonly Dictionary<AnimatorController, (double at, List<PlayAudioClipsBuild.Found> found)> cache =
             new Dictionary<AnimatorController, (double, List<PlayAudioClipsBuild.Found>)>();
@@ -37,16 +39,124 @@ namespace VAP.Editor {
         }
 
         internal void Clear() {
-            lists.Clear();
-            unstored.Clear();
             cache.Clear();
         }
 
-        internal void Draw(AnimatorController c, string prefix) {
-            foreach (var item in Found(c)) {
-                EditorGUILayout.Space(4f);
-                GetList(item, prefix).DoLayoutList();
+        internal VisualElement Build(Func<IEnumerable<(AnimatorController controller, bool title)>> controllers) {
+            var root = new VisualElement();
+            string key = null;
+            var updates = new List<Action>();
+            void Refresh() {
+                serializedObject.Update();
+                var items = controllers().ToList();
+                var parts = new List<string>();
+                foreach (var (c, title) in items) {
+                    string prefix = PlayAudioClipsBuild.Prefix(c);
+                    foreach (var item in Found(c)) {
+                        string k = prefix + item.key;
+                        var clips = Clips(k);
+                        parts.Add(c.GetInstanceID() + ":" + title + ":" + k + ":" + (clips != null ? clips.propertyPath + "#" + clips.arraySize : "unstored#" + PlayAudioClipsBuild.Clips(item.behaviour).Count));
+                    }
+                }
+                string next = string.Join(";", parts);
+                if (next != key) {
+                    key = next;
+                    root.Clear();
+                    updates.Clear();
+                    foreach (var (c, title) in items) {
+                        if (title) {
+                            root.Add(VAPUI.Space(4f));
+                            root.Add(VAPUI.Text(c.name, true));
+                        }
+                        string prefix = PlayAudioClipsBuild.Prefix(c);
+                        foreach (var item in Found(c)) {
+                            root.Add(VAPUI.Space(4f));
+                            root.Add(Item(item, prefix, updates));
+                        }
+                    }
+                }
+                foreach (var update in updates) {
+                    update();
+                }
             }
+            Refresh();
+            VAPUI.Every(root, 300, Refresh);
+            return root;
+        }
+
+        VisualElement Item(PlayAudioClipsBuild.Found item, string prefix, List<Action> updates) {
+            string key = prefix + item.key;
+            string title = Title(item.behaviour);
+            int max = item.max;
+            var behaviour = item.behaviour;
+            var root = new VisualElement();
+            var path = new Label(item.path) { tooltip = "Clips for the VRC Animator Play Audio on " + item.path + "." };
+            VAPUI.Grow(path);
+            var side = new Label { tooltip = max == int.MaxValue ? "Clips set." : "Clips set, out of what the parameter driver allows.", style = { fontSize = 10f } };
+            var header = VAPUI.Row(path, side);
+            header.style.height = VAPUI.Line;
+            var clips = Clips(key);
+            if (clips == null) {
+                var values = PlayAudioClipsBuild.Clips(behaviour);
+                var box = VAPUI.Box();
+                for (int i = 0; i < values.Count; i++) {
+                    int index = i;
+                    var field = new ObjectField { objectType = typeof(AudioClip), allowSceneObjects = false, value = values[i] };
+                    field.RegisterValueChangedCallback(e => {
+                        values[index] = (AudioClip)e.newValue;
+                        Store(key, values);
+                        serializedObject.ApplyModifiedProperties();
+                    });
+                    box.Add(field);
+                }
+                var add = VAPUI.MiniButton("+", () => {
+                    values.Add(null);
+                    Store(key, values);
+                    serializedObject.ApplyModifiedProperties();
+                }, 28f);
+                add.SetEnabled(values.Count < max);
+                root.Add(header);
+                root.Add(box);
+                root.Add(VAPUI.Row(VAPUI.Grow(new VisualElement()), add));
+                side.text = title + "  " + (max == int.MaxValue ? values.Count.ToString() : values.Count + "/" + max);
+                return root;
+            }
+            string arrayPath = clips.propertyPath;
+            var list = new VAPList(serializedObject, arrayPath, () => {
+                var row = new VAPListRow();
+                var field = new ObjectField { objectType = typeof(AudioClip), allowSceneObjects = false };
+                VAPUI.Grow(field);
+                field.style.marginTop = field.style.marginBottom = 1f;
+                var warning = VAPUI.StatusIcon();
+                field.RegisterValueChangedCallback(e => {
+                    serializedObject.Update();
+                    var array = serializedObject.FindProperty(arrayPath);
+                    if (array != null && row.Index < array.arraySize) {
+                        array.GetArrayElementAtIndex(row.Index).objectReferenceValue = e.newValue;
+                        serializedObject.ApplyModifiedProperties();
+                        Schedule(key, behaviour);
+                    }
+                });
+                row.Root.Add(VAPUI.Row(field, warning));
+                return row;
+            }, (row, element, added) => {
+                var field = row.Root.Q<ObjectField>();
+                if (field.value != element.objectReferenceValue && !VAPUI.Focused(field)) {
+                    field.SetValueWithoutNotify(element.objectReferenceValue);
+                }
+                VAPUI.SetOverride(field, !added && element.prefabOverride);
+                VAPUI.SetStatus(row.Root.Q<Image>(VAPUI.StatusIconName), row.Index >= max ? "The parameter driver only allows " + max + (max == 1 ? " clip" : " clips") + "; this one is left out." : null);
+            }, element => element.objectReferenceValue = null, () => Schedule(key, behaviour));
+            list.Header(header);
+            root.Add(list.Root);
+            updates.Add(() => {
+                var current = Clips(key);
+                int count = current != null ? current.arraySize : 0;
+                side.text = title + "  " + (max == int.MaxValue ? count.ToString() : count + "/" + max);
+                path.style.unityFontStyleAndWeight = ChangedFromSource(key, behaviour) ? FontStyle.Bold : StyleKeyword.Null;
+                list.Refresh(count < max);
+            });
+            return root;
         }
 
         SerializedProperty Clips(string key) {
@@ -71,8 +181,6 @@ namespace VAP.Editor {
                 clips.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
             }
 
-            lists.Remove(key);
-            unstored.Remove(key);
         }
 
         string Title(StateMachineBehaviour behaviour) {
@@ -81,79 +189,6 @@ namespace VAP.Editor {
             }
 
             return name;
-        }
-
-        ReorderableList GetList(PlayAudioClipsBuild.Found item, string prefix) {
-            string key = prefix + item.key;
-            var clips = Clips(key);
-            string title = Title(item.behaviour);
-            string path = item.path;
-            int max = item.max;
-            if (clips == null) {
-                return Unstored(item, key, title, path, max);
-            }
-
-            if (!lists.TryGetValue(key, out var list) || list.serializedProperty == null || list.serializedProperty.propertyPath != clips.propertyPath) {
-                list = new ReorderableList(serializedObject, clips, true, true, true, true);
-                list.elementHeightCallback = _ => VAPEditorGUI.Line + 2f;
-                lists[key] = list;
-            }
-            list.serializedProperty = clips;
-            var behaviour = item.behaviour;
-            bool changed = ChangedFromSource(key, behaviour);
-            list.onChangedCallback = l => Schedule(key, behaviour);
-            list.onCanAddCallback = l => l.serializedProperty.arraySize < max;
-            list.drawHeaderCallback = rect => Header(rect, path, title, clips.arraySize, max, changed);
-            list.drawElementCallback = (rect, index, active, focused) => {
-                rect.y += 1f;
-                rect.height = VAPEditorGUI.Line;
-                EditorGUI.BeginChangeCheck();
-                EditorGUI.PropertyField(rect, clips.GetArrayElementAtIndex(index), GUIContent.none);
-                if (EditorGUI.EndChangeCheck()) {
-                    Schedule(key, behaviour);
-                }
-
-                if (index >= max) {
-                    VAPEditorGUI.WarningIcon(rect, "The parameter driver only allows " + max + (max == 1 ? " clip" : " clips") + "; this one is left out.");
-                }
-            };
-            return list;
-        }
-
-        ReorderableList Unstored(PlayAudioClipsBuild.Found item, string key, string title, string path, int max) {
-            if (unstored.TryGetValue(key, out var cached)) {
-                return cached;
-            }
-
-            var values = PlayAudioClipsBuild.Clips(item.behaviour);
-            var list = new ReorderableList(values, typeof(AudioClip), true, true, true, true);
-            unstored[key] = list;
-            list.elementHeightCallback = _ => VAPEditorGUI.Line + 2f;
-            list.onCanAddCallback = l => values.Count < max;
-            list.drawHeaderCallback = rect => Header(rect, path, title, values.Count, max, false);
-            list.onAddCallback = l => {
-                values.Add(null);
-                Store(key, values);
-            };
-            list.onRemoveCallback = l => {
-                if (l.index >= 0 && l.index < values.Count) {
-                    values.RemoveAt(l.index);
-                }
-
-                Store(key, values);
-            };
-            list.onReorderCallback = l => Store(key, values);
-            list.drawElementCallback = (rect, index, active, focused) => {
-                rect.y += 1f;
-                rect.height = VAPEditorGUI.Line;
-                EditorGUI.BeginChangeCheck();
-                var clip = (AudioClip)EditorGUI.ObjectField(rect, values[index], typeof(AudioClip), false);
-                if (EditorGUI.EndChangeCheck()) {
-                    values[index] = clip;
-                    Store(key, values);
-                }
-            };
-            return list;
         }
 
         void Schedule(string key, StateMachineBehaviour behaviour) =>
@@ -184,8 +219,6 @@ namespace VAP.Editor {
                 if (!sourceHas && Same(ReadClips(entry.FindPropertyRelative(nameof(VAPPlayAudioClips.Entry.clips))), defaults)) {
                     entries.DeleteArrayElementAtIndex(i);
                     serializedObject.ApplyModifiedProperties();
-                    lists.Remove(key);
-                    unstored.Remove(key);
                 }
                 break;
             }
@@ -194,8 +227,6 @@ namespace VAP.Editor {
             if (sourceEntries != null && entries.prefabOverride && Equal(Read(entries), sourceEntries)) {
                 PrefabUtility.RevertPropertyOverride(entries, InteractionMode.UserAction);
                 serializedObject.Update();
-                lists.Clear();
-                unstored.Clear();
             }
         }
 
@@ -279,14 +310,6 @@ namespace VAP.Editor {
                 }
             }
             return behaviour != null && !Same(current, PlayAudioClipsBuild.Clips(behaviour).ConvertAll(c => (Object)c));
-        }
-
-        static void Header(Rect rect, string path, string title, int count, int max, bool changed) {
-            string side = title + "  " + (max == int.MaxValue ? count.ToString() : count + "/" + max);
-            var size = EditorStyles.miniLabel.CalcSize(new GUIContent(side));
-            float width = Mathf.Min(size.x, rect.width * 0.4f);
-            EditorGUI.LabelField(new Rect(rect.x, rect.y, rect.width - width - 4f, rect.height), new GUIContent(path, "Clips for the VRC Animator Play Audio on " + path + "."), changed ? EditorStyles.boldLabel : EditorStyles.label);
-            EditorGUI.LabelField(new Rect(rect.xMax - width, rect.y, width, rect.height), new GUIContent(side, max == int.MaxValue ? "Clips set." : "Clips set, out of what the parameter driver allows."), EditorStyles.miniLabel);
         }
     }
 }

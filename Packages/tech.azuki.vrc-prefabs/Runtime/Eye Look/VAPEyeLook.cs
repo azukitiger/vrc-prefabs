@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Animations;
-using VRC.SDK3.Avatars.Components;
 using VRC.SDKBase;
 
 namespace VAP {
@@ -42,27 +41,62 @@ namespace VAP {
         public List<Fade> verticalEaseOuts = new List<Fade>();
 
         [Serializable]
-        public class ForceBlink {
+        public class Threshold {
+            [NotKeyable]
+            public float value;
+
+            [NotKeyable]
+            [Range(0f, 1f)]
+            public float blink;
+        }
+
+        [Serializable]
+        public class ForceBlink : ISerializationCallbackReceiver {
             [NotKeyable]
             public string parameter = "";
 
             [NotKeyable]
-            public float inputFrom;
-
-            [NotKeyable]
-            public float inputTo = 1f;
-
-            [NotKeyable]
-            public float outputFrom;
-
-            [NotKeyable]
-            public float outputTo = 1f;
+            public List<Threshold> thresholds = new List<Threshold>();
 
             [NotKeyable]
             public bool useLeft = true;
 
             [NotKeyable]
             public bool useRight = true;
+
+            [NotKeyable]
+            [HideInInspector]
+            public bool migrated;
+
+            [NotKeyable]
+            [HideInInspector]
+            public float inputFrom;
+
+            [NotKeyable]
+            [HideInInspector]
+            public float inputTo = 1f;
+
+            [NotKeyable]
+            [HideInInspector]
+            public float outputFrom;
+
+            [NotKeyable]
+            [HideInInspector]
+            public float outputTo = 1f;
+
+            public void OnBeforeSerialize() {
+            }
+
+            public void OnAfterDeserialize() {
+                if (migrated) {
+                    return;
+                }
+                thresholds = new List<Threshold> {
+                    new Threshold { value = inputFrom, blink = outputFrom },
+                    new Threshold { value = inputTo, blink = outputTo },
+                };
+                migrated = true;
+            }
         }
 
         [NotKeyable]
@@ -85,7 +119,21 @@ namespace VAP {
         [NotKeyable] public string rotateInRight = "";
         [NotKeyable] public string rotateOutRight = "";
 
-        public static bool UsesDescriptor(VRCAvatarDescriptor descriptor) =>
-            descriptor != null && (descriptor.customEyeLookSettings.leftEye != null || descriptor.customEyeLookSettings.rightEye != null);
+        [Serializable]
+        public class EyeRange {
+            [NotKeyable]
+            public bool overridden;
+
+            [NotKeyable]
+            public float min;
+
+            [NotKeyable]
+            public float max;
+        }
+
+        [NotKeyable] public EyeRange leftInOut = new EyeRange();
+        [NotKeyable] public EyeRange leftDownUp = new EyeRange();
+        [NotKeyable] public EyeRange rightInOut = new EyeRange();
+        [NotKeyable] public EyeRange rightDownUp = new EyeRange();
     }
 }

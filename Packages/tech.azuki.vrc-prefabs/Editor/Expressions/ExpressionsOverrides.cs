@@ -10,26 +10,6 @@ namespace VAP.Editor {
     internal static class ExpressionsOverrides {
         internal static readonly Color Bar = new Color(0.004f, 0.6f, 0.85f);
 
-        static readonly Color RemovedBar = new Color(0.9f, 0.3f, 0.25f);
-
-        internal static void DrawBar(Rect row, bool removed = false) {
-            if (Event.current.type == EventType.Repaint) {
-                EditorGUI.DrawRect(new Rect(row.x - 4f, row.y, 2f, row.height), removed ? RemovedBar : Bar);
-            }
-        }
-
-        internal static void DrawEdgeBar(Rect row, bool removed = false) {
-            if (Event.current.type == EventType.Repaint) {
-                EditorGUI.DrawRect(new Rect(row.x, row.y, 2f, row.height), removed ? RemovedBar : Bar);
-            }
-        }
-
-        internal static void DrawRightEdgeBar(Rect row) {
-            if (Event.current.type == EventType.Repaint) {
-                EditorGUI.DrawRect(new Rect(row.xMax - 2f, row.y, 2f, row.height), Bar);
-            }
-        }
-
         static void Changed(VAPExpressions c) {
             c.defaultOverrides.RemoveAll(o => o == null);
             c.controlOverrides.RemoveAll(o => o == null || o.IsEmpty);
@@ -232,32 +212,25 @@ namespace VAP.Editor {
             Changed(c);
         }
 
-        internal static void AddRemoveItems(GenericMenu context, VAPExpressions c, VRCExpressionsMenu menu, int control, bool subMenu) {
+        internal static void AddRemoveActions(UnityEngine.UIElements.DropdownMenu context, VAPExpressions c, VRCExpressionsMenu menu, int control, bool subMenu) {
             string item = subMenu ? "Sub Menu" : "Menu Item";
             if (c.IsRemoved(menu, control)) {
-                context.AddItem(new GUIContent($"Restore {item}"), false, () => SetRemoved(c, menu, control, false));
+                context.AppendAction($"Restore {item}", _ => SetRemoved(c, menu, control, false));
                 if (!subMenu) {
-                    context.AddItem(new GUIContent("Restore Related Menu Items"), false, () => SetRelatedRemoved(c, menu, control, false));
+                    context.AppendAction("Restore Related Menu Items", _ => SetRelatedRemoved(c, menu, control, false));
                 }
 
                 return;
             }
-            context.AddItem(new GUIContent($"Remove {item}"), false, () => SetRemoved(c, menu, control, true));
+            context.AppendAction($"Remove {item}", _ => SetRemoved(c, menu, control, true));
             if (!subMenu) {
-                context.AddItem(new GUIContent("Remove Related Menu Items"), false, () => SetRelatedRemoved(c, menu, control, true));
+                context.AppendAction("Remove Related Menu Items", _ => SetRelatedRemoved(c, menu, control, true));
             }
         }
 
         internal static bool ContextClick(Rect rect) {
             var e = Event.current;
             return (e.type == EventType.ContextClick || (e.type == EventType.MouseDown && e.button == 1)) && rect.Contains(e.mousePosition);
-        }
-
-        internal static void ShowRevert(string label, GenericMenu.MenuFunction revert) {
-            var menu = new GenericMenu();
-            menu.AddItem(new GUIContent(label), false, revert);
-            menu.ShowAsContext();
-            Event.current.Use();
         }
     }
 }

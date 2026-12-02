@@ -20,10 +20,6 @@ namespace VAP.Editor {
             return root;
         }
 
-        public static bool IsLocked(Object target) => false;
-
-        public static bool Draw(Object[] targets) => false;
-
         public static void Open(Object target) {
             var source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(target) as Component;
             if (source == null) {

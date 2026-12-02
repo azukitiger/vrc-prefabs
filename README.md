@@ -394,8 +394,8 @@ A **Skinned Mesh Renderer** is the component that shows a mesh that bends with b
 |-|-|
 | Enabled | Turns the renderer on or off |
 | Mesh, Root Bone, Bounds, Materials | Same as the **Skinned Mesh Renderer** |
-| BlendShapes | Every blendshape of the mesh, with a search field. Empty blendshapes that move nothing and whose name starts with a symbol like `-`, `=` or `_` become folding group headers for the blendshapes below them |
-| Calculate Blendshape Normals | Only shown when the model's import settings have **Blend Shape Normals** set to `None`. When enabled, recalculates the normals and tangents of the listed blendshapes at build time, the way Blender shades them. Type in the search field to find blendshapes of this mesh and click one to add it, or click Enter or press **Add** to add the typed name. **Copy** and **Paste** move the list as text, one blendshape per line. Locked on prefab instances; use **Edit in Prefab** to change it |
+| BlendShapes | Every blendshape of the mesh, with a search field. Empty blendshapes that move nothing and whose name starts with a symbol like `-`, `=` or `_` become folding group headers for the blendshapes below them. Right-click a header to expand or collapse the groups. **Show Active** lists only the blendshapes above 0 |
+| Calculate Blendshape Normals | Only shown when the model's import settings have **Blend Shape Normals** set to `None`. When enabled, recalculates the normals and tangents of the listed blendshapes at build time, the way Blender shades them. Click **+** to add a row, then type a blendshape name or pick one from the search button next to it. A warning icon shows when a row is empty or the mesh doesn't have that blendshape. **Copy** and **Paste** move the list as text, one blendshape per line. Locked on prefab instances; use **Edit in Prefab** to change it |
 | Cast Shadows | Whether the mesh casts shadows in worlds with realtime lights |
 | Anchor Override | Where probes are sampled. Use the same transform on every mesh of the avatar so they are lit the same |
 
@@ -406,7 +406,7 @@ These are set to the recommended values when wrapping and again at build time, a
 Adds extra settings for the avatar's own **VRC Avatar Descriptor**. Add it to the avatar root, one per avatar.
 
 ### Features
-- **Menu**: change parameter defaults and remove menu items of the descriptor's **Expressions Menu** and **Expression Parameters**. The assets are never changed. A copy is edited at build time. A removed item keeps its default value, which can still be changed. Parameters used only by removed items are kept on the avatar but are no longer synced or saved, so everyone loads the default.
+- **Menu**: change parameter defaults and remove menu items of the descriptor's **Expressions Menu** and **Expression Parameters**. The assets are never changed. A copy is edited at build time. Right-click a menu item to remove or restore it. A removed item keeps its default value, which can still be changed. Parameters used only by removed items are kept on the avatar but are no longer synced or saved, so everyone loads the default.
 - **Frame Time**: adds the frame time parameters to the avatar (see [Frame Time](#frame-time)).
 - **Play Audio Clips**: sets the clips of every **VRC Animator Play Audio** behaviour in the descriptor's playable layers, without changing the controllers.
 
@@ -450,7 +450,7 @@ Handles the eye rotations and blinking, from both VRChat's simulated eye trackin
 
 ### Instructions
 1. Add **VAP** > **VRC Eye Look** anywhere in the avatar.
-2. The eyes always turn with the humanoid eye muscles. **Eye Rotations** shows where the limits come from. If the descriptor's **Eye Look** has a left or right eye bone, the rig's eye limits are changed to match the descriptor's **Rotation States**. Otherwise the limits from the rig's **Muscles & Settings** are kept.
+2. The eyes always turn with the humanoid eye muscles. **Eye Rotations** starts with the eye limits from the rig's **Muscles & Settings**. Change a **Min** or **Max** there to use another range, and the rig's eye limits are changed to match at build time.
 
 ### Blendshapes
 
@@ -458,7 +458,7 @@ The eyes also move the `EyeLook*` blendshapes (`EyeLookUpLeft`, `EyeLookDownLeft
 
 ### Eye Look Fade
 
-Some eye blendshapes look wrong when combined with eye look blendshapes. Add eye blendshapes to **Eye Look Fade** and set each one an amount to fade, **Left Eye** and **Right Eye** buttons for which eyes it fades, and a **Fade Direction**: **Vertical** (the default) fades only the up and down `EyeLook*` blendshapes, and **All Directions** fades all of them.
+Some eye blendshapes look wrong when combined with eye look blendshapes. Add eye blendshapes to **Eye Look Fade** and set each one for how much to fade, **Left Eye** and **Right Eye** buttons for which eyes it fades, and a direction: **Vertical** (the default) fades only the up and down `EyeLook*` blendshapes, and **All** fades all of them.
 
 At build time, every animation in the avatar's animators that moves one of these blendshapes also fades the `EyeLook*` blendshapes, following how far the blendshape is moved.
 
@@ -468,7 +468,7 @@ While **Preview** is on, each entry gets a checkbox to try it: the blendshape is
 
 List parameters in **Eye Look Force Blink** to force shut the eyelids for VRC simulated eye tracking. The search button next to the name lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar, and you can also type any parameter name.
 
-Each entry has **Left Eye** and **Right Eye** buttons for which eyelids it shuts, a **Source Min** value and a **Source Max** value for the parameter, and a **Convert Min** value and **Convert Max** value for the blink (0 is open, 1 is fully shut). When there are several entries, any of them can shut the eyelid.
+Each entry has **Left Eye** and **Right Eye** buttons for which eyelids it shuts, and a list of thresholds. Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between thresholds. Add as many thresholds as you need with **Add Threshold**, and remove one with its **-** button. New entries start with 0 to 0 and 1 to 1. Entries are checked in list order, and while an entry is at a blink of 0 the next one decides, so any of them can shut the eyelid.
 
 ### Behavior Parameters
 
@@ -476,11 +476,11 @@ These are made for you.
 
 | Property | Animator Type | Expression |
 |-|-|-|
-| EyeLeftXForward | Float | `EyeLookInLeft - EyeLookOutLeft` |
-| EyeRightXForward | Float | `EyeLookOutRight - EyeLookInRight` |
-| EyeYForward | Float | `(EyeLookUpLeft + EyeLookUpRight - EyeLookDownLeft - EyeLookDownRight) / 2` |
-| EyeLidLeftForward | Float | `(1 - EyeClosedLeft) * 0.75 + EyeWideLeft * 0.25` |
-| EyeLidRightForward | Float | `(1 - EyeClosedRight) * 0.75 + EyeWideRight * 0.25` |
+| VAP/EyeLeftXForward | Float | `EyeLookInLeft - EyeLookOutLeft` |
+| VAP/EyeRightXForward | Float | `EyeLookOutRight - EyeLookInRight` |
+| VAP/EyeYForward | Float | `(EyeLookUpLeft + EyeLookUpRight - EyeLookDownLeft - EyeLookDownRight) / 2` |
+| VAP/EyeLidLeftForward | Float | `(1 - EyeClosedLeft) * 0.75 + EyeWideLeft * 0.25` |
+| VAP/EyeLidRightForward | Float | `(1 - EyeClosedRight) * 0.75 + EyeWideRight * 0.25` |
 
 After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.
 
@@ -500,8 +500,8 @@ After Eye Sensitivity, each eye's X and Y are limited together to a round range,
 | VAP/EyeLeftY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
 | VAP/EyeRightX | Float | -1 to 1 | -1 looks fully left, 0 looks straight ahead, 1 looks fully right. Left and right are from the avatar's point of view. |
 | VAP/EyeRightY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
-| VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and Shut Lid Left without eye tracking. |
-| VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and Shut Lid Right without eye tracking. |
+| VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Eye Look Force Blink** without eye tracking. |
+| VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Eye Look Force Blink** without eye tracking. |
 
 ## 🧩 VRC Eye Look Deprecated Compatibility
 
@@ -620,4 +620,4 @@ PhysBones, colliders and contacts also get a pin icon in their component header,
 
 Run `git config core.hooksPath .githooks` once after cloning, so C# files in the package are formatted when you commit.
 
-To format every file, braces included, run `dotnet format style VAP.Runtime.csproj --diagnostics IDE0011 --severity warn`, `dotnet format whitespace VAP.Runtime.csproj`, and the same two with `VAP.Tools.Editor.csproj`. These need the project files Unity makes.
+To format every file, braces included, run `dotnet.exe format style VAP.Runtime.csproj --diagnostics IDE0011 --severity warn`, `dotnet format whitespace VAP.Runtime.csproj`, and the same two with `VAP.Tools.Editor.csproj`. These need the project files Unity makes.

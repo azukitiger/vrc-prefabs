@@ -9,25 +9,18 @@ namespace VAP.Editor {
         static readonly GUIContent Status = new GUIContent("Empty sub menus are removed at build time",
             "Runs after VRCFury. Sub menu items whose menu is missing, has no items, or only leads to other empty menus (including menus that only link to each other) are removed. Menu files are never changed.");
 
-        void Draw() {
+        public override VisualElement CreateInspectorGUI() {
+            var content = new VisualElement();
             var c = target as VAPRemoveEmptySubMenus;
-            if (c == null) {
-                return;
-            }
-
-            if (VAPAvatar.Descriptor(c) == null) {
-                return;
-            }
-
-            var other = VAPAvatar.Other(c);
-            if (other != null) {
-                EditorGUILayout.HelpBox(VAPEditorGUI.OnlyOne("VRC Remove Empty SubMenus", other), MessageType.Error);
-                return;
-            }
-            EditorGUILayout.LabelField(Status, EditorStyles.miniLabel);
+            var root = VAPUI.OnlyOne("VRC Remove Empty SubMenus", () => c != null ? VAPAvatar.Other(c) : null, content);
+            var label = new Label(Status.text) { tooltip = Status.tooltip, style = { fontSize = 10f } };
+            content.Add(label);
+            void Refresh() => label.style.display = c != null && VAPAvatar.Descriptor(c) != null ? DisplayStyle.Flex : DisplayStyle.None;
+            Refresh();
+            VAPUI.Every(content, 500, Refresh);
+            VAPInspectorHeader.Attach(root, "VRC Remove Empty SubMenus", this);
+            return root;
         }
-
-        public override VisualElement CreateInspectorGUI() => VAPInspectorHeader.Create("VRC Remove Empty SubMenus", Draw, this);
     }
 }
 #endif
