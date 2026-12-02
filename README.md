@@ -411,6 +411,8 @@ Adds extra settings for the avatar's own **VRC Avatar Descriptor**. Add it to th
 - **Play Audio Clips**: sets the clips of every **VRC Animator Play Audio** behaviour in the descriptor's playable layers, without changing the controllers.
 - **Eye Look Parameters**: needs a [VRC Eye Look](#-vrc-eye-look) on the avatar. Pick the parameter the animators use for each Eye Look parameter, and at build time it is renamed to the Eye Look name in those animators, the menu and the expression parameters.
 
+**Convert to Full Controller** in the component menu replaces this component with a **VAP VRCFury Full Controller** that has the same settings. The descriptor's playable layer controllers, Expressions Menu and Expression Parameters move to the Full Controller, and those fields of the descriptor are emptied.
+
 ## 🧩 VRC Contact Smoothing & VRC PhysBone Smoothing
 
 Smooths one parameter of a **VRC Contact Receiver** or a **VRC PhysBone** on the same game object, and writes it to an output parameter. All smoothings are built into one generated **VAP Smoothing** layer that also holds the [Frame Time](#frame-time).
