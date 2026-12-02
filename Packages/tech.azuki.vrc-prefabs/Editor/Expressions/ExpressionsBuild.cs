@@ -112,6 +112,7 @@ namespace VAP.Editor {
             foreach (var c in components) {
                 Object.DestroyImmediate(c);
             }
+            EyeLookBuild.PendingNames.Clear();
         }
 
         internal static readonly HashSet<string> PlainTypes = new HashSet<string>
