@@ -147,11 +147,10 @@ namespace VAP.Editor {
                     root.Add(top);
                 } else {
                     root.Add(top);
+                    root.Add(section.Root);
                     if (extra != null) {
                         root.Add(extra);
                     }
-
-                    root.Add(section.Root);
                 }
             }
             VAPInspectorHeader.Attach(root, title, editor);

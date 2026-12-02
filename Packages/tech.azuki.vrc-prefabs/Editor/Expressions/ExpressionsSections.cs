@@ -60,8 +60,8 @@ namespace VAP.Editor {
             }
             Refresh();
             VAPUI.Every(root, 500, Refresh);
-            root.Add(frame.Root);
             root.Add(audio.Root);
+            root.Add(frame.Root);
             root.Add(new EyeLookNamesGUI(editor).Root);
             return root;
         }

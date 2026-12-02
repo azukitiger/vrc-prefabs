@@ -52,7 +52,7 @@ namespace VAP.Editor {
         (string, string, bool) Info() => ("Full Controller", string.Join(", ", Controllers().Where(o => o != null).Select(o => o.name)), VRCFuryWrap.ContentChanged(Wrapped));
 
         public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(wrap.Build(this, Top(), Info,
-            new ExpressionsSections(this, () => ControllerCopy.FullControllers(Wrapped).ToList()).Build(), true), this);
+            new ExpressionsSections(this, () => ControllerCopy.FullControllers(Wrapped).ToList()).Build()), this);
     }
 }
 #endif
