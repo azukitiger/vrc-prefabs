@@ -10,7 +10,7 @@ namespace VAP.Editor {
         const string ArrayName = nameof(VAPExpressions.eyeLookNames);
         const float TypeWidth = 50f;
         static readonly Dictionary<string, string> Labels = new Dictionary<string, string> {
-            { "sens", "Eye Tracking Sensitivity" }, { "derp", "Derp" }, { "blink", "Blinking" },
+            { "sens", "Eye Tracking Sensitivity" }, { "derp", "Derpy Eyes" }, { "blink", "Simulated Blinking" },
             { "overL", "Left Blink Override" }, { "overR", "Right Blink Override" },
             { "fadeL", "Left Fade" }, { "fadeR", "Right Fade" }, { "vFadeL", "Left Vertical Fade" }, { "vFadeR", "Right Vertical Fade" },
             { "oLX", "Left Eye X" }, { "oLY", "Left Eye Y" }, { "oRX", "Right Eye X" }, { "oRY", "Right Eye Y" },
