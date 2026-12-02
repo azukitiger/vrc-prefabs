@@ -24,12 +24,24 @@ namespace VAP.Editor {
             var descriptor = d.Descriptor;
             var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
             var feature = VRCFuryWrap.FindType(FullControllerSource.FeatureType);
+            var layers = (descriptor.baseAnimationLayers ?? Array.Empty<VRCAvatarDescriptor.CustomAnimLayer>())
+                .Where(l => !l.isDefault && l.animatorController != null && Playable.Contains(l.type)).ToList();
+            var moved = layers.Select(l => $"{l.type}: {l.animatorController.name}").ToList();
+            if (descriptor.expressionsMenu != null) {
+                moved.Add("Menu: " + descriptor.expressionsMenu.name);
+            }
+            if (descriptor.expressionParameters != null) {
+                moved.Add("Parameters: " + descriptor.expressionParameters.name);
+            }
+            string list = moved.Count > 0 ? string.Join("\n", moved.Select(m => "- " + m)) : "- Nothing";
+            string message = "Are you sure? This will remove the following assets from the VRC Avatar Descriptor and add them to a new VRCFury Full Controller:\n\n" +
+                list + "\n\nYou will need to revert it manually if you ever need to.";
+            if (!EditorUtility.DisplayDialog(Title, message, "Convert", "Cancel")) {
+                return;
+            }
             Undo.SetCurrentGroupName(Title);
             int group = Undo.GetCurrentGroup();
             var go = d.gameObject;
-
-            var layers = (descriptor.baseAnimationLayers ?? Array.Empty<VRCAvatarDescriptor.CustomAnimLayer>())
-                .Where(l => !l.isDefault && l.animatorController != null && Playable.Contains(l.type)).ToList();
             var vf = Undo.AddComponent(go, vfType);
             using (var so = new SerializedObject(vf)) {
                 so.FindProperty("content").managedReferenceValue = Activator.CreateInstance(feature, true);

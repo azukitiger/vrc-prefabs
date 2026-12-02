@@ -20,12 +20,11 @@ namespace VAP.Editor {
         public override VisualElement CreateInspectorGUI() {
             var content = new VisualElement();
             var root = VAPUI.OnlyOne(Title, () => Owner != null ? Owner.Other() : null, content);
-            content.Add(new ExpressionsSections(this, Controllers).Build(() => Owner != null && Owner.Other() == null));
-            var empty = new HelpBox("The descriptor has no Expressions Menu or Parameters.", HelpBoxMessageType.Info) { style = { marginTop = 6f } };
+            var empty = new HelpBox("The descriptor has no Expressions Menu or Parameters.", HelpBoxMessageType.Info);
             content.Add(empty);
             var menu = Contents(() => Usable && (Owner.RootMenus().Count > 0 || Owner.ParameterAssets().Count > 0) ? Owner : null);
-            menu.style.marginTop = 2f;
             content.Add(menu);
+            content.Add(new ExpressionsSections(this, Controllers).Build(() => Owner != null && Owner.Other() == null));
             void Refresh() {
                 bool none = Usable && Owner.RootMenus().Count == 0 && Owner.ParameterAssets().Count == 0;
                 empty.style.display = none ? DisplayStyle.Flex : DisplayStyle.None;
