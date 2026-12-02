@@ -1,0 +1,88 @@
+#if UNITY_EDITOR
+using System;
+using System.Linq;
+using UnityEditor;
+using VRC.SDK3.Avatars.Components;
+
+namespace VAP.Editor {
+    internal static class DescriptorConvert {
+        const string Title = "Convert to Full Controller";
+
+        static readonly VRCAvatarDescriptor.AnimLayerType[] Playable = {
+            VRCAvatarDescriptor.AnimLayerType.Base, VRCAvatarDescriptor.AnimLayerType.Additive, VRCAvatarDescriptor.AnimLayerType.Gesture,
+            VRCAvatarDescriptor.AnimLayerType.Action, VRCAvatarDescriptor.AnimLayerType.FX,
+        };
+
+        [MenuItem("CONTEXT/VAPDescriptorExpressions/" + Title, true)]
+        static bool Validate(MenuCommand command) =>
+            command.context is VAPDescriptorExpressions d && d.Descriptor != null && d.Other() == null &&
+            VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType) != null && VRCFuryWrap.FindType(FullControllerSource.FeatureType) != null;
+
+        [MenuItem("CONTEXT/VAPDescriptorExpressions/" + Title)]
+        static void Convert(MenuCommand command) {
+            var d = (VAPDescriptorExpressions)command.context;
+            var descriptor = d.Descriptor;
+            var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
+            var feature = VRCFuryWrap.FindType(FullControllerSource.FeatureType);
+            Undo.SetCurrentGroupName(Title);
+            int group = Undo.GetCurrentGroup();
+            var go = d.gameObject;
+
+            var layers = (descriptor.baseAnimationLayers ?? Array.Empty<VRCAvatarDescriptor.CustomAnimLayer>())
+                .Where(l => !l.isDefault && l.animatorController != null && Playable.Contains(l.type)).ToList();
+            var vf = Undo.AddComponent(go, vfType);
+            using (var so = new SerializedObject(vf)) {
+                so.FindProperty("content").managedReferenceValue = Activator.CreateInstance(feature, true);
+                so.ApplyModifiedPropertiesWithoutUndo();
+                so.Update();
+                var content = so.FindProperty("content");
+                var controllers = content.FindPropertyRelative("controllers");
+                controllers.arraySize = layers.Count;
+                for (int i = 0; i < layers.Count; i++) {
+                    var entry = controllers.GetArrayElementAtIndex(i);
+                    entry.FindPropertyRelative("controller.objRef").objectReferenceValue = layers[i].animatorController;
+                    entry.FindPropertyRelative("type").intValue = (int)layers[i].type;
+                }
+                var menus = content.FindPropertyRelative("menus");
+                menus.arraySize = descriptor.expressionsMenu != null ? 1 : 0;
+                if (descriptor.expressionsMenu != null) {
+                    menus.GetArrayElementAtIndex(0).FindPropertyRelative("menu.objRef").objectReferenceValue = descriptor.expressionsMenu;
+                    menus.GetArrayElementAtIndex(0).FindPropertyRelative("prefix").stringValue = "";
+                }
+                var prms = content.FindPropertyRelative("prms");
+                prms.arraySize = descriptor.expressionParameters != null ? 1 : 0;
+                if (descriptor.expressionParameters != null) {
+                    prms.GetArrayElementAtIndex(0).FindPropertyRelative("parameters.objRef").objectReferenceValue = descriptor.expressionParameters;
+                }
+                var globals = content.FindPropertyRelative("globalParams");
+                globals.arraySize = 1;
+                globals.GetArrayElementAtIndex(0).stringValue = "*";
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            var fc = Undo.AddComponent<VAPFullController>(go);
+            EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(d), fc);
+            fc.wrapped = vf;
+            EditorUtility.SetDirty(fc);
+            WrappedToggles.Set(vf, true);
+
+            Undo.RecordObject(descriptor, Title);
+            var baseLayers = descriptor.baseAnimationLayers;
+            for (int i = 0; baseLayers != null && i < baseLayers.Length; i++) {
+                if (layers.Any(l => l.type == baseLayers[i].type)) {
+                    baseLayers[i].animatorController = null;
+                    baseLayers[i].isDefault = true;
+                }
+            }
+            descriptor.baseAnimationLayers = baseLayers;
+            descriptor.expressionsMenu = null;
+            descriptor.expressionParameters = null;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(descriptor);
+
+            Undo.DestroyObjectImmediate(d);
+            Undo.CollapseUndoOperations(group);
+            ActiveEditorTracker.sharedTracker.ForceRebuild();
+        }
+    }
+}
+#endif
