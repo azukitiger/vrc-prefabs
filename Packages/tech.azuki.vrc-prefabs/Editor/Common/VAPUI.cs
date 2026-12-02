@@ -9,6 +9,7 @@ using UnityEngine.UIElements;
 namespace VAP.Editor {
     internal static class VAPUI {
         internal const float Line = 18f;
+        internal const float Indent = 3f;
 
         static bool Pro => EditorGUIUtility.isProSkin;
 
@@ -46,6 +47,29 @@ namespace VAP.Editor {
             field.style.marginTop = field.style.marginBottom = 0f;
             field.style.height = Line;
             return field;
+        }
+
+        internal static VisualElement Section(VisualElement root, string text, string tooltip = null) {
+            root.Add(new Label(text) { tooltip = tooltip, style = { unityFontStyleAndWeight = FontStyle.Bold } });
+            var body = new VisualElement { style = { marginLeft = Indent, marginRight = 6f } };
+            root.Add(body);
+            return body;
+        }
+
+        internal static readonly Color ErrorBorder = new Color32(200, 40, 40, 255);
+
+        internal static VisualElement ErrorBox(string text) {
+            var box = new VisualElement();
+            var style = box.style;
+            style.paddingLeft = style.paddingRight = 6f;
+            style.paddingTop = style.paddingBottom = 4f;
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 2f;
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = ErrorBorder;
+            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 4f;
+            var label = new Label(text);
+            label.style.whiteSpace = WhiteSpace.Normal;
+            box.Add(label);
+            return box;
         }
 
         internal static VisualElement Space(float height = 8f) => new VisualElement { style = { height = height, flexShrink = 0f } };
@@ -148,6 +172,39 @@ namespace VAP.Editor {
         internal const string StatusIconName = "vap-status-icon";
 
         internal static Image StatusIcon() => new Image { name = StatusIconName, style = { width = 16f, height = 16f, flexShrink = 0f, marginLeft = 2f, display = DisplayStyle.None } };
+
+        internal static Button Select(string title, string empty, string none, Func<List<(string group, string[] names)>> groups, Action<string> pick) {
+            Button button = null;
+            button = new Button(() => new SearchDropdown(title, empty, groups(), pick, none).Show(button.worldBound));
+            button.AddToClassList("unity-base-popup-field__input");
+            button.AddToClassList("unity-popup-field__input");
+            button.style.flexDirection = FlexDirection.Row;
+            button.style.alignItems = Align.Center;
+            button.style.height = Line;
+            button.style.marginLeft = button.style.marginRight = 0f;
+            button.style.marginTop = button.style.marginBottom = 0f;
+            var text = new Label { name = "vap-select-text", pickingMode = PickingMode.Ignore };
+            text.AddToClassList("unity-base-popup-field__text");
+            text.style.unityTextAlign = TextAnchor.MiddleLeft;
+            text.style.overflow = Overflow.Hidden;
+            text.style.textOverflow = TextOverflow.Ellipsis;
+            Grow(text);
+            var status = StatusIcon();
+            status.pickingMode = PickingMode.Position;
+            var arrow = new VisualElement { pickingMode = PickingMode.Ignore };
+            arrow.AddToClassList("unity-base-popup-field__arrow");
+            button.Add(text);
+            button.Add(status);
+            button.Add(arrow);
+            return button;
+        }
+
+        internal static void SetSelect(Button select, string text) {
+            var label = select.Q<Label>("vap-select-text");
+            if (label.text != text) {
+                label.text = text;
+            }
+        }
 
         internal static Image FieldStatus(TextField field) {
             var icon = StatusIcon();
@@ -438,6 +495,7 @@ namespace VAP.Editor {
         readonly Foldout foldout;
         readonly Label right;
         readonly VisualElement rightBox;
+        VisualElement error;
         bool allowed = true;
 
         internal VisualElement Root { get; }
@@ -524,6 +582,20 @@ namespace VAP.Editor {
                 check.SetEnabled(!isLocked);
                 label.SetEnabled(!isLocked);
             };
+        }
+
+        internal void SetError(string message) {
+            if (error == null) {
+                if (message == null) {
+                    return;
+                }
+                error = VAPUI.ErrorBox(message);
+                error.style.marginLeft = error.style.marginRight = 6f;
+                error.style.marginBottom = 4f;
+                foldout.hierarchy.Insert(1, error);
+            }
+            error.Q<Label>().text = message ?? "";
+            error.style.display = message != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         internal void SetAllowed(bool on) {

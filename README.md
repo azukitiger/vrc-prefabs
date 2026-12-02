@@ -37,12 +37,12 @@
 # Avatar Prefabs
 Prefabs and assets that add **advanced animations and interactive systems** to **VRChat avatars**.
 
-A **prefab** is a ready-made object. To add one, drag it from the Project window onto your avatar in the **hierarchy**.
+A **prefab** is a ready-made object. To add one, drag it from the Project window onto the avatar in the **hierarchy**.
 
 Words used in the tables below:
-- **Animator parameters** are used by the avatar's animations (its animator). **Expression parameters** are the ones VRChat saves and uses in your **Expression Menu**, the round menu you open in game.
-- **Synced** means other players get the value too. ✔ means synced and ✖ means only you have it. Synced values use **bits** from the avatar's limited sync space.
-- **Input** parameters are ones you set so the prefab can use them. **Output** parameters are ones the prefab sets, so you can use them in your own animations.
+- **Animator parameters** are used by the avatar's animations (its animator). **Expression parameters** are the ones VRChat saves and uses in the **Expression Menu**, the round menu opened in game.
+- **Synced** means other players get the value too. ✔ means synced and ✖ means only the local user has it. Synced values use **bits** from the avatar's limited sync space.
+- **Input** parameters are set by the avatar so the prefab can use them. **Output** parameters are set by the prefab, for use in the avatar's own animations.
 - A **blendshape** (also called a shape key) is a saved shape of a mesh, like a smile or a closed eye.
 
 ---
@@ -99,7 +99,7 @@ VRChat drives and smooths the **Unified Expressions** blendshapes through the de
 - Pupil Dilation uses tracked dilation when **Dilation Tracking** is on. **Pupil Dilation Emulation** (on by default) emulates it from expressions and the **Pupil Focus System Prefab** if installed. Both can be combined.
 - **Visemes Sensitivity** scales the `Visemes` Blendshapes Set. **Expressive** is full, **Lively** is 2/3 (default), **Subtle** is 1/3 and **Still** is 0.
 - **Eye Sensitivity** scales eye look from **1×** to **2×** (default `0.6`) while the user's own eye tracking is active. Used by **VRC Eye Look**.
-- **Mouth Corrections** for your `FaceTracking` Blendshapes Set.
+- **Mouth Corrections** for the `FaceTracking` Blendshapes Set.
 - **Corrective Blendshape** behaviors are generated automatically for any blendshape named after two main Body blendshapes followed by `Corrective`.
 
 ### Instructions
@@ -108,17 +108,17 @@ VRChat drives and smooths the **Unified Expressions** blendshapes through the de
 3. On the **VRC Avatar Descriptor**, set:
    - **LipSync** > **Mode** to `Viseme Blend Shape Face Tracking`
    - **Eye Look** is set by **VRC Eye Look** at build time
-   - **Face Tracking** enabled, with **Use All Tracking Keys** on, your face mesh in **Face Tracking Mesh**, and (recommended) **Viseme Dampen** set to `Dampen Visemes` with **Dampen Amount** `1`
+   - **Face Tracking** enabled, with **Use All Tracking Keys** on, the face mesh in **Face Tracking Mesh**, and (recommended) **Viseme Dampen** set to `Dampen Visemes` with **Dampen Amount** `1`
 4. Create the **Blendshapes Sets** (under **Face Tracking**):
-   - `FaceTracking`: only your mouth-related blendshapes (jaw, mouth, lips, cheeks, tongue).
-   - `EyeTracking`: your eye & brow blendshapes. With **VRC Eye Look**, leave out the `EyeLook*` blendshapes, since it drives them itself.
-   - `Visemes`: your viseme blendshapes. **Visemes Sensitivity** controls its weight.
-5. The prefab doesn't enable or disable these Blendshapes Sets, so do it yourself from the toggles:
+   - `FaceTracking`: only the mouth-related blendshapes (jaw, mouth, lips, cheeks, tongue).
+   - `EyeTracking`: the eye & brow blendshapes. With **VRC Eye Look**, leave out the `EyeLook*` blendshapes, since it drives them itself.
+   - `Visemes`: the viseme blendshapes. **Visemes Sensitivity** controls its weight.
+5. The prefab doesn't enable or disable these Blendshapes Sets, so do it from the toggles:
    - Turn the `EyeTracking` Blendshapes Set on and off with the **Eye Tracking** toggle (the `EyeTrackingActive` parameter).
    - Turn the `FaceTracking` Blendshapes Set on and off with the **Lip Tracking** toggle (the `LipTrackingActive` parameter).
 
 ### Optional Instructions
-1. Add corrective blendshapes named `[Blendshape][Blendshape]Corrective` (ex. `MouthClosed` + `LipPucker` → `MouthClosedLipPuckerCorrective`). The **Blendshape** tab of the prefab's **VRC Face Tracking Parameter Behaviors** lists them under **Generate Correctives Based on Tracking Keys** and lets you uncheck any.
+1. Add corrective blendshapes named `[Blendshape][Blendshape]Corrective` (ex. `MouthClosed` + `LipPucker` → `MouthClosedLipPuckerCorrective`). The **Blendshape** tab of the prefab's **VRC Face Tracking Parameter Behaviors** lists them under **Generate Correctives Based on Tracking Keys** where any can be unchecked.
 2. Use the **Output Animator Parameters** to drive other animations (ex. ears) from a separate FX controller.
 
 ### Included Expression Parameters
@@ -242,7 +242,7 @@ Combines **pupil dilation** from three sources into one value per eye:
 
 ### Instructions
 1. Drag and drop the prefab into the avatar's hierarchy.
-2. Feed the input parameters below, and optionally the user dilation parameters, from your animator, menu or VRC Face Tracking Parameter Behaviors. The prefab doesn't set them.
+2. Feed the input parameters below, and optionally the user dilation parameters, from the avatar's animator, menu or VRC Face Tracking Parameter Behaviors. The prefab doesn't set them.
 3. Use the **Output Animator Parameters** to drive animations.
 
 ### Optional Expression Parameters
@@ -409,6 +409,7 @@ Adds extra settings for the avatar's own **VRC Avatar Descriptor**. Add it to th
 - **Menu**: change parameter defaults and remove menu items of the descriptor's **Expressions Menu** and **Expression Parameters**. The assets are never changed. A copy is edited at build time. Right-click a menu item to remove or restore it. A removed item keeps its default value, which can still be changed. Parameters used only by removed items are kept on the avatar but are no longer synced or saved, so everyone loads the default.
 - **Frame Time**: adds the frame time parameters to the avatar (see [Frame Time](#frame-time)).
 - **Play Audio Clips**: sets the clips of every **VRC Animator Play Audio** behaviour in the descriptor's playable layers, without changing the controllers.
+- **Eye Look Parameters**: needs a [VRC Eye Look](#-vrc-eye-look) on the avatar. Pick the parameter the animators use for each Eye Look parameter, and at build time it is renamed to the Eye Look name in those animators, the menu and the expression parameters.
 
 ## 🧩 VRC Contact Smoothing & VRC PhysBone Smoothing
 
@@ -442,11 +443,11 @@ Added when any smoothing exists, or when **Frame Time** is turned on in a [VRC A
 | VAP/Smooth/Gesture | Float | Smoothing factor for gestures, speed `20` |
 | VAP/Smooth/StepSizeOne | Float | Seconds since the last frame, for counting time |
 
-Custom factors can be added in the **Frame Time** section, named after the parameter your animators use. They don't need to be global. At build time, matching parameters in that component's animators are renamed to `VAP/Smooth/Speed<value>` for **Smoothing** or `VAP/Smooth/Linear<value>` for **Linear**, and made global.
+Custom factors can be added in the **Frame Time** section, named after the parameter the animators use. They don't need to be global. At build time, matching parameters in that component's animators are renamed to `VAP/Smooth/Speed<value>` for **Smoothing** or `VAP/Smooth/Linear<value>` for **Linear**, and made global.
 
 ## 🧩 VRC Eye Look
 
-Handles the eye rotations and blinking, from both VRChat's simulated eye tracking and the user's own eye tracking. It also sets up the avatar descriptor's **Eye Look** and **Face Tracking** for you at build time.
+Handles the eye rotations and blinking, from both VRChat's simulated eye tracking and the user's own eye tracking. It also sets up the avatar descriptor's **Eye Look** and **Face Tracking** at build time. It creates 5 behavior parameters.
 
 ### Instructions
 1. Add **VAP** > **VRC Eye Look** anywhere in the avatar.
@@ -454,7 +455,7 @@ Handles the eye rotations and blinking, from both VRChat's simulated eye trackin
 
 ### Blendshapes
 
-The eyes also move the `EyeLook*` blendshapes (`EyeLookUpLeft`, `EyeLookDownLeft`, `EyeLookInLeft`, `EyeLookOutLeft` and the same for Right) and the `EyeRotate*` blendshapes (`EyeRotateUpLeft`, `EyeRotateDownLeft`, `EyeRotateInLeft`, `EyeRotateOutLeft` and the same for Right) on every mesh of the avatar that has them. If your mesh names them differently, type or search for its own blendshape in **Eye Look Blendshapes** or **EyeRotate Blendshapes**. Left empty, the default name is used. A check mark shows the blendshapes that were found.
+The eyes also move the `EyeLook*` blendshapes (`EyeLookUpLeft`, `EyeLookDownLeft`, `EyeLookInLeft`, `EyeLookOutLeft` and the same for Right) and the `EyeRotate*` blendshapes (`EyeRotateUpLeft`, `EyeRotateDownLeft`, `EyeRotateInLeft`, `EyeRotateOutLeft` and the same for Right) on every mesh of the avatar that has them. If the mesh names them differently, type or search for its own blendshape in **Eye Look Blendshapes** or **EyeRotate Blendshapes**. Left empty, the default name is used. A check mark shows the blendshapes that were found.
 
 ### Eye Look Fade
 
@@ -462,27 +463,14 @@ Some eye blendshapes look wrong when combined with eye look blendshapes. Add eye
 
 At build time, every animation in the avatar's animators that moves one of these blendshapes also fades the `EyeLook*` blendshapes, following how far the blendshape is moved.
 
-While **Preview** is on, each entry gets a checkbox to try it: the blendshape is set to full and its fade is applied, so you can see it together with the eye rotation sliders.
+While **Preview** is on, each entry gets an eye button to try it: the blendshape is set to full and its fade is applied, so it can be seen together with the eye rotation sliders.
 
 ### Eye Look Force Blink
 
-List parameters in **Eye Look Force Blink** to force shut the eyelids for VRC simulated eye tracking. The search button next to the name lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar, and you can also type any parameter name.
+List parameters in **Eye Look Force Blink** to force shut the eyelids for VRC simulated eye tracking. The search button next to the name lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar, and any parameter name can also be typed.
 
-Each entry has **Left Eye** and **Right Eye** buttons for which eyelids it shuts, and a list of thresholds. Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between thresholds. Add as many thresholds as you need with **Add Threshold**, and remove one with its **-** button. New entries start with 0 to 0 and 1 to 1. Entries are checked in list order, and while an entry is at a blink of 0 the next one decides, so any of them can shut the eyelid.
+Each entry has **Left Eye** and **Right Eye** buttons for which eyelids it shuts, and a list of thresholds. Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between thresholds. Add as many thresholds as needed with **Add Threshold**, and remove one with its **-** button. New entries start with 0 to 0 and 1 to 1. Entries are checked in list order, and while an entry is at a blink of 0 the next one decides, so any of them can shut the eyelid.
 
-### Behavior Parameters
-
-These are made for you.
-
-| Property | Animator Type | Expression |
-|-|-|-|
-| VAP/EyeLeftXForward | Float | `EyeLookInLeft - EyeLookOutLeft` |
-| VAP/EyeRightXForward | Float | `EyeLookOutRight - EyeLookInRight` |
-| VAP/EyeYForward | Float | `(EyeLookUpLeft + EyeLookUpRight - EyeLookDownLeft - EyeLookDownRight) / 2` |
-| VAP/EyeLidLeftForward | Float | `(1 - EyeClosedLeft) * 0.75 + EyeWideLeft * 0.25` |
-| VAP/EyeLidRightForward | Float | `(1 - EyeClosedRight) * 0.75 + EyeWideRight * 0.25` |
-
-After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.
 
 ### Expression Parameters Inputs
 
@@ -503,13 +491,39 @@ After Eye Sensitivity, each eye's X and Y are limited together to a round range,
 | VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Eye Look Force Blink** without eye tracking. |
 | VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Eye Look Force Blink** without eye tracking. |
 
+After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.
+
 ## 🧩 VRC Eye Look Deprecated Compatibility
 
 Makes **VRC Eye Look** use the parameter names of the old **VAP Better Blink** and **VAP Eye Rotation** prefabs, so menus and animations made for them keep working.
 
 ### Instructions
 1. Add **VAP** > **VRC Eye Look Deprecated Compatibility** anywhere in the avatar.
-2. Turn on **VAP Better Blink**, **VAP Eye Rotation** or both, for the old prefabs your animations were made for. Both are on by default.
+2. Turn on **VAP Better Blink**, **VAP Eye Rotation** or both, for the old prefabs the animations were made for. Both are on by default.
+
+### Parameters
+
+With **VAP Eye Rotation** on:
+
+| Property | Type | Range | Values |
+|-|-|-|-|
+| Derp | Float | 0 to 1 | Expression parameter used instead of `EyeLook/Derp`. |
+| VAP/EyeLook/LeftEaseOut | Float | 0 to 1 | Animator input. Fades the left eye's `EyeLook*` blendshapes in all directions, 1 fades them fully. **Eye Look Fade** is turned off. |
+| VAP/EyeLook/RightEaseOut | Float | 0 to 1 | Same for the right eye. |
+| VAP/EyeLook/LeftVerticalEaseOut | Float | 0 to 1 | Animator input. Fades only the up and down `EyeLook*` blendshapes of the left eye. |
+| VAP/EyeLook/RightVerticalEaseOut | Float | 0 to 1 | Same for the right eye. |
+| VAP/FT/EyeLeftX, VAP/FT/EyeLeftY, VAP/FT/EyeRightX, VAP/FT/EyeRightY | Float | -1 to 1 | Animator outputs with the same values as `VAP/EyeLeftX`, `VAP/EyeLeftY`, `VAP/EyeRightX` and `VAP/EyeRightY`. |
+
+With **VAP Better Blink** on:
+
+| Property | Type | Range | Values |
+|-|-|-|-|
+| BlinkActive | Bool | Off or On | Expression parameter used instead of `EyeLook/Blinking`. |
+| VAP/BlinkLeftOverride | Float | 0 to 1 | Animator input. 1 shuts the left eyelid without eye tracking. **Eye Look Force Blink** is turned off. |
+| VAP/BlinkRightOverride | Float | 0 to 1 | Same for the right eyelid. |
+| VAP/BlinkLeft | Float | 0 to 1 | Animator output. 0 is open, 1 is fully shut. |
+| VAP/BlinkRight | Float | 0 to 1 | Same for the right eyelid. |
+| VAP/FT/EyeLidLeft, VAP/FT/EyeLidRight | Float | 0 to 1 | Animator outputs with the same values as `VAP/EyeLidLeft` and `VAP/EyeLidRight`. |
 
 ## 🧩 VRC Face Tracking BlendShape Set
 
@@ -537,7 +551,7 @@ Removes every sub menu control of the avatar's menu that ends up with nothing in
 
 ## 🧩 VRCFury Full Controller
 
-A **VRCFury Full Controller** with the same **Menu**, **Frame Time** and **Play Audio Clips** sections as the [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements), applied to the controllers, menus and parameters of that Full Controller.
+A **VRCFury Full Controller** with the same **Menu**, **Frame Time**, **Play Audio Clips** and **Eye Look Parameters** sections as the [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements), applied to the controllers, menus and parameters of that Full Controller.
 
 ### Instructions
 1. Add **VAP** > **VRCFury Full Controller**, or right-click an existing **VRCFury** Full Controller and pick **Wrap with VAP**.
@@ -601,7 +615,7 @@ Shows the VRChat SDK's gizmos of **VRC PhysBone**, **VRC PhysBone Collider**, **
 
 ### Instructions
 1. If the **VRC Gizmos** panel isn't shown, hover the Scene view and press the `` ` `` key (or click the Scene tab's **⋮** > **Overlay Menu**) and turn it on.
-2. Turn on the toggles you want: cursor, pin and avatar.
+2. Turn on the needed toggles: cursor, pin and avatar.
 3. Select a bone, or the object a component is on, then click the arrow next to the pin. It lists the PhysBones, colliders and contacts that target it or sit on it. Click the pin icon next to one to pin or unpin it, or the properties icon to open it in its own tab.
 
 ### Settings
@@ -618,6 +632,6 @@ PhysBones, colliders and contacts also get a pin icon in their component header,
 
 # Development
 
-Run `git config core.hooksPath .githooks` once after cloning, so C# files in the package are formatted when you commit.
+Run `git config core.hooksPath .githooks` once after cloning, so C# files in the package are formatted on commit.
 
 To format every file, braces included, run `dotnet.exe format style VAP.Runtime.csproj --diagnostics IDE0011 --severity warn`, `dotnet format whitespace VAP.Runtime.csproj`, and the same two with `VAP.Tools.Editor.csproj`. These need the project files Unity makes.

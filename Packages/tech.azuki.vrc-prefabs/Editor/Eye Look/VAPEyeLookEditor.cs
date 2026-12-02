@@ -13,12 +13,7 @@ namespace VAP.Editor {
         const string FadesName = nameof(VAPEyeLook.verticalEaseOuts);
         const string BlinksName = nameof(VAPEyeLook.forceBlinks);
         static readonly string Deg = ((char)176).ToString();
-        static readonly Dictionary<string, OldPrefab> Inputs = new Dictionary<string, OldPrefab> {
-            { "overL", OldPrefab.BetterBlink }, { "overR", OldPrefab.BetterBlink },
-            { "fadeL", OldPrefab.EyeRotation }, { "fadeR", OldPrefab.EyeRotation }, { "vFadeL", OldPrefab.EyeRotation }, { "vFadeR", OldPrefab.EyeRotation },
-        };
         static readonly List<string> DirectionNames = new List<string> { "Vertical", "All" };
-        static readonly float[] ParameterColumns = { 0.6f, 0.15f, 0.25f };
         const float AngleWidth = 38f;
         static readonly float[] RangeColumns = { 0.4f, 0.3f, 0.3f };
         static readonly float[] PreviewColumns = { 0.28f, 0.14f, 0.14f, 0.44f, 0f };
@@ -35,8 +30,8 @@ namespace VAP.Editor {
         HelpBox warning;
         VAPBox[] shapeBoxes;
         ShapeCell[] cells;
-        VisualElement middle, parameters;
-        string middleKey, parametersKey;
+        VisualElement middle;
+        string middleKey;
         VAPBox fadeBox, blinkBox;
         VAPList fades, blinks;
         (string name, float min, float max)[] limits, rig;
@@ -140,8 +135,6 @@ namespace VAP.Editor {
             blinkBox.Body.Add(UIDefaults(blinks.Root));
             root.Add(blinkBox.Root);
 
-            parameters = new VisualElement();
-            root.Add(parameters);
             Refresh();
         }
 
@@ -197,7 +190,6 @@ namespace VAP.Editor {
             blinkBox.SetAllowed(!kinds.Contains(OldPrefab.BetterBlink));
             blinks.Refresh(true);
 
-            RefreshParameters(kinds);
             RefreshTest(c);
         }
 
@@ -511,26 +503,6 @@ namespace VAP.Editor {
             }
         }
 
-        void RefreshParameters(HashSet<OldPrefab> kinds) {
-            string key = string.Join(",", kinds.OrderBy(k => k));
-            if (key == parametersKey) {
-                return;
-            }
-            parametersKey = key;
-            parameters.Clear();
-            foreach (var group in EyeLookBuild.Fields.Select(f => f.group).Distinct()) {
-                var rows = EyeLookBuild.Fields.Where(f => f.group == group && (!Inputs.TryGetValue(f.key, out var needed) || kinds.Contains(needed)))
-                    .Select(f => (name: EyeLookBuild.Used(f, kinds), f))
-                    .Where(r => r.name != null)
-                    .Select(r => (new[] { r.name, r.f.type, r.f.range }, r.name != r.f.name)).ToArray();
-                if (rows.Length == 0) {
-                    continue;
-                }
-                parameters.Add(VAPUI.Space(6f));
-                parameters.Add(VAPUI.Header(group));
-                parameters.Add(VAPUI.Table(new[] { "Parameter", "Type", "Range" }, ParameterColumns, rows, true));
-            }
-        }
 
         void Write(string array, int index, Action<SerializedProperty> set) {
             serializedObject.Update();

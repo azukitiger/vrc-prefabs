@@ -35,6 +35,21 @@ namespace VAP {
         public List<VAPPlayAudioClips.Entry> audioClips = new List<VAPPlayAudioClips.Entry>();
 
         [Serializable]
+        public class ParameterName {
+            [NotKeyable]
+            public string key = "";
+
+            [NotKeyable]
+            public string name = "";
+        }
+
+        [NotKeyable]
+        public bool eyeLookParameters;
+
+        [NotKeyable]
+        public List<ParameterName> eyeLookNames = new List<ParameterName>();
+
+        [Serializable]
         public class DefaultOverride {
             [NotKeyable]
             public string name = "";

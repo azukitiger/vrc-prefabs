@@ -44,16 +44,9 @@ namespace VAP.Editor {
             return row;
         }
 
-        static VisualElement Section(VisualElement root, GUIContent label) {
-            root.Add(new Label(label.text) { tooltip = label.tooltip, style = { unityFontStyleAndWeight = FontStyle.Bold } });
-            var body = new VisualElement { style = { marginLeft = 20f, marginRight = 6f } };
-            root.Add(body);
-            return body;
-        }
-
         internal VisualElement Build() {
             var root = new VisualElement();
-            var defaults = Section(root, DefaultsLabel);
+            var defaults = VAPUI.Section(root, DefaultsLabel.text, DefaultsLabel.tooltip);
             foreach (var d in ContactSmoothingBuild.Defaults()) {
                 var row = Line(new TextField { value = d.parameter }, new EnumField(d.kind), new TextField { value = d.value.ToString(CultureInfo.InvariantCulture) });
                 row.SetEnabled(false);
@@ -90,7 +83,7 @@ namespace VAP.Editor {
                 element.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)VAPFrameTime.Kind.Smoothing;
                 element.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)).floatValue = 8f;
             }, null);
-            Section(root, FactorsLabel).Add(list.Root);
+            VAPUI.Section(root, FactorsLabel.text, FactorsLabel.tooltip).Add(list.Root);
             warnings = new VisualElement();
             root.Add(warnings);
             return root;

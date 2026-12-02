@@ -72,7 +72,6 @@ namespace VAP.Editor {
             return true;
         }
 
-        static readonly Color WarningBorder = new Color32(200, 40, 40, 255);
 
         public class Toggle {
             public System.Func<bool> Get;
@@ -119,17 +118,9 @@ namespace VAP.Editor {
         }
 
         static VisualElement NotInAvatarWarning(UnityEditor.Editor editor) {
-            var box = new VisualElement();
+            var box = VAPUI.ErrorBox(VAPEditorGUI.NotInAvatar);
             var style = box.style;
             style.marginTop = 8f;
-            style.paddingLeft = style.paddingRight = 6f;
-            style.paddingTop = style.paddingBottom = 4f;
-            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 2f;
-            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = WarningBorder;
-            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 4f;
-            var label = new Label(VAPEditorGUI.NotInAvatar);
-            label.style.whiteSpace = WhiteSpace.Normal;
-            box.Add(label);
             void Refresh() => style.display = editor.targets.Any(t => t is Component c && VAPAvatar.Descriptor(c) == null)
                 ? DisplayStyle.Flex : DisplayStyle.None;
             Refresh();

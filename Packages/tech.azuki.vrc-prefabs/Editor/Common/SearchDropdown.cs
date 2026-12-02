@@ -6,15 +6,16 @@ using UnityEngine;
 
 namespace VAP.Editor {
     internal class SearchDropdown : AdvancedDropdown {
-        readonly string title, empty;
+        readonly string title, empty, none;
         readonly List<(string group, string[] names)> groups;
         readonly Action<string> onPick;
         readonly Dictionary<int, string> ids = new Dictionary<int, string>();
 
-        internal SearchDropdown(string title, string empty, List<(string group, string[] names)> groups, Action<string> onPick)
+        internal SearchDropdown(string title, string empty, List<(string group, string[] names)> groups, Action<string> onPick, string none = null)
             : base(new AdvancedDropdownState()) {
             this.title = title;
             this.empty = empty;
+            this.none = none;
             this.groups = groups;
             this.onPick = onPick;
             minimumSize = new Vector2(320f, 400f);
@@ -25,7 +26,12 @@ namespace VAP.Editor {
         protected override AdvancedDropdownItem BuildRoot() {
             var root = new AdvancedDropdownItem(title);
             int id = 1;
-            if (groups.Count == 0) {
+            if (none != null) {
+                var item = new AdvancedDropdownItem(none) { id = id++ };
+                ids[item.id] = "";
+                root.AddChild(item);
+            }
+            if (groups.Count == 0 && none == null) {
                 root.AddChild(new AdvancedDropdownItem(empty) { id = id++, enabled = false });
             }
 
