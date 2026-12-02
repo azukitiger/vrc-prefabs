@@ -470,8 +470,10 @@ namespace VAP.Editor {
             var title = toggle.Q<Label>(className: Toggle.textUssClassName);
             if (title != null) {
                 title.style.flexShrink = 0f;
+                title.style.flexGrow = 0f;
+                title.style.marginRight = 8f;
             }
-            rightBox = new VisualElement { style = { flexGrow = 1f, flexShrink = 1f, minWidth = 0f, maxWidth = Length.Percent(60f), marginLeft = 8f, marginRight = 8f, flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.FlexEnd } };
+            rightBox = new VisualElement { style = { flexGrow = 1f, flexShrink = 1f, minWidth = 0f, maxWidth = Length.Percent(60f), marginLeft = StyleKeyword.Auto, marginRight = 8f, flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.FlexEnd } };
             right = new Label { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f, flexShrink = 1f, minWidth = 0f, overflow = Overflow.Hidden, whiteSpace = WhiteSpace.NoWrap, textOverflow = TextOverflow.Ellipsis } };
             rightBox.Add(right);
             input.Add(rightBox);

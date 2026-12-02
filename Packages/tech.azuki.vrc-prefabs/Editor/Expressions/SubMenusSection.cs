@@ -145,7 +145,10 @@ namespace VAP.Editor {
                 steps.SetEnabled(!e.Removed);
                 VAPUI.Grow(steps);
                 steps.style.justifyContent = Justify.FlexStart;
-                (toggle.Q(className: Toggle.inputUssClassName) ?? toggle).Add(steps);
+                var input = toggle.Q(className: Toggle.inputUssClassName) ?? toggle;
+                input.style.flexGrow = 1f;
+                input.style.minWidth = 0f;
+                input.Add(steps);
                 foldout.contentContainer.style.marginLeft = ChildIndent;
                 var section = Section(menu);
                 section.RestoreSection = e.Removed ? Restore(e) : null;
