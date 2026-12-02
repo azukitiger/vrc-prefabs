@@ -480,6 +480,19 @@ Each entry has **Left Eye** and **Right Eye** buttons for which eyelids it shuts
 | EyeLook/Derp | Float | 0 to 1 | 0 is normal, 1 makes the eyes point apart, the left eye out to the left and the right eye out to the right. Values in between blend smoothly. |
 | EyeLook/Blinking | Bool | Off or On | On blinks whenever VRChat's simulated eye tracking blinks, Off keeps the eyelids open. On by default. Not used while the user's own eye tracking is on. |
 
+### Animator Parameter Inputs
+
+For advanced setups. Animations can set these directly instead of using **Eye Look Fade** and **Eye Look Force Blink**.
+
+| Property | Type | Range | Values |
+|-|-|-|-|
+| VAP/EyeLook/ShutLidLeft | Float | 0 to 1 | 1 shuts the left eyelid without eye tracking. Only used when **Eye Look Force Blink** has no entry for the left eye. |
+| VAP/EyeLook/ShutLidRight | Float | 0 to 1 | Same for the right eyelid. |
+| VAP/EyeLook/LeftFade | Float | 0 to 1 | Fades the left eye's `EyeLook*` blendshapes in all directions, 1 fades them fully. **Eye Look Fade** sets it in animations at build time. |
+| VAP/EyeLook/RightFade | Float | 0 to 1 | Same for the right eye. |
+| VAP/EyeLook/LeftVerticalFade | Float | 0 to 1 | Fades only the up and down `EyeLook*` blendshapes of the left eye. **Eye Look Fade** sets it in animations at build time. |
+| VAP/EyeLook/RightVerticalFade | Float | 0 to 1 | Same for the right eye. |
+
 ### Animator Parameter Outputs
 
 | Property | Type | Range | Values |
@@ -508,10 +521,10 @@ With **VAP Eye Rotation** on:
 | Property | Type | Range | Values |
 |-|-|-|-|
 | Derp | Float | 0 to 1 | Expression parameter used instead of `EyeLook/Derp`. |
-| VAP/EyeLook/LeftEaseOut | Float | 0 to 1 | Animator input. Fades the left eye's `EyeLook*` blendshapes in all directions, 1 fades them fully. **Eye Look Fade** is turned off. |
-| VAP/EyeLook/RightEaseOut | Float | 0 to 1 | Same for the right eye. |
-| VAP/EyeLook/LeftVerticalEaseOut | Float | 0 to 1 | Animator input. Fades only the up and down `EyeLook*` blendshapes of the left eye. |
-| VAP/EyeLook/RightVerticalEaseOut | Float | 0 to 1 | Same for the right eye. |
+| VAP/EyeLook/LeftEaseOut | Float | 0 to 1 | Animator input used instead of `VAP/EyeLook/LeftFade`. Fades the left eye's `EyeLook*` blendshapes in all directions, 1 fades them fully. **Eye Look Fade** is turned off. |
+| VAP/EyeLook/RightEaseOut | Float | 0 to 1 | Same for the right eye, instead of `VAP/EyeLook/RightFade`. |
+| VAP/EyeLook/LeftVerticalEaseOut | Float | 0 to 1 | Animator input used instead of `VAP/EyeLook/LeftVerticalFade`. Fades only the up and down `EyeLook*` blendshapes of the left eye. |
+| VAP/EyeLook/RightVerticalEaseOut | Float | 0 to 1 | Same for the right eye, instead of `VAP/EyeLook/RightVerticalFade`. |
 | VAP/FT/EyeLeftX, VAP/FT/EyeLeftY, VAP/FT/EyeRightX, VAP/FT/EyeRightY | Float | -1 to 1 | Animator outputs with the same values as `VAP/EyeLeftX`, `VAP/EyeLeftY`, `VAP/EyeRightX` and `VAP/EyeRightY`. |
 
 With **VAP Better Blink** on:
