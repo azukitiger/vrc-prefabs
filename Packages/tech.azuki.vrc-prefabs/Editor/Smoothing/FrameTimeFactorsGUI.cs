@@ -44,15 +44,20 @@ namespace VAP.Editor {
             return row;
         }
 
+        static VisualElement Section(VisualElement root, GUIContent label) {
+            root.Add(new Label(label.text) { tooltip = label.tooltip, style = { unityFontStyleAndWeight = FontStyle.Bold } });
+            var body = new VisualElement { style = { marginLeft = 20f, marginRight = 6f } };
+            root.Add(body);
+            return body;
+        }
+
         internal VisualElement Build() {
             var root = new VisualElement();
-            root.Add(new Label(DefaultsLabel.text) { tooltip = DefaultsLabel.tooltip, style = { unityFontStyleAndWeight = FontStyle.Bold } });
+            var defaults = Section(root, DefaultsLabel);
             foreach (var d in ContactSmoothingBuild.Defaults()) {
                 var row = Line(new TextField { value = d.parameter }, new EnumField(d.kind), new TextField { value = d.value.ToString(CultureInfo.InvariantCulture) });
-                row.style.marginLeft = 20f;
-                row.style.marginRight = 6f;
                 row.SetEnabled(false);
-                root.Add(row);
+                defaults.Add(row);
             }
             root.Add(VAPUI.Space(8f));
             list = new VAPList(serializedObject, property, () => {
@@ -85,8 +90,7 @@ namespace VAP.Editor {
                 element.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)VAPFrameTime.Kind.Smoothing;
                 element.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)).floatValue = 8f;
             }, null);
-            list.Header(new Label(FactorsLabel.text) { tooltip = FactorsLabel.tooltip });
-            root.Add(list.Root);
+            Section(root, FactorsLabel).Add(list.Root);
             warnings = new VisualElement();
             root.Add(warnings);
             return root;
