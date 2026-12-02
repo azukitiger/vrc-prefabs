@@ -105,8 +105,8 @@ namespace VAP.Editor {
                     return null;
                 }
                 var c = (VAPSmoothing)target;
-                string o = ContactSmoothingBuild.Output(c, ContactSmoothingBuild.Input(c));
-                return o == null ? null : o + "Timer";
+                string i = ContactSmoothingBuild.Input(c);
+                return i == null ? null : i + "_Timer";
             });
             timerBody.Add(timerParameter);
             var start = new FloatField(TimerStartLabel.text) { bindingPath = nameof(VAPSmoothing.timerStart), tooltip = TimerStartLabel.tooltip };

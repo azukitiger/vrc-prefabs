@@ -80,7 +80,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1498.0
+  vrcfuryVersion: 1.1530.0
   somethingIsBroken: 0
   config:
     features: []
@@ -203,7 +203,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e932c5148ef4ec8a9c260f910f1a70d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  outputParameter: 
+  outputParameter: VAP/Touch/PupilFocus
   smoothing: Touch
   customSpeed: 12
   splitSmoothing: 0
