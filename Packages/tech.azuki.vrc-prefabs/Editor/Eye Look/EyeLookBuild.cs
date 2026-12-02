@@ -104,6 +104,15 @@ namespace VAP.Editor {
 
         internal static readonly Dictionary<Component, Dictionary<string, string>> PendingNames = new Dictionary<Component, Dictionary<string, string>>();
 
+        internal static void AddPendingNames(Component c, IReadOnlyDictionary<string, string> names) {
+            if (!PendingNames.TryGetValue(c, out var pending)) {
+                PendingNames[c] = pending = new Dictionary<string, string>();
+            }
+            foreach (var pair in names) {
+                pending[pair.Key] = pair.Value;
+            }
+        }
+
         internal static string NameProblem(VAPExpressions d, string key, ICollection<OldPrefab> kinds) {
             var entry = d.eyeLookNames.FirstOrDefault(e => e != null && e.key == key);
             string name = entry?.name;
@@ -145,7 +154,6 @@ namespace VAP.Editor {
             : Enumerable.Empty<AnimatorController>();
 
         static void RenameDescriptorParameters(GameObject avatarRoot, ICollection<OldPrefab> kinds, Action<Object> saveAsset) {
-            PendingNames.Clear();
             foreach (var c in avatarRoot.GetComponentsInChildren<VAPExpressions>(true).Where(c => c.eyeLookParameters && !(c is VAPDescriptorExpressions d && d.Other() != null))) {
                 var names = Renames(c, kinds);
                 if (names.Count == 0) {
@@ -160,7 +168,7 @@ namespace VAP.Editor {
                 } else {
                     continue;
                 }
-                PendingNames[c] = names;
+                AddPendingNames(c, names);
                 Debug.Log(Log + $"{c.name}: renamed " + string.Join(", ", names.Select(p => $"\"{p.Key}\" to \"{p.Value}\"")) + ".", c);
             }
         }

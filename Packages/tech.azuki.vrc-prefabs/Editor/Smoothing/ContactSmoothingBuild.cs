@@ -277,6 +277,7 @@ namespace VAP.Editor {
             if (vfType == null || feature == null) {
                 Debug.LogWarning(Log + "VRCFury is not installed; smoothing skipped.", avatarRoot);
             } else {
+                ScopeInputs(avatarRoot, all, vfType, feature, saveAsset);
                 var inputs = new Dictionary<string, VAPSmoothing>();
                 var speeds = new Dictionary<string, float>();
                 var contacts = new List<(VAPSmoothing c, Contact x)>();
@@ -341,6 +342,121 @@ namespace VAP.Editor {
             foreach (var c in all) {
                 Object.DestroyImmediate(c);
             }
+        }
+
+        static void ScopeInputs(GameObject avatarRoot, IEnumerable<VAPSmoothing> all, Type vfType, Type feature, Action<Object> saveAsset) {
+            var done = new HashSet<Component>();
+            foreach (var c in all) {
+                string type = c is VAPPhysBoneSmoothing ? PhysBoneType : ReceiverType;
+                foreach (var source in c.GetComponents<Component>().Where(x => x != null && x.GetType().Name == type)) {
+                    string root = Parameter(source);
+                    if (root == null || !done.Add(source)) {
+                        continue;
+                    }
+                    var names = new HashSet<string>(SourceParameters(source)) { root };
+                    Component host = null;
+                    for (var t = source.transform; t != null; t = t.parent) {
+                        var found = t.GetComponents(vfType).FirstOrDefault(vf => IsFullController(vf, feature) && !IsGlobal(vf, root) &&
+                            ControllerCopy.FullControllers(vf).SelectMany(a => a.parameters).Any(p => names.Contains(p.name)));
+                        if (found != null) {
+                            host = found;
+                        }
+                        if (t == avatarRoot.transform) {
+                            break;
+                        }
+                    }
+                    if (host == null) {
+                        continue;
+                    }
+                    var hosts = new[] { host };
+                    string scoped = "VAP_" + Hash(AnimationUtility.CalculateTransformPath(source.transform, avatarRoot.transform)) + "_" + root;
+                    var map = names.ToDictionary(n => n, n => scoped + n.Substring(root.Length));
+                    var outputs = new Dictionary<string, string>();
+                    var users = source.GetComponents<VAPSmoothing>();
+                    foreach (var u in users) {
+                        string input = Input(u);
+                        string output = Output(u, input);
+                        if (u.timer && string.IsNullOrEmpty(u.timerParameter) && TimerFor(u, output) is string timer) {
+                            u.timerParameter = timer;
+                        }
+                        if (string.IsNullOrEmpty(u.outputParameter) && output != null && input != null && map.TryGetValue(input, out string scopedInput)) {
+                            u.outputParameter = scopedInput + "_Smooth";
+                            outputs[output] = u.outputParameter;
+                        }
+                    }
+                    using (var so = new SerializedObject(source)) {
+                        so.FindProperty("parameter").stringValue = scoped;
+                        so.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                    foreach (var u in users) {
+                        using var uso = new SerializedObject(u);
+                        foreach (var field in new[] { "contactParameter", "physBoneParameter", "transformParameter" }) {
+                            var prop = uso.FindProperty(field);
+                            if (prop != null && map.TryGetValue(prop.stringValue, out string to)) {
+                                prop.stringValue = to;
+                            }
+                        }
+                        uso.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                    foreach (var pair in outputs) {
+                        map[pair.Key] = pair.Value;
+                    }
+                    foreach (var vf in hosts) {
+                        ControllerCopy.SwapFullController(vf, controller => ControllerCopy.Rename(controller, map, saveAsset));
+                        var wrapper = vf.GetComponents<VAPFullController>().FirstOrDefault(f => f.wrapped == vf);
+                        if (wrapper != null) {
+                            EyeLookBuild.AddPendingNames(wrapper, map);
+                        } else {
+                            ControllerCopy.RenameFullControllerAssets(vf, map, saveAsset);
+                        }
+                        ControllerCopy.AddGlobals(vf, map.Values);
+                    }
+                    Debug.Log(Log + $"{source.name}: \"{root}\" is used by the VRCFury Full Controller on {string.Join(", ", hosts.Select(h => h.name))}, so it was renamed to \"{scoped}\" and made global there.", source);
+                }
+            }
+        }
+
+        static bool IsFullController(Component vf, Type feature) {
+            using var so = new SerializedObject(vf);
+            return so.FindProperty("content")?.managedReferenceValue?.GetType() == feature;
+        }
+
+        static bool IsGlobal(Component vf, string name) {
+            using var so = new SerializedObject(vf);
+            var globals = so.FindProperty("content.globalParams");
+            bool global = false;
+            for (int i = 0; globals != null && i < globals.arraySize; i++) {
+                string g = globals.GetArrayElementAtIndex(i).stringValue ?? "";
+                bool negative = g.StartsWith("!");
+                if (negative) {
+                    g = g.Substring(1);
+                }
+                bool wildcard = g.EndsWith("*");
+                if (wildcard) {
+                    g = g.Substring(0, g.Length - 1);
+                }
+                if (name == g || wildcard && name.StartsWith(g)) {
+                    if (negative) {
+                        return false;
+                    }
+                    global = true;
+                }
+            }
+            return global;
+        }
+
+        static string Hash(string key) {
+            const string alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+            ulong hash = 14695981039346656037UL;
+            foreach (byte b in System.Text.Encoding.UTF8.GetBytes(key ?? "")) {
+                hash = unchecked((hash ^ b) * 1099511628211UL);
+            }
+            var chars = new char[8];
+            for (int i = chars.Length - 1; i >= 0; i--) {
+                chars[i] = alphabet[(int)(hash % 62)];
+                hash /= 62;
+            }
+            return new string(chars);
         }
 
         static IEnumerable<string> Globals(VAPSmoothing c, Contact x) {

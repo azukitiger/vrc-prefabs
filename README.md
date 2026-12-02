@@ -433,6 +433,8 @@ Smooths one parameter of a **VRC Contact Receiver** or a **VRC PhysBone** on the
 
 Each input can only be smoothed once, and an output or timer name used by two smoothings stops the build.
 
+When a VRCFury Full Controller above the receiver or PhysBone uses its parameter and doesn't make it global, VRCFury would rename it and break the smoothing. In that case the parameter is renamed at build time to `VAP_<hash>_<parameter>` in the component and in that Full Controller's animators, parameters and menus, and made global there. Like VRCFury, only the highest such Full Controller is used. The **Output Parameter** is renamed the same way in that Full Controller. The hash comes from the object's path in the avatar, so it is the same on every platform.
+
 ### Frame Time
 
 Added when any smoothing exists, or when **Frame Time** is turned on in a [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements) or [VRCFury Full Controller](#-vrcfury-full-controller). Animators can use these parameters, and each Full Controller gets the ones its animators use as globals.

@@ -38,6 +38,86 @@ namespace VAP.Editor {
             return vf;
         }
 
+        internal static void RenameFullControllerAssets(Component vf, IReadOnlyDictionary<string, string> names, Action<Object> saveAsset) {
+            using var so = new SerializedObject(vf);
+            var content = so.FindProperty("content");
+            if (content == null) {
+                return;
+            }
+            bool changed = false;
+            var prms = content.FindPropertyRelative("prms");
+            for (int i = 0; prms != null && i < prms.arraySize; i++) {
+                var objRef = prms.GetArrayElementAtIndex(i).FindPropertyRelative("parameters.objRef");
+                if (!(objRef?.objectReferenceValue is VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters asset) || asset.parameters == null ||
+                    !asset.parameters.Any(p => p != null && names.ContainsKey(p.name))) {
+                    continue;
+                }
+                var copy = Object.Instantiate(asset);
+                copy.name = asset.name;
+                foreach (var p in copy.parameters.Where(p => p != null && names.ContainsKey(p.name))) {
+                    p.name = names[p.name];
+                }
+                saveAsset?.Invoke(copy);
+                objRef.objectReferenceValue = copy;
+                ClearId(prms.GetArrayElementAtIndex(i).FindPropertyRelative("parameters.id"));
+                changed = true;
+            }
+            var menus = content.FindPropertyRelative("menus");
+            var done = new Dictionary<VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu, VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu>();
+            for (int i = 0; menus != null && i < menus.arraySize; i++) {
+                var objRef = menus.GetArrayElementAtIndex(i).FindPropertyRelative("menu.objRef");
+                if (!(objRef?.objectReferenceValue is VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu menu) || !Uses(menu, names, new HashSet<Object>())) {
+                    continue;
+                }
+                objRef.objectReferenceValue = RenameMenu(menu, names, done, saveAsset);
+                ClearId(menus.GetArrayElementAtIndex(i).FindPropertyRelative("menu.id"));
+                changed = true;
+            }
+            if (changed) {
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        static void ClearId(SerializedProperty id) {
+            if (id != null) {
+                id.stringValue = "";
+            }
+        }
+
+        static bool Uses(VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu menu, IReadOnlyDictionary<string, string> names, HashSet<Object> seen) {
+            if (menu == null || !seen.Add(menu) || menu.controls == null) {
+                return false;
+            }
+            return menu.controls.Any(c => c != null && (names.ContainsKey(c.parameter?.name ?? "") ||
+                (c.subParameters ?? Array.Empty<VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control.Parameter>()).Any(p => names.ContainsKey(p?.name ?? "")) ||
+                Uses(c.subMenu, names, seen)));
+        }
+
+        static VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu RenameMenu(VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu menu, IReadOnlyDictionary<string, string> names,
+            Dictionary<VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu, VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu> done, Action<Object> saveAsset) {
+            if (menu == null) {
+                return null;
+            }
+            if (done.TryGetValue(menu, out var existing)) {
+                return existing;
+            }
+            var copy = Object.Instantiate(menu);
+            copy.name = menu.name;
+            done[menu] = copy;
+            foreach (var c in copy.controls.Where(c => c != null)) {
+                if (c.parameter != null && names.TryGetValue(c.parameter.name ?? "", out string to)) {
+                    c.parameter = new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control.Parameter { name = to };
+                }
+                if (c.subParameters != null) {
+                    c.subParameters = c.subParameters.Select(p => p != null && names.TryGetValue(p.name ?? "", out string sub)
+                        ? new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control.Parameter { name = sub } : p).ToArray();
+                }
+                c.subMenu = RenameMenu(c.subMenu, names, done, saveAsset);
+            }
+            saveAsset?.Invoke(copy);
+            return copy;
+        }
+
         internal static void AddGlobals(Component vf, IEnumerable<string> names) {
             using var so = new SerializedObject(vf);
             var globals = so.FindProperty("content.globalParams");
