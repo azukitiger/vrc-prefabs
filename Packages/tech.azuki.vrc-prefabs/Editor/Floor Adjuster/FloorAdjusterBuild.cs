@@ -128,9 +128,9 @@ namespace VAP.Editor {
                     var bone = human.skeleton[i];
                     if (i == 0) {
                         bone.name = temp.name;
-                    } else if (ParentName != null && (string)ParentName.GetValue(bone) == rootName) {
+                    } else if (ParentName != null && (bone.name == armature.name || (string)ParentName.GetValue(bone) == rootName)) {
                         object boxed = bone;
-                        ParentName.SetValue(boxed, temp.name);
+                        ParentName.SetValue(boxed, bone.name == armature.name ? parent.name : temp.name);
                         bone = (SkeletonBone)boxed;
                     }
 

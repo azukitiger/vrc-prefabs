@@ -10,8 +10,6 @@ namespace VAP.Editor {
     [CustomEditor(typeof(VAPDescriptorExpressions))]
     public class VAPDescriptorExpressionsEditor : VAPExpressionsEditor {
         const string Title = "VRC Avatar Descriptor Enhancements";
-        static readonly GUIContent FoundLabel = new GUIContent("Avatar Descriptor found",
-            "The menu, parameters and playable layers come from the avatar's descriptor. The files are never changed; values set below are applied to copies at build time.");
 
         VAPDescriptorExpressions Owner => target as VAPDescriptorExpressions;
 
@@ -22,8 +20,6 @@ namespace VAP.Editor {
         public override VisualElement CreateInspectorGUI() {
             var content = new VisualElement();
             var root = VAPUI.OnlyOne(Title, () => Owner != null ? Owner.Other() : null, content);
-            var found = new Label(FoundLabel.text) { tooltip = FoundLabel.tooltip, style = { fontSize = 10f } };
-            content.Add(found);
             content.Add(new ExpressionsSections(this, Controllers).Build(() => Owner != null && Owner.Other() == null));
             var empty = new HelpBox("The descriptor has no Expressions Menu or Parameters.", HelpBoxMessageType.Info) { style = { marginTop = 6f } };
             content.Add(empty);
@@ -31,7 +27,6 @@ namespace VAP.Editor {
             menu.style.marginTop = 2f;
             content.Add(menu);
             void Refresh() {
-                found.style.display = Owner != null && Owner.Descriptor != null ? DisplayStyle.Flex : DisplayStyle.None;
                 bool none = Usable && Owner.RootMenus().Count == 0 && Owner.ParameterAssets().Count == 0;
                 empty.style.display = none ? DisplayStyle.Flex : DisplayStyle.None;
             }

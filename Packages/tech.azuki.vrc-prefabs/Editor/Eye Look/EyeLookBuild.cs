@@ -92,6 +92,79 @@ namespace VAP.Editor {
 
         static string Name(string key, ICollection<OldPrefab> found) => Used(Fields.First(f => f.key == key), found);
 
+        static readonly Dictionary<string, OldPrefab> CompatInputs = new Dictionary<string, OldPrefab> {
+            { "overL", OldPrefab.BetterBlink }, { "overR", OldPrefab.BetterBlink },
+            { "fadeL", OldPrefab.EyeRotation }, { "fadeR", OldPrefab.EyeRotation }, { "vFadeL", OldPrefab.EyeRotation }, { "vFadeR", OldPrefab.EyeRotation },
+        };
+
+        internal static List<(string key, string name, string group, string type, string range, bool renamed)> Shown(ICollection<OldPrefab> kinds) =>
+            Fields.Where(f => !CompatInputs.TryGetValue(f.key, out var needed) || kinds.Contains(needed))
+                .Select(f => (f.key, name: Used(f, kinds), f.group, f.type, f.range, renamed: Used(f, kinds) != f.name))
+                .Where(f => f.name != null).ToList();
+
+        internal static readonly Dictionary<Component, Dictionary<string, string>> PendingNames = new Dictionary<Component, Dictionary<string, string>>();
+
+        internal static string NameProblem(VAPExpressions d, string key, ICollection<OldPrefab> kinds) {
+            var entry = d.eyeLookNames.FirstOrDefault(e => e != null && e.key == key);
+            string name = entry?.name;
+            if (string.IsNullOrEmpty(name)) {
+                return null;
+            }
+            if (name.Any(char.IsControl)) {
+                return "Has a character that can't be used.";
+            }
+            var shown = Shown(kinds);
+            if (shown.Any(f => f.key != key && f.name == name)) {
+                return $"\"{name}\" is already an Eye Look parameter.";
+            }
+            if (d.eyeLookNames.Count(e => e != null && e.name == name && shown.Any(f => f.key == e.key)) > 1) {
+                return $"\"{name}\" is listed more than once.";
+            }
+            return null;
+        }
+
+        internal static Dictionary<string, string> Renames(VAPExpressions d, ICollection<OldPrefab> kinds) {
+            var names = new Dictionary<string, string>();
+            foreach (var f in Shown(kinds)) {
+                var entry = d.eyeLookNames.FirstOrDefault(e => e != null && e.key == f.key);
+                if (entry == null || string.IsNullOrEmpty(entry.name) || entry.name == f.name) {
+                    continue;
+                }
+                if (NameProblem(d, f.key, kinds) is string problem) {
+                    Debug.LogWarning(Log + $"{d.name}: {problem} Skipped.", d);
+                    continue;
+                }
+                names[entry.name] = f.name;
+            }
+            return names;
+        }
+
+        internal static IEnumerable<AnimatorController> Controllers(VAPExpressions c) =>
+            c is VAPFullController f ? ControllerCopy.FullControllers(f.wrapped)
+            : c is VAPDescriptorExpressions d ? ControllerCopy.DescriptorControllers(d.Descriptor)
+            : Enumerable.Empty<AnimatorController>();
+
+        static void RenameDescriptorParameters(GameObject avatarRoot, ICollection<OldPrefab> kinds, Action<Object> saveAsset) {
+            PendingNames.Clear();
+            foreach (var c in avatarRoot.GetComponentsInChildren<VAPExpressions>(true).Where(c => c.eyeLookParameters && !(c is VAPDescriptorExpressions d && d.Other() != null))) {
+                var names = Renames(c, kinds);
+                if (names.Count == 0) {
+                    continue;
+                }
+                AnimatorController Renamed(AnimatorController controller) => ControllerCopy.Rename(controller, names, saveAsset);
+                if (c is VAPFullController f && f.wrapped != null) {
+                    ControllerCopy.SwapFullController(f.wrapped, Renamed);
+                    ControllerCopy.AddGlobals(f.wrapped, names.Values);
+                } else if (c is VAPDescriptorExpressions d && d.Descriptor != null) {
+                    ControllerCopy.SwapDescriptor(d.Descriptor, Renamed);
+                } else {
+                    continue;
+                }
+                PendingNames[c] = names;
+                Debug.Log(Log + $"{c.name}: renamed " + string.Join(", ", names.Select(p => $"\"{p.Key}\" to \"{p.Value}\"")) + ".", c);
+            }
+        }
+
         class Names {
             internal string bLX, bRX, bY, bLidL, bLidR;
             internal string rLX, rLY, rRX, rRY;
@@ -102,15 +175,15 @@ namespace VAP.Editor {
         }
 
         static Names Resolve(ICollection<OldPrefab> old) => new Names {
-            bLX = "VAP/EyeLeftXForward",
-            bRX = "VAP/EyeRightXForward",
-            bY = "VAP/EyeYForward",
+            bLX = "VAP/EyeLeftXRaw",
+            bRX = "VAP/EyeRightXRaw",
+            bY = "VAP/EyeYRaw",
             rLX = "Driver/EyeLeftX",
             rLY = "Driver/EyeLeftY",
             rRX = "Driver/EyeRightX",
             rRY = "Driver/EyeRightY",
-            bLidL = "VAP/EyeLidLeftForward",
-            bLidR = "VAP/EyeLidRightForward",
+            bLidL = "VAP/EyeLidLeftRaw",
+            bLidR = "VAP/EyeLidRightRaw",
             track = "UserEyeTracking",
             sens = Name("sens", old),
             derp = Name("derp", old),
@@ -234,6 +307,7 @@ namespace VAP.Editor {
                 }
             }
             var n = Resolve(oldKinds);
+            RenameDescriptorParameters(avatarRoot, oldKinds, saveAsset);
             if (oldKinds.Count > 0) {
                 Debug.Log(Log + "VRC Eye Look Deprecated Compatibility found, so the old parameter names are used for " + string.Join(" and ", oldKinds.OrderBy(k => k).Select(Label)) + ".", c);
             }

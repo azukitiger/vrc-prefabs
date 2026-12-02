@@ -54,6 +54,14 @@ MonoBehaviour:
   frameTime: 1
   frameTimeFactors: []
   audioClips: []
+  eyeLookParameters: 1
+  eyeLookNames:
+  - key: sens
+    name: UserEyeTrackingSensitivity
+  - key: oLidL
+    name: VAP/EyeLidLeft
+  - key: oLidR
+    name: VAP/EyeLidRight
   wrapped: {fileID: 5527116933560190243}
   menuPath: Body Controls/Face Tracking
 --- !u!114 &67991107304017948
@@ -72,7 +80,7 @@ MonoBehaviour:
   perBehaviorSet: 0
   parameterBehaviors:
   - targetMode: 0
-    outputParameterName: VAP/FT/EyeSquintLeftForward
+    outputParameterName: VAP/FT/EyeSquintLeftRaw
     targetBlendSetName: 
     targetBlendshapeName: 
     weightBlendSetName: 
@@ -83,7 +91,7 @@ MonoBehaviour:
     combineMode: 4
     customExpression: EyeSquintLeft
   - targetMode: 0
-    outputParameterName: VAP/FT/EyeSquintRightForward
+    outputParameterName: VAP/FT/EyeSquintRightRaw
     targetBlendSetName: 
     targetBlendshapeName: 
     weightBlendSetName: 
@@ -93,7 +101,7 @@ MonoBehaviour:
     combineMode: 4
     customExpression: EyeSquintRight
   - targetMode: 0
-    outputParameterName: VAP/FT/PupilDilationForward
+    outputParameterName: VAP/FT/PupilDilationRaw
     targetBlendSetName: 
     targetBlendshapeName: 
     weightBlendSetName: 
@@ -104,7 +112,7 @@ MonoBehaviour:
     customExpression: (EyeDilationLeft + EyeDilationRight - EyeConstrictLeft - EyeConstrictRight)
       / 4 + 0.5
   - targetMode: 0
-    outputParameterName: VAP/FT/BrowExpressionLeftForward
+    outputParameterName: VAP/FT/BrowExpressionLeftRaw
     targetBlendSetName: 
     targetBlendshapeName: vrc.v_sil
     weightBlendSetName: 
@@ -116,7 +124,7 @@ MonoBehaviour:
     combineMode: 4
     customExpression: BrowInnerUpLeft - BrowLowererLeft
   - targetMode: 0
-    outputParameterName: VAP/FT/BrowExpressionRightForward
+    outputParameterName: VAP/FT/BrowExpressionRightRaw
     targetBlendSetName: 
     targetBlendshapeName: 
     weightBlendSetName: 
@@ -361,7 +369,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1529.0
+  vrcfuryVersion: 1.1530.0
   somethingIsBroken: 0
   config:
     features: []
@@ -457,7 +465,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1529.0
+  vrcfuryVersion: 1.1530.0
   somethingIsBroken: 0
   config:
     features: []

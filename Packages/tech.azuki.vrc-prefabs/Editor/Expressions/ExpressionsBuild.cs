@@ -42,6 +42,14 @@ namespace VAP.Editor {
                     var copy = ScriptableObject.CreateInstance<VRCExpressionParameters>();
                     copy.name = asset.name + " (VAP)";
                     copy.parameters = c.BuildParameters(asset);
+                    if (EyeLookBuild.PendingNames.TryGetValue(c, out var renamed)) {
+                        foreach (var p in copy.parameters) {
+                            if (p != null && renamed.TryGetValue(p.name, out string to)) {
+                                p.name = to;
+                            }
+                        }
+                        copy.parameters = copy.parameters.Where(p => p != null).GroupBy(p => p.name).Select(g => g.First()).ToArray();
+                    }
                     swaps.Add((c, asset, copy));
                     ownCopies.Add(copy);
                 }
@@ -50,6 +58,15 @@ namespace VAP.Editor {
                     var menuCopy = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
                     menuCopy.name = menu.name + " (VAP)";
                     menuCopy.controls = c.BuildControls(menu);
+                    if (EyeLookBuild.PendingNames.TryGetValue(c, out var menuNames)) {
+                        foreach (var control in menuCopy.controls.Where(x => x != null)) {
+                            foreach (var p in new[] { control.parameter }.Concat(control.subParameters ?? new VRCExpressionsMenu.Control.Parameter[0])) {
+                                if (p != null && p.name != null && menuNames.TryGetValue(p.name, out string to)) {
+                                    p.name = to;
+                                }
+                            }
+                        }
+                    }
                     menuCopy.Parameters = menu.Parameters;
                     swaps.Add((c, menu, menuCopy));
                 }

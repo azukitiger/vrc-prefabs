@@ -33,7 +33,7 @@ namespace VAP.Editor {
         internal static VisualElement Steps(List<string> steps, bool bold) {
             var row = VAPUI.Row();
             row.style.overflow = Overflow.Hidden;
-            row.style.paddingLeft = 3f;
+            row.style.paddingLeft = VAPUI.Indent;
             for (int i = 0; i < steps.Count; i++) {
                 if (i > 0) {
                     row.Add(new Label("/") { style = { color = SlashColor, width = 10f, unityTextAlign = TextAnchor.MiddleCenter, marginLeft = 4f, marginRight = 4f, paddingLeft = 0f, paddingRight = 0f } });
