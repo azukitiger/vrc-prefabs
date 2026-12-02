@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using UnityEditorInternal;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -19,14 +19,10 @@ namespace VAP.Editor {
             "The object the animations being combined were recorded from. At build time their paths are fixed to work from the avatar root. Leave empty if they were recorded from the avatar root.");
         const float ModeWidth = 70f;
 
-        SerializedProperty entries;
-        SerializedProperty startingPoint;
-        ReorderableList list;
+        VAPList list;
         readonly Dictionary<(AnimationClip, Transform, Transform), List<string>> missing = new Dictionary<(AnimationClip, Transform, Transform), List<string>>();
 
         void OnEnable() {
-            entries = serializedObject.FindProperty(nameof(VAPAnimationCombiner.entries));
-            startingPoint = serializedObject.FindProperty(nameof(VAPAnimationCombiner.startingPoint));
             EditorApplication.hierarchyChanged += ClearMissing;
             Undo.undoRedoPerformed += ClearMissing;
             AnimationUtility.onCurveWasModified += CurveModified;
@@ -42,82 +38,113 @@ namespace VAP.Editor {
 
         void CurveModified(AnimationClip clip, EditorCurveBinding binding, AnimationUtility.CurveModifiedType type) => ClearMissing();
 
-        public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(VAPInspectorHeader.Create("Animation Combiner", DrawFields, this), this);
+        static VisualElement Line(VisualElement left, VisualElement mode, VisualElement right) {
+            VAPUI.Grow(left);
+            VAPUI.Grow(right);
+            mode.style.width = ModeWidth;
+            mode.style.flexShrink = 0f;
+            left.style.marginLeft = right.style.marginRight = 0f;
+            mode.style.marginLeft = mode.style.marginRight = 4f;
+            var row = VAPUI.Row(left, mode, right);
+            row.style.marginTop = row.style.marginBottom = 2f;
+            return row;
+        }
 
-        void DrawFields() {
-            if (target == null) {
+        public override VisualElement CreateInspectorGUI() {
+            var root = new VisualElement();
+            var content = new VisualElement();
+            root.Add(content);
+            var start = new PropertyField(serializedObject.FindProperty(nameof(VAPAnimationCombiner.startingPoint)), StartLabel.text) { tooltip = StartLabel.tooltip };
+            content.Add(start);
+            list = new VAPList(serializedObject, nameof(VAPAnimationCombiner.entries), MakeRow, BindRow, e => {
+                e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation)).objectReferenceValue = null;
+                e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine)).objectReferenceValue = null;
+                e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode)).enumValueIndex = (int)VAPAnimationCombiner.Mode.Combine;
+            }, null);
+            list.Header(Line(new Label(AnimationLabel.text) { tooltip = AnimationLabel.tooltip }, new Label(ModeLabel.text) { tooltip = ModeLabel.tooltip },
+                new Label(CombineLabel.text) { tooltip = CombineLabel.tooltip }));
+            content.Add(list.Root);
+            void Refresh() {
+                if (target == null) {
+                    return;
+                }
+                serializedObject.Update();
+                bool locked = targets.Any(VAPPrefabLock.IsFromPrefab);
+                content.SetEnabled(!locked);
+                list.Refresh(!locked, !locked);
+            }
+            Refresh();
+            VAPUI.Every(root, 250, Refresh);
+            VAPInspectorHeader.Attach(root, "Animation Combiner", this);
+            return VAPPrefabLock.AddEditButton(root, this);
+        }
+
+        VAPListRow MakeRow() {
+            var row = new VAPListRow();
+            var animation = new ObjectField { objectType = typeof(AnimationClip), allowSceneObjects = false };
+            var mode = new EnumField(VAPAnimationCombiner.Mode.Combine);
+            var combine = new ObjectField { objectType = typeof(AnimationClip), allowSceneObjects = false };
+            var animationIcon = VAPUI.StatusIcon();
+            var combineIcon = VAPUI.StatusIcon();
+            animation.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation)).objectReferenceValue = e.newValue));
+            mode.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode)).enumValueIndex = (int)(VAPAnimationCombiner.Mode)e.newValue));
+            combine.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine)).objectReferenceValue = e.newValue));
+            var left = VAPUI.Row(VAPUI.Grow(animation), animationIcon);
+            var right = VAPUI.Row(VAPUI.Grow(combine), combineIcon);
+            row.Root.Add(Line(left, mode, right));
+            return row;
+        }
+
+        void Write(int index, System.Action<SerializedProperty> set) {
+            serializedObject.Update();
+            var entries = serializedObject.FindProperty(nameof(VAPAnimationCombiner.entries));
+            if (index < 0 || index >= entries.arraySize) {
                 return;
             }
-
-            bool locked = targets.Any(VAPPrefabLock.IsFromPrefab);
-            serializedObject.Update();
-            using (new EditorGUI.DisabledScope(locked)) {
-                EditorGUILayout.PropertyField(startingPoint, StartLabel);
-                list ??= MakeList();
-                list.draggable = list.displayAdd = list.displayRemove = !locked;
-                list.DoLayoutList();
-            }
+            set(entries.GetArrayElementAtIndex(index));
             serializedObject.ApplyModifiedProperties();
         }
 
-        ReorderableList MakeList() {
-            var l = new ReorderableList(serializedObject, entries, true, true, true, true);
-            l.elementHeight = EditorGUIUtility.singleLineHeight + 4f;
-            l.drawHeaderCallback = rect => {
-                var (left, mode, right) = Split(new Rect(rect.x + 14f, rect.y, rect.width - 14f, rect.height));
-                EditorGUI.LabelField(left, AnimationLabel);
-                EditorGUI.LabelField(mode, ModeLabel);
-                EditorGUI.LabelField(right, CombineLabel);
-            };
-            l.drawElementCallback = (rect, index, active, focused) => {
-                var e = entries.GetArrayElementAtIndex(index);
-                rect.y += 2f;
-                rect.height = EditorGUIUtility.singleLineHeight;
-                var (left, modeRect, right) = Split(rect);
-                var animation = e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation));
-                var combine = e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine));
-                string animationProblem = ClipField(left, animation, AnimationCombinerBuild.AnimationProblem);
-                string combineProblem;
-                using (new EditorGUI.DisabledScope(animationProblem != null)) {
-                    EditorGUI.PropertyField(modeRect, e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode)), GUIContent.none);
-                    combineProblem = ClipField(right, combine, AnimationCombinerBuild.CombineProblem);
-                }
-                var leftIcon = new Rect(left.x, left.y, left.width - 18f, left.height);
-                var rightIcon = new Rect(right.x, right.y, right.width - 18f, right.height);
-                var from = animation.objectReferenceValue as AnimationClip;
-                var add = combine.objectReferenceValue as AnimationClip;
-                if (animationProblem != null) {
-                    VAPEditorGUI.ErrorIcon(leftIcon, animationProblem);
-                    return;
-                }
-                if (combineProblem != null) {
-                    VAPEditorGUI.ErrorIcon(rightIcon, combineProblem);
-                    return;
-                }
+        void BindRow(VAPListRow row, SerializedProperty element, bool added) {
+            var fields = row.Root.Query<ObjectField>().ToList();
+            var mode = row.Root.Q<EnumField>();
+            var icons = row.Root.Query<Image>(VAPUI.StatusIconName).ToList();
+            var animation = element.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation));
+            var combine = element.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine));
+            var modeProp = element.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode));
+            if (fields[0].value != animation.objectReferenceValue && !VAPUI.Focused(fields[0])) {
+                fields[0].SetValueWithoutNotify(animation.objectReferenceValue);
+            }
+            if (fields[1].value != combine.objectReferenceValue && !VAPUI.Focused(fields[1])) {
+                fields[1].SetValueWithoutNotify(combine.objectReferenceValue);
+            }
+            if (!Equals(mode.value, (VAPAnimationCombiner.Mode)modeProp.enumValueIndex)) {
+                mode.SetValueWithoutNotify((VAPAnimationCombiner.Mode)modeProp.enumValueIndex);
+            }
+            VAPUI.SetOverride(fields[0], !added && animation.prefabOverride);
+            VAPUI.SetOverride(fields[1], !added && combine.prefabOverride);
+            VAPUI.SetOverride(mode, !added && modeProp.prefabOverride);
+            var from = animation.objectReferenceValue as AnimationClip;
+            var add = combine.objectReferenceValue as AnimationClip;
+            string animationProblem = AnimationCombinerBuild.AnimationProblem(from);
+            string combineProblem = animationProblem == null ? AnimationCombinerBuild.CombineProblem(add) : null;
+            mode.SetEnabled(animationProblem == null);
+            fields[1].SetEnabled(animationProblem == null);
+            string warning = null;
+            if (animationProblem == null && combineProblem == null) {
                 var warnings = new List<string>();
                 if (AnimationCombinerBuild.Compressed(from, add)) {
                     warnings.Add($"{add.name} is longer than {from.name} and will be compressed to {(from.length <= 0f ? "1 frame" : "fit")}.");
                 }
-
                 var paths = Missing(add);
                 if (paths.Count > 0) {
                     warnings.Add($"{add.name} has paths that don't match anything:\n" + string.Join("\n", paths.Take(5)) +
                                  (paths.Count > 5 ? $"\nand {paths.Count - 5} more" : ""));
                 }
-
-                if (warnings.Count > 0) {
-                    VAPEditorGUI.WarningIcon(rightIcon, string.Join("\n", warnings));
-                }
-            };
-            l.onAddCallback = x => {
-                entries.arraySize++;
-                var e = entries.GetArrayElementAtIndex(entries.arraySize - 1);
-                e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation)).objectReferenceValue = null;
-                e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine)).objectReferenceValue = null;
-                e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode)).enumValueIndex = (int)VAPAnimationCombiner.Mode.Combine;
-                x.index = entries.arraySize - 1;
-            };
-            return l;
+                warning = warnings.Count > 0 ? string.Join("\n", warnings) : null;
+            }
+            VAPUI.SetStatus(icons[0], animationProblem, true);
+            VAPUI.SetStatus(icons[1], combineProblem ?? warning, combineProblem != null);
         }
 
         List<string> Missing(AnimationClip clip) {
@@ -135,18 +162,6 @@ namespace VAP.Editor {
             }
 
             return paths;
-        }
-
-        static string ClipField(Rect rect, SerializedProperty prop, System.Func<AnimationClip, string> problem) {
-            EditorGUI.PropertyField(rect, prop, GUIContent.none);
-            return problem(prop.objectReferenceValue as AnimationClip);
-        }
-
-        static (Rect, Rect, Rect) Split(Rect rect) {
-            float half = (rect.width - ModeWidth - 8f) * 0.5f;
-            return (new Rect(rect.x, rect.y, half, rect.height),
-                new Rect(rect.x + half + 4f, rect.y, ModeWidth, rect.height),
-                new Rect(rect.xMax - half, rect.y, half, rect.height));
         }
     }
 }

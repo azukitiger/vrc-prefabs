@@ -34,6 +34,8 @@ namespace VAP.Editor {
         static List<SkinnedMeshRenderer> testMeshes = new List<SkinnedMeshRenderer>();
         static Dictionary<string, Dictionary<string, float>> weights = new Dictionary<string, Dictionary<string, float>>();
         static AnimationClip shapeClip;
+        static float[] lastLook;
+        static List<(string muscle, float value)> lastMuscles;
 
         internal static VAPEyeLook Owner { get; private set; }
         internal static bool Active => animator != null;
@@ -120,6 +122,7 @@ namespace VAP.Editor {
 
         internal static float[] Evaluate(float[] look) {
             var limited = new float[look.Length];
+            lastLook = (float[])look.Clone();
             weights = new Dictionary<string, Dictionary<string, float>>();
             if (!graph.IsValid()) {
                 return limited;
@@ -150,42 +153,6 @@ namespace VAP.Editor {
             return limited;
         }
 
-        internal static (Quaternion left, Quaternion right)[] RigStates(Animator target) {
-            var states = new[] {
-                new[] { 0f, 0f, 0f, 0f },
-                new[] { 0f, 1f, 0f, 1f },
-                new[] { 0f, -1f, 0f, -1f },
-                new[] { 1f, 0f, -1f, 0f },
-                new[] { -1f, 0f, 1f, 0f },
-            };
-            string[] muscles = { "Left Eye In-Out", "Left Eye Down-Up", "Right Eye In-Out", "Right Eye Down-Up" };
-            var leftEye = target.GetBoneTransform(HumanBodyBones.LeftEye);
-            var rightEye = target.GetBoneTransform(HumanBodyBones.RightEye);
-            var copy = Copy(target.transform, null);
-            var result = new (Quaternion, Quaternion)[states.Length];
-            try {
-                var left = leftEye != null ? copy.transform.Find(AnimationUtility.CalculateTransformPath(leftEye, target.transform)) : null;
-                var right = rightEye != null ? copy.transform.Find(AnimationUtility.CalculateTransformPath(rightEye, target.transform)) : null;
-                using (var poser = new HumanPoseHandler(target.avatar, copy.transform)) {
-                    var pose = new HumanPose();
-                    poser.GetHumanPose(ref pose);
-                    for (int s = 0; s < states.Length; s++) {
-                        for (int m = 0; m < muscles.Length; m++) {
-                            int index = Array.IndexOf(HumanTrait.MuscleName, muscles[m]);
-                            if (index >= 0) {
-                                pose.muscles[index] = states[s][m];
-                            }
-                        }
-                        poser.SetHumanPose(ref pose);
-                        result[s] = (left != null ? left.localRotation : Quaternion.identity, right != null ? right.localRotation : Quaternion.identity);
-                    }
-                }
-            } finally {
-                Object.DestroyImmediate(copy);
-            }
-            return result;
-        }
-
         internal static string TestShape => testShape;
 
         internal static void Test(string shape, float left, float right, bool all) {
@@ -200,6 +167,10 @@ namespace VAP.Editor {
                 .Where(r => r.sharedMesh != null && r.sharedMesh.GetBlendShapeIndex(testShape) >= 0).ToList();
             if (testShape == null) {
                 StopAnimationModeSamples();
+            }
+            if (lastLook != null && lastMuscles != null) {
+                Evaluate(lastLook);
+                Apply(lastMuscles);
             }
         }
 
@@ -229,6 +200,7 @@ namespace VAP.Editor {
             if (!Active) {
                 return;
             }
+            lastMuscles = muscles.ToList();
             var pose = new HumanPose();
             handler.GetHumanPose(ref pose);
             foreach (var (muscle, value) in muscles) {
@@ -342,6 +314,8 @@ namespace VAP.Editor {
             testShape = null;
             testMeshes = new List<SkinnedMeshRenderer>();
             fades = null;
+            lastLook = null;
+            lastMuscles = null;
             SceneView.RepaintAll();
         }
     }

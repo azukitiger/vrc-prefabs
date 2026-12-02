@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -10,39 +11,33 @@ namespace VAP.Editor {
         static readonly GUIContent HeightLabel = new GUIContent("Armature Height Offset (m)",
             "How far to move the armature, in meters. Positive moves the avatar up, negative moves it down. The view position moves by the same amount.");
 
-        SerializedProperty height;
-
-        void OnEnable() => height = serializedObject.FindProperty(nameof(VAPFloorAdjuster.height));
-
-        public override VisualElement CreateInspectorGUI() => VAPInspectorHeader.Create("Rig Floor Adjuster", DrawFields, this);
-
-        void DrawFields() {
-            if (target == null) {
-                return;
+        public override VisualElement CreateInspectorGUI() {
+            var content = new VisualElement();
+            var root = VAPUI.OnlyOne("Rig Floor Adjuster", () => {
+                var adjuster = target as VAPFloorAdjuster;
+                return adjuster != null && targets.Length == 1 && VAPAvatar.Descriptor(adjuster) != null ? VAPAvatar.Other(adjuster, false) : null;
+            }, content);
+            var height = new PropertyField(serializedObject.FindProperty(nameof(VAPFloorAdjuster.height)), HeightLabel.text) { tooltip = HeightLabel.tooltip };
+            content.Add(height);
+            var note = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            content.Add(note);
+            void Refresh() {
+                if (target == null) {
+                    return;
+                }
+                serializedObject.Update();
+                var prop = serializedObject.FindProperty(nameof(VAPFloorAdjuster.height));
+                bool show = !prop.hasMultipleDifferentValues && Mathf.Abs(prop.floatValue) >= 0.0005f;
+                note.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                if (show) {
+                    float h = prop.floatValue;
+                    note.text = $"The armature moves {(h > 0 ? "up" : "down")} {Mathf.Abs(h) * 100f:0.0} cm at build time.";
+                }
             }
-
-            bool locked = VAPPrefabLock.Draw(targets);
-            serializedObject.Update();
-
-            var adjuster = (VAPFloorAdjuster)target;
-            if (VAPAvatar.Descriptor(adjuster) != null && targets.Length == 1 && VAPAvatar.Other(adjuster, false) is VAPFloorAdjuster other) {
-                EditorGUILayout.HelpBox(VAPEditorGUI.OnlyOne("Rig Floor Adjuster", other), MessageType.Error);
-                return;
-            }
-
-            using (new EditorGUI.DisabledScope(locked)) {
-                float old = EditorGUIUtility.labelWidth;
-                EditorGUIUtility.labelWidth = 180f;
-                EditorGUILayout.PropertyField(height, HeightLabel);
-                EditorGUIUtility.labelWidth = old;
-            }
-            serializedObject.ApplyModifiedProperties();
-
-            if (!height.hasMultipleDifferentValues && Mathf.Abs(height.floatValue) >= 0.0005f) {
-                float h = height.floatValue;
-                EditorGUILayout.LabelField($"The armature moves {(h > 0 ? "up" : "down")} {Mathf.Abs(h) * 100f:0.0} cm at build time.",
-                    EditorStyles.wordWrappedLabel);
-            }
+            Refresh();
+            VAPUI.Every(content, 250, Refresh);
+            VAPInspectorHeader.Attach(root, "Rig Floor Adjuster", this);
+            return root;
         }
     }
 }

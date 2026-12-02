@@ -86,11 +86,8 @@ namespace VAP.Editor {
         }
 
         internal static VisualElement MissingMessage(string what) =>
-            new IMGUIContainer(() => EditorGUILayout.HelpBox(
-                FindType(VRCFuryType) == null ? "VRCFury is not installed." : $"The wrapped {what} is missing. Open the prefab to fix it.",
-                MessageType.Error));
+            new HelpBox(FindType(VRCFuryType) == null ? "VRCFury is not installed." : $"The wrapped {what} is missing. Open the prefab to fix it.", HelpBoxMessageType.Error);
 
-        static GUIStyle barLeftStyle, barBoldStyle, barRightStyle;
         internal static readonly Color OverrideColor = new Color(1f / 255f, 153f / 255f, 235f / 255f, 0.75f);
 
         internal static bool Changed(SerializedProperty prop) => prop != null && prop.prefabOverride;
@@ -102,21 +99,6 @@ namespace VAP.Editor {
 
             using var so = new SerializedObject(wrapped);
             return Changed(so.FindProperty("content"));
-        }
-
-        internal static void BarLabels(Rect rect, float x, string left, string right, float rightMaxFraction, bool bold = false) {
-            barLeftStyle ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip, padding = new RectOffset(0, 0, 0, 0) };
-            barBoldStyle ??= new GUIStyle(barLeftStyle) { fontStyle = FontStyle.Bold };
-            barRightStyle ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleRight, clipping = TextClipping.Clip };
-            if (bold && Event.current.type == EventType.Repaint) {
-                EditorGUI.DrawRect(new Rect(0f, rect.y, 2f, rect.height), OverrideColor);
-            }
-
-            float rightWidth = string.IsNullOrEmpty(right) ? 0f : Mathf.Min(barRightStyle.CalcSize(new GUIContent(right)).x, rect.width * rightMaxFraction);
-            GUI.Label(new Rect(x, rect.y, rect.xMax - x - rightWidth - 8f, rect.height), left, bold ? barBoldStyle : barLeftStyle);
-            if (rightWidth > 0f) {
-                GUI.Label(new Rect(rect.xMax - rightWidth, rect.y, rightWidth, rect.height), right, barRightStyle);
-            }
         }
     }
 
@@ -144,20 +126,17 @@ namespace VAP.Editor {
         }
 
         internal void Disable() {
-            section?.Dispose();
             VRCFuryWrap.ScheduleRemoval(Owner, Wrapped);
         }
 
-        internal VisualElement Build(UnityEditor.Editor editor, Action drawTop, Action<Rect> drawInfo, VisualElement extra = null, bool sectionFirst = false) {
+        internal VisualElement Build(UnityEditor.Editor editor, VisualElement top, Func<(string left, string right, bool changed)> info, VisualElement extra = null, bool sectionFirst = false) {
             var root = new VisualElement();
             if (editor.targets.Length > 1) {
-                root.Add(new IMGUIContainer(() => EditorGUILayout.HelpBox("Editing several of these at once isn't supported.", MessageType.Info)));
+                root.Add(new HelpBox("Editing several of these at once isn't supported.", HelpBoxMessageType.Info));
             } else if (Wrapped == null) {
                 root.Add(VRCFuryWrap.MissingMessage(title));
             } else {
-                var top = new IMGUIContainer(drawTop);
-                section?.Dispose();
-                section = new WrappedSection(Wrapped, key, drawInfo);
+                section = new WrappedSection(Wrapped, key, info);
                 if (sectionFirst) {
                     root.Add(section.Root);
                     if (extra != null) {
@@ -180,63 +159,36 @@ namespace VAP.Editor {
         }
     }
 
-    internal class WrappedSection : IDisposable {
-        const float HeaderHeight = 26f, MaxBodyHeight = 440f;
+    internal class WrappedSection {
+        const float MaxBodyHeight = 440f;
 
         readonly Component wrapped;
-        readonly Action<Rect> drawInfo;
-        readonly VisualElement body = new VisualElement();
-        UnityEditor.Editor inner;
+        readonly VAPBox box;
+        bool built;
 
-        internal VisualElement Root { get; } = new VisualElement();
+        internal VisualElement Root => box.Root;
 
-        internal WrappedSection(Component wrapped, string key, Action<Rect> drawInfo) {
+        internal WrappedSection(Component wrapped, string key, Func<(string left, string right, bool changed)> info) {
             this.wrapped = wrapped;
-            this.drawInfo = drawInfo;
-            VAPFoldout.StyleBox(Root, body, true);
-
-            key += wrapped.GetInstanceID();
-            Root.Add(new IMGUIContainer(() => {
+            var (left, _, _) = info();
+            box = new VAPBox(key + wrapped.GetInstanceID(), left, false);
+            box.Body.style.marginLeft = 0f;
+            box.Body.style.paddingLeft = 0f;
+            void Refresh() {
                 if (this.wrapped == null) {
                     return;
                 }
-
-                bool open = SessionState.GetBool(key, false);
-                var header = EditorGUILayout.GetControlRect(false, HeaderHeight);
-                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && header.Contains(Event.current.mousePosition)) {
-                    open = !open;
-                    SessionState.SetBool(key, open);
-                    Show(open);
-                    Event.current.Use();
+                var (l, r, changed) = info();
+                box.SetHeader(l, r, changed);
+                if (box.Open && !built) {
+                    built = true;
+                    var scroll = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, style = { maxHeight = MaxBodyHeight } };
+                    scroll.Add(new InspectorElement(this.wrapped));
+                    box.Body.Add(scroll);
                 }
-                if (Event.current.type != EventType.Repaint) {
-                    return;
-                }
-
-                float line = EditorGUIUtility.singleLineHeight;
-                EditorStyles.foldout.Draw(new Rect(header.x + 4f, header.y + (header.height - line) * 0.5f, 14f, line), false, false, open, false);
-                this.drawInfo(new Rect(header.x + 20f, header.y, header.width - 24f, header.height));
-            }));
-            Root.Add(body);
-            Show(SessionState.GetBool(key, false));
-        }
-
-        void Show(bool open) {
-            body.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
-            if (open && inner == null && wrapped != null) {
-                inner = UnityEditor.Editor.CreateEditor(wrapped);
-                var scroll = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, style = { maxHeight = MaxBodyHeight } };
-                scroll.Add(new InspectorElement(inner));
-                body.Add(scroll);
             }
-        }
-
-        public void Dispose() {
-            if (inner != null) {
-                Object.DestroyImmediate(inner);
-            }
-
-            inner = null;
+            Refresh();
+            VAPUI.Every(box.Root, 200, Refresh);
         }
     }
 }

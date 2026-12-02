@@ -18,6 +18,8 @@ namespace VAP.Editor {
             this.groups = groups;
             this.onPick = onPick;
             minimumSize = new Vector2(320f, 400f);
+            typeof(AdvancedDropdown).GetProperty("maximumSize", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                ?.SetValue(this, new Vector2(4000f, 400f));
         }
 
         protected override AdvancedDropdownItem BuildRoot() {

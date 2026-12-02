@@ -50,7 +50,11 @@ MonoBehaviour:
   parametersAsset: {fileID: 0}
   defaultOverrides: []
   controlOverrides: []
+  frameTime: 0
+  frameTimeFactors: []
+  audioClips: []
   wrapped: {fileID: 3404064225235338012}
+  menuPath: 
 --- !u!114 &3404064225235338012
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -64,8 +68,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   version: 3
-  unityVersion: 2022.3.22f1
-  vrcfuryVersion: 1.1434.1-beta.13
+  unityVersion: 6000.0.67f1
+  vrcfuryVersion: 1.1529.0
   somethingIsBroken: 0
   config:
     features: []
@@ -134,7 +138,6 @@ MonoBehaviour:
         smoothedPrms: []
         globalParams:
         - '*'
-        allNonsyncedAreGlobal: 0
         ignoreSaved: 0
         toggleParam: 
         rootObjOverride: {fileID: 0}
@@ -146,8 +149,12 @@ MonoBehaviour:
         faceTrackingMeshes: []
         faceTrackingBlendshapeSets: []
         faceTrackingParameterBehaviors: []
+        visemeDampenMode: 0
+        visemeDampenAmount: 1
+        disableAvatarDescriptorEyeBoneRotation: 0
         injectSpsDepthParam: 
         injectSpsVelocityParam: 
+        allNonsyncedAreGlobal: 0
         controller:
           version: 1
           fileID: 0
@@ -183,8 +190,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   version: 3
-  unityVersion: 2022.3.22f1
-  vrcfuryVersion: 1.1434.1-beta.13
+  unityVersion: 6000.0.67f1
+  vrcfuryVersion: 1.1529.0
   somethingIsBroken: 0
   config:
     features: []

@@ -102,15 +102,15 @@ namespace VAP.Editor {
         }
 
         static Names Resolve(ICollection<OldPrefab> old) => new Names {
-            bLX = "EyeLeftXForward",
-            bRX = "EyeRightXForward",
-            bY = "EyeYForward",
+            bLX = "VAP/EyeLeftXForward",
+            bRX = "VAP/EyeRightXForward",
+            bY = "VAP/EyeYForward",
             rLX = "Driver/EyeLeftX",
             rLY = "Driver/EyeLeftY",
             rRX = "Driver/EyeRightX",
             rRY = "Driver/EyeRightY",
-            bLidL = "EyeLidLeftForward",
-            bLidR = "EyeLidRightForward",
+            bLidL = "VAP/EyeLidLeftForward",
+            bLidR = "VAP/EyeLidRightForward",
             track = "UserEyeTracking",
             sens = Name("sens", old),
             derp = Name("derp", old),
@@ -228,6 +228,11 @@ namespace VAP.Editor {
                 return;
             }
 
+            if (oldKinds.Contains(OldPrefab.EyeRotation)) {
+                foreach (var x in all) {
+                    x.verticalEaseOuts = new List<VAPEyeLook.Fade>();
+                }
+            }
             var n = Resolve(oldKinds);
             if (oldKinds.Count > 0) {
                 Debug.Log(Log + "VRC Eye Look Deprecated Compatibility found, so the old parameter names are used for " + string.Join(" and ", oldKinds.OrderBy(k => k).Select(Label)) + ".", c);
@@ -235,12 +240,8 @@ namespace VAP.Editor {
             var root = avatarRoot.transform;
             var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
             var settings = descriptor != null ? descriptor.customEyeLookSettings : default;
-            (string muscle, float min, float max)[] limits = null;
+            var limits = RangeOverrides(c);
             if (descriptor != null) {
-                var animator = avatarRoot.GetComponent<Animator>();
-                if (VAPEyeLook.UsesDescriptor(descriptor)) {
-                    limits = DescriptorLimits(settings);
-                }
                 var zero = new VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations { linked = true, left = Quaternion.identity, right = Quaternion.identity };
                 descriptor.enableEyeLook = true;
                 descriptor.enableFaceTracking = true;
@@ -270,9 +271,9 @@ namespace VAP.Editor {
             };
 
             var made = new List<Object>();
-            var forceBlinks = ForceBlinks(c);
+            var forceBlinks = oldKinds.Contains(OldPrefab.BetterBlink) ? new List<VAPEyeLook.ForceBlink>() : ForceBlinks(c);
             var builder = new Builder(n, meshes, made, shapeNames, forceBlinks);
-            if (limits != null) {
+            if (limits.Length > 0) {
                 ApplyLimits(avatarRoot, limits, saveAsset, c);
             }
             var fx = builder.Fx();
@@ -315,26 +316,22 @@ namespace VAP.Editor {
         }
 
         internal static List<VAPEyeLook.ForceBlink> ForceBlinks(VAPEyeLook c) =>
-            (c.forceBlinks ?? new List<VAPEyeLook.ForceBlink>()).Where(e => e != null && !string.IsNullOrEmpty(e.parameter) && (e.useLeft || e.useRight)).ToList();
+            (c.forceBlinks ?? new List<VAPEyeLook.ForceBlink>()).Where(e => e != null && !string.IsNullOrEmpty(e.parameter) && (e.useLeft || e.useRight) && e.thresholds != null && e.thresholds.Count > 0).ToList();
 
-        internal static (string muscle, float min, float max)[] DescriptorLimits(VRCAvatarDescriptor.CustomEyeLookSettings s) {
-            Quaternion Left(VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations r) => r.left;
-            Quaternion Right(VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations r) => r.linked ? r.left : r.right;
-            float Turn(Func<VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations, Quaternion> eye, VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations r) =>
-                Quaternion.Angle(eye(s.eyesLookingStraight), eye(r));
-            return new[] {
-                ("Left Eye In-Out", -Turn(Left, s.eyesLookingRight), Turn(Left, s.eyesLookingLeft)),
-                ("Left Eye Down-Up", -Turn(Left, s.eyesLookingDown), Turn(Left, s.eyesLookingUp)),
-                ("Right Eye In-Out", -Turn(Right, s.eyesLookingLeft), Turn(Right, s.eyesLookingRight)),
-                ("Right Eye Down-Up", -Turn(Right, s.eyesLookingDown), Turn(Right, s.eyesLookingUp)),
-            };
+        internal static readonly (string muscle, string field)[] Ranges = {
+            ("Left Eye In-Out", nameof(VAPEyeLook.leftInOut)),
+            ("Left Eye Down-Up", nameof(VAPEyeLook.leftDownUp)),
+            ("Right Eye In-Out", nameof(VAPEyeLook.rightInOut)),
+            ("Right Eye Down-Up", nameof(VAPEyeLook.rightDownUp)),
+        };
+
+        internal static (string muscle, float min, float max)[] RangeOverrides(VAPEyeLook c) {
+            var values = new[] { c.leftInOut, c.leftDownUp, c.rightInOut, c.rightDownUp };
+            return Ranges.Select((r, i) => (r.muscle, range: values[i])).Where(r => r.range != null && r.range.overridden)
+                .Select(r => (r.muscle, Mathf.Clamp(r.range.min, -180f, 0f), Mathf.Clamp(r.range.max, 0f, 180f))).ToArray();
         }
 
         static void ApplyLimits(GameObject avatarRoot, (string muscle, float min, float max)[] limits, Action<Object> saveAsset, Component c) {
-            if (limits.All(l => Mathf.Abs(l.min) < 0.01f && Mathf.Abs(l.max) < 0.01f)) {
-                Debug.LogWarning(Log + $"{c.name}: the descriptor's Rotation States are all 0, so the rig's eye limits are kept.", c);
-                return;
-            }
             var root = avatarRoot.transform;
             var animator = avatarRoot.GetComponent<Animator>();
             if (animator == null || animator.avatar == null || !animator.avatar.isHuman) {
@@ -392,7 +389,7 @@ namespace VAP.Editor {
             rebuilt.name = old.name + " (Eye Look)";
             saveAsset?.Invoke(rebuilt);
             animator.avatar = rebuilt;
-            Debug.Log(Log + "Set the rig's eye limits from the descriptor's Rotation States: " +
+            Debug.Log(Log + "Set the rig's eye limits: " +
                       string.Join(", ", limits.Select(l => $"{l.muscle} {l.min:0.#} to {l.max:0.#}")) + ".", c);
         }
 
@@ -822,22 +819,11 @@ namespace VAP.Editor {
                 Motion next = BlinkAmount(0f, left);
                 for (int i = entries.Count - 1; i >= 0; i--) {
                     var e = entries[i];
-                    float from = e.inputFrom;
-                    float to = e.inputTo;
-                    if (Mathf.Approximately(from, to)) {
-                        to = from + 0.0001f;
-                    }
-                    float step = Mathf.Min(0.00001f, Mathf.Abs(to - from) * 0.5f) * Mathf.Sign(to - from);
-                    float blinkFrom = Mathf.Clamp01(e.outputFrom);
-                    var children = new List<(float, Motion)> { (from, next) };
-                    if (blinkFrom > 0f) {
-                        children.Add((from + step, BlinkAmount(blinkFrom, left)));
-                    }
-                    children.Add((to, BlinkAmount(Mathf.Clamp01(e.outputTo), left)));
-                    if (to < from) {
-                        children.Reverse();
-                    }
-                    next = Line(name + " " + e.parameter, e.parameter, children.ToArray());
+                    var off = next;
+                    var children = e.thresholds.OrderBy(x => x.value)
+                        .Select(x => (x.value, Mathf.Clamp01(x.blink) <= 0f ? off : BlinkAmount(Mathf.Clamp01(x.blink), left)))
+                        .ToArray();
+                    next = Line(name + " " + e.parameter, e.parameter, children);
                 }
                 return next;
             }

@@ -1,0 +1,220 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace VAP.Editor {
+    internal class VAPListRow {
+        internal VisualElement Root = new VisualElement();
+        internal int Index = -1;
+        internal bool Editable = true;
+    }
+
+    internal class VAPList {
+        readonly SerializedObject so;
+        readonly string array;
+        readonly Func<VAPListRow> make;
+        readonly Action<VAPListRow, SerializedProperty, bool> bind;
+        readonly Action changed;
+        readonly ListView view;
+        readonly List<int> items = new List<int>();
+        readonly List<VAPListRow> rows = new List<VAPListRow>();
+        readonly Button add;
+        readonly VisualElement footer;
+        readonly bool canAdd;
+        bool editable = true, deletable = true;
+        Action<int> selectionChanged;
+
+        internal VisualElement Root { get; } = new VisualElement();
+        internal Action Moved { get; set; }
+        internal Action<int> Deleted { get; set; }
+        internal Action AfterRevert { get; set; }
+        internal Func<bool> CanDelete { get; set; }
+        internal Action<DropdownMenu, int> ExtraMenu { get; set; }
+        internal int Selected => view.selectedIndex;
+
+        internal Action<int> SelectionChanged {
+            get => selectionChanged;
+            set {
+                selectionChanged = value;
+                view.selectionType = value != null ? SelectionType.Single : SelectionType.None;
+            }
+        }
+
+        internal void Select(int index) {
+            if (view.selectedIndex == index) {
+                return;
+            }
+            if (index < 0) {
+                view.ClearSelection();
+            } else {
+                view.SetSelectionWithoutNotify(new[] { index });
+            }
+            Stripes();
+        }
+
+        internal void Header(VisualElement header) {
+            header.style.paddingLeft = 20f;
+            Root.Insert(0, header);
+        }
+
+        internal VAPList(SerializedObject so, string array, Func<VAPListRow> make, Action<VAPListRow, SerializedProperty, bool> bind,
+            Action<SerializedProperty> fill, Action changed, bool canAdd = true) {
+            this.so = so;
+            this.array = array;
+            this.make = make;
+            this.bind = bind;
+            this.changed = changed;
+            view = new ListView(items) {
+                makeItem = MakeItem,
+                bindItem = BindItem,
+                reorderable = true,
+                reorderMode = ListViewReorderMode.Animated,
+                selectionType = SelectionType.None,
+                showBorder = true,
+                virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight,
+            };
+            view.selectedIndicesChanged += _ => {
+                Stripes();
+                selectionChanged?.Invoke(view.selectedIndex);
+            };
+            view.itemIndexChanged += (from, to) => {
+                so.Update();
+                so.FindProperty(array).MoveArrayElement(from, to);
+                so.ApplyModifiedProperties();
+                Moved?.Invoke();
+                Sync(true);
+                changed?.Invoke();
+            };
+            Root.Add(view);
+            add = VAPUI.MiniButton("+", () => {
+                so.Update();
+                var list = so.FindProperty(array);
+                list.arraySize++;
+                fill?.Invoke(list.GetArrayElementAtIndex(list.arraySize - 1));
+                so.ApplyModifiedProperties();
+                changed?.Invoke();
+            }, 28f);
+            footer = VAPUI.Row(VAPUI.Grow(new VisualElement()), add);
+            footer.style.marginTop = 2f;
+            footer.style.minHeight = VAPUI.Line;
+            this.canAdd = canAdd;
+            Root.Add(footer);
+            UpdateFooter();
+        }
+
+        internal void Footer(VisualElement left) {
+            footer.Insert(footer.childCount - 2, left);
+            UpdateFooter();
+        }
+
+        void UpdateFooter() {
+            add.style.display = canAdd && editable ? DisplayStyle.Flex : DisplayStyle.None;
+            footer.style.display = canAdd || footer.childCount > 2 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        internal void Delete(int index) {
+            so.Update();
+            var list = so.FindProperty(array);
+            if (index < 0 || index >= list.arraySize) {
+                return;
+            }
+            Deleted?.Invoke(index);
+            list.DeleteArrayElementAtIndex(index);
+            so.ApplyModifiedProperties();
+            ExpressionsOverrides.ClearUnchanged(so.targetObject, array);
+            so.Update();
+            view.ClearSelection();
+            changed?.Invoke();
+        }
+
+        VisualElement MakeItem() {
+            var row = make();
+            row.Root.userData = row;
+            rows.Add(row);
+            VAPUI.ContextMenu(row.Root, menu => {
+                so.Update();
+                var list = so.FindProperty(array);
+                if (row.Index < 0 || row.Index >= list.arraySize) {
+                    return;
+                }
+                VAPUI.ApplyRevertItems(menu, new[] { list.GetArrayElementAtIndex(row.Index) }, AfterRevert, row.Index < VAPEditorGUI.SourceArraySize(list));
+                ExtraMenu?.Invoke(menu, row.Index);
+                int index = row.Index;
+                bool can = deletable && (CanDelete == null || CanDelete());
+                menu.AppendAction("Delete", _ => Delete(index), can ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+            }, false);
+            return row.Root;
+        }
+
+        void BindItem(VisualElement element, int index) {
+            var row = (VAPListRow)element.userData;
+            row.Index = index;
+            for (var parent = element.parent; parent != null && !(parent is ListView); parent = parent.parent) {
+                parent.style.paddingLeft = 0f;
+                parent.style.marginLeft = 0f;
+            }
+            Update(row);
+            Stripe(row);
+        }
+
+        void Stripe(VAPListRow row) {
+            var item = row.Root;
+            while (item != null && !item.ClassListContains(BaseVerticalCollectionView.itemUssClassName)) {
+                item = item.parent;
+            }
+            if (item == null) {
+                return;
+            }
+            bool selected = view.selectedIndices.Contains(row.Index);
+            item.style.backgroundColor = selected ? StyleKeyword.Null : row.Index % 2 == 1 ? VAPUI.Stripe : Color.clear;
+        }
+
+        void Stripes() {
+            foreach (var row in rows) {
+                if (row.Root.panel != null) {
+                    Stripe(row);
+                }
+            }
+        }
+
+        void Update(VAPListRow row) {
+            var list = so.FindProperty(array);
+            if (row.Index < 0 || row.Index >= list.arraySize) {
+                return;
+            }
+            bool added = row.Index >= VAPEditorGUI.SourceArraySize(list);
+            var element = list.GetArrayElementAtIndex(row.Index);
+            VAPUI.SetBar(row.Root, added || element.prefabOverride);
+            row.Editable = editable;
+            bind(row, element, added);
+        }
+
+        internal void Sync(bool force) {
+            var list = so.FindProperty(array);
+            if (list == null || !force && items.Count == list.arraySize) {
+                return;
+            }
+            items.Clear();
+            items.AddRange(Enumerable.Range(0, list.arraySize));
+            view.Rebuild();
+        }
+
+        internal void Refresh(bool canAdd, bool canDelete = true) {
+            bool editChanged = canAdd != editable;
+            editable = canAdd;
+            deletable = canDelete;
+            UpdateFooter();
+            Sync(editChanged);
+            foreach (var row in rows) {
+                if (row.Root.panel != null) {
+                    Update(row);
+                }
+            }
+        }
+    }
+}
+#endif

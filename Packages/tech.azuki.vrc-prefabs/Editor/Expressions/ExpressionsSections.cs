@@ -4,15 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using AnimatorController = UnityEditor.Animations.AnimatorController;
-using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace VAP.Editor {
     internal class ExpressionsSections {
-
         readonly UnityEditor.Editor editor;
         readonly Func<IEnumerable<AnimatorController>> controllers;
-        FrameTimeFactorsGUI factors;
         PlayAudioClipsGUI clips;
 
         internal ExpressionsSections(UnityEditor.Editor editor, Func<IEnumerable<AnimatorController>> controllers) {
@@ -31,68 +28,41 @@ namespace VAP.Editor {
         internal VisualElement Build(Func<bool> visible = null) {
             var root = new VisualElement();
             string key = "VAP.Expressions." + editor.target.GetInstanceID();
-            var frame = new VAPFoldout(key + ".FrameTime", DrawFrameTimeHeader, DrawFrameTimeBody, () => Owner != null && Owner.frameTime).Root;
-            var audio = new VAPFoldout(key + ".Audio", DrawAudioHeader, DrawAudioBody).Root;
+            var frame = new VAPBox(key + ".FrameTime", "Frame Time", false);
+            var enabled = frame.AddEnabled(() => Owner != null && Owner.frameTime, on => {
+                Serialized.Update();
+                Serialized.FindProperty(nameof(VAPExpressions.frameTime)).boolValue = on;
+                Serialized.ApplyModifiedProperties();
+            }, () => Locked);
+            var factors = new FrameTimeFactorsGUI(Serialized, nameof(VAPExpressions.frameTimeFactors));
+            frame.Body.Add(factors.Build());
+            var audio = new VAPBox(key + ".Audio", "Play Audio Clips", false);
+            audio.Body.Add(Clips.Build(() => {
+                var list = AudioControllers();
+                return list.Select(c => (c, list.Count > 1));
+            }));
             void Refresh() {
                 bool show = Owner != null && (visible == null || visible());
-                frame.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
-                audio.style.display = show && AudioControllers().Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                frame.Root.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                var list = show ? AudioControllers() : new List<AnimatorController>();
+                audio.Root.style.display = list.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!show) {
+                    return;
+                }
+                Serialized.Update();
+                var frameTime = Serialized.FindProperty(nameof(VAPExpressions.frameTime));
+                frame.SetAllowed(Owner.frameTime);
+                enabled();
+                frame.SetHeader("Frame Time", null, VRCFuryWrap.Changed(frameTime) || VRCFuryWrap.Changed(Serialized.FindProperty(nameof(VAPExpressions.frameTimeFactors))));
+                factors.Refresh(Owner.frameTimeFactors, Locked);
+                int count = list.Sum(c => Clips.Found(c).Count);
+                audio.SetHeader("Play Audio Clips", count + (count == 1 ? " Play Audio" : " Play Audios"), list.Any(c => Clips.AnyChanged(c, PlayAudioClipsBuild.Prefix(c))));
             }
             Refresh();
-            root.schedule.Execute(Refresh).Every(500);
-            root.Add(frame);
-            root.Add(audio);
+            VAPUI.Every(root, 500, Refresh);
+            root.Add(frame.Root);
+            root.Add(audio.Root);
             return root;
-        }
-
-        void DrawFrameTimeHeader(Rect bar) {
-            if (Owner == null) {
-                return;
-            }
-
-            Serialized.Update();
-            var enabled = Serialized.FindProperty(nameof(VAPExpressions.frameTime));
-            bool changed = VRCFuryWrap.Changed(enabled) || VRCFuryWrap.Changed(Serialized.FindProperty(nameof(VAPExpressions.frameTimeFactors)));
-            VAPEditorGUI.EnabledBar(bar, "Frame Time", enabled, Locked, changed);
-            Serialized.ApplyModifiedProperties();
-        }
-
-        void DrawFrameTimeBody() {
-            if (Owner == null) {
-                return;
-            }
-
-            Serialized.Update();
-            factors ??= new FrameTimeFactorsGUI(Serialized, nameof(VAPExpressions.frameTimeFactors));
-            using (new EditorGUI.DisabledScope(!Owner.frameTime)) {
-                factors.Draw(Owner.frameTimeFactors, Locked);
-            }
-
-            Serialized.ApplyModifiedProperties();
-        }
-
-        void DrawAudioHeader(Rect bar) {
-            var list = AudioControllers();
-            int count = list.Sum(c => Clips.Found(c).Count);
-            bool changed = list.Any(c => Clips.AnyChanged(c, PlayAudioClipsBuild.Prefix(c)));
-            VRCFuryWrap.BarLabels(bar, bar.x, "Play Audio Clips", count + (count == 1 ? " Play Audio" : " Play Audios"), 0.6f, changed);
-        }
-
-        void DrawAudioBody() {
-            if (Owner == null) {
-                return;
-            }
-
-            Serialized.Update();
-            var list = AudioControllers();
-            foreach (var c in list) {
-                if (list.Count > 1) {
-                    EditorGUILayout.Space(4f);
-                    EditorGUILayout.LabelField(c.name, EditorStyles.boldLabel);
-                }
-                Clips.Draw(c, PlayAudioClipsBuild.Prefix(c));
-            }
-            Serialized.ApplyModifiedProperties();
         }
     }
 }

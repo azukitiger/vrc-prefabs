@@ -4,20 +4,17 @@ using UnityEngine;
 
 namespace VAP.Editor {
     internal static class VAPIcons {
-        internal static Texture2D Make(Func<float, float, bool> inside, int size = 32, bool mipmaps = false) {
+        internal static Texture2D Make(Func<float, float, bool> inside) {
+            const int size = 32;
             const int samples = 4;
-            var icon = new Texture2D(size, size, TextureFormat.RGBA32, mipmaps) {
-                hideFlags = HideFlags.HideAndDontSave,
-                filterMode = mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear,
-            };
+            var icon = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear };
             var pixels = new Color32[size * size];
-            float scale = 32f / size;
             for (int y = 0; y < size; y++) {
                 for (int x = 0; x < size; x++) {
                     int hits = 0;
                     for (int sy = 0; sy < samples; sy++) {
                         for (int sx = 0; sx < samples; sx++) {
-                            if (inside((x + (sx + 0.5f) / samples) * scale, (y + (sy + 0.5f) / samples) * scale)) {
+                            if (inside(x + (sx + 0.5f) / samples, y + (sy + 0.5f) / samples)) {
                                 hits++;
                             }
                         }
@@ -28,7 +25,7 @@ namespace VAP.Editor {
             }
 
             icon.SetPixels32(pixels);
-            icon.Apply(mipmaps);
+            icon.Apply();
             return icon;
         }
 

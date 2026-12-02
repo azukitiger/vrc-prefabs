@@ -17,24 +17,24 @@ namespace VAP.Editor {
 
         void OnDisable() => wrap.Disable();
 
-        void DrawFullController() {
-            if (Owner == null || Wrapped == null) {
-                return;
-            }
+        protected override VisualElement MenuPath() => VAPMenuUI.PathField(() => serializedObject, "menuPath", () => Owner != null ? Owner.DefaultMenuPath : "", false);
 
-            FullControllerSource.Resolve(Owner);
-            if (Owner.RootMenus().Count == 0 && Owner.ParameterAssets().Count == 0) {
-                EditorGUILayout.HelpBox("The Full Controller below has no menu or parameters yet.", MessageType.Info);
-            } else {
-                DrawContents(Owner);
+        VisualElement Top() {
+            var root = new VisualElement();
+            var empty = new HelpBox("The Full Controller below has no menu or parameters yet.", HelpBoxMessageType.Info);
+            root.Add(empty);
+            bool HasContents() => Owner.RootMenus().Count > 0 || Owner.ParameterAssets().Count > 0;
+            root.Add(Contents(() => Owner != null && Wrapped != null && HasContents() ? Owner : null));
+            void Refresh() {
+                bool ready = Owner != null && Wrapped != null;
+                if (ready) {
+                    FullControllerSource.Resolve(Owner);
+                }
+                empty.style.display = ready && !HasContents() ? DisplayStyle.Flex : DisplayStyle.None;
             }
-        }
-
-        protected override void DrawMenuPath(VAPExpressions component) {
-            serializedObject.Update();
-            VAPEditorGUI.MenuPathField(serializedObject.FindProperty("menuPath"), Owner.DefaultMenuPath);
-            serializedObject.ApplyModifiedProperties();
-            EditorGUILayout.Space(2f);
+            Refresh();
+            VAPUI.Every(root, 300, Refresh);
+            return root;
         }
 
         IEnumerable<Object> Controllers() {
@@ -49,12 +49,9 @@ namespace VAP.Editor {
             }
         }
 
-        void DrawInfo(Rect rect) {
-            var names = Controllers().Where(o => o != null).Select(o => o.name).ToList();
-            VRCFuryWrap.BarLabels(rect, rect.x, "Full Controller", string.Join(", ", names), 0.6f, VRCFuryWrap.ContentChanged(Wrapped));
-        }
+        (string, string, bool) Info() => ("Full Controller", string.Join(", ", Controllers().Where(o => o != null).Select(o => o.name)), VRCFuryWrap.ContentChanged(Wrapped));
 
-        public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(wrap.Build(this, DrawFullController, DrawInfo,
+        public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(wrap.Build(this, Top(), Info,
             new ExpressionsSections(this, () => ControllerCopy.FullControllers(Wrapped).ToList()).Build(), true), this);
     }
 }

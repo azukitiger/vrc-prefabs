@@ -1,19 +1,16 @@
 #if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
 using UnityEditor;
-using UnityEngine;
 using UnityEngine.UIElements;
-using VRC.SDK3.Avatars.ScriptableObjects;
 
 namespace VAP.Editor {
     public abstract class VAPExpressionsEditor : UnityEditor.Editor {
-        static readonly GUIContent MenuHeader = new GUIContent("Menu");
-        static readonly GUIContent MenuHint = new GUIContent("Right-click an item to remove, restore or revert it");
+        const string MenuHint = "Right-click an item to remove, restore or revert it";
 
-        SubMenusSection subMenusSection;
-
-        static string SyncedBits(VAPExpressions component, System.Collections.Generic.HashSet<string> unsynced) {
+        static string SyncedBits(VAPExpressions component, HashSet<string> unsynced) {
             int cost = 0;
-            var counted = new System.Collections.Generic.HashSet<string>();
+            var counted = new HashSet<string>();
             foreach (var asset in component.ParameterAssets()) {
                 if (asset.parameters != null) {
                     foreach (var p in asset.parameters) {
@@ -27,24 +24,61 @@ namespace VAP.Editor {
             return $"{cost} synced bits";
         }
 
-        protected virtual void DrawMenuPath(VAPExpressions component) {
-        }
+        protected virtual VisualElement MenuPath() => null;
 
-        protected void DrawContents(VAPExpressions component) {
-            subMenusSection ??= new SubMenusSection(component);
-            string bits = component.ParameterAssets().Count > 0 ? SyncedBits(component, component.UnsyncedParameters()) : null;
-            if (component.RootMenus().Count > 0) {
-                EditorGUILayout.Space(6f);
-                VAPEditorGUI.BeginMenuBox();
-                var header = EditorGUILayout.GetControlRect();
-                SubMenusSection.DrawHeader(header, subMenusSection.SingleSteps(), MenuHeader, bits);
-                DrawMenuPath(component);
-                subMenusSection.Draw();
-                EditorGUILayout.LabelField(MenuHint, VAPEditorGUI.RightMini);
-                VAPEditorGUI.EndMenuBox();
-            } else if (bits != null) {
-                EditorGUILayout.LabelField(bits, EditorStyles.miniLabel);
+        protected VisualElement Contents(Func<VAPExpressions> component) {
+            var root = new VisualElement();
+            SubMenusSection section = null;
+            VAPExpressions current = null;
+            var box = VAPMenuUI.Box();
+            var header = new VisualElement();
+            box.Add(header);
+            var path = MenuPath();
+            if (path != null) {
+                path.style.marginBottom = 2f;
+                box.Add(path);
             }
+            var body = new VisualElement();
+            box.Add(body);
+            box.Add(VAPMenuUI.Hint(MenuHint));
+            var bitsOnly = new Label { style = { fontSize = 10f } };
+            root.Add(box);
+            root.Add(bitsOnly);
+            string headerKey = null;
+            void Refresh() {
+                var c = component();
+                if (c == null) {
+                    root.style.display = DisplayStyle.None;
+                    return;
+                }
+                root.style.display = DisplayStyle.Flex;
+                if (c != current) {
+                    current = c;
+                    section = new SubMenusSection(c);
+                    body.Clear();
+                    body.Add(section.Root);
+                    headerKey = null;
+                }
+                string bits = c.ParameterAssets().Count > 0 ? SyncedBits(c, c.UnsyncedParameters()) : null;
+                bool hasMenu = c.RootMenus().Count > 0;
+                box.style.display = hasMenu ? DisplayStyle.Flex : DisplayStyle.None;
+                bitsOnly.style.display = !hasMenu && bits != null ? DisplayStyle.Flex : DisplayStyle.None;
+                bitsOnly.text = bits ?? "";
+                if (!hasMenu) {
+                    return;
+                }
+                var steps = section.SingleSteps();
+                string next = (steps != null ? string.Join("/", steps) : "") + "|" + bits;
+                if (next != headerKey) {
+                    headerKey = next;
+                    header.Clear();
+                    header.Add(VAPMenuUI.Header(steps, "Menu", bits));
+                }
+                section.Refresh();
+            }
+            Refresh();
+            VAPUI.Every(root, 250, Refresh);
+            return root;
         }
     }
 }

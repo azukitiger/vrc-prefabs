@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 using VRC.SDK3.Avatars.Components;
@@ -10,38 +11,11 @@ using VRC.SDK3A.Editor;
 namespace VAP.Editor {
     [CustomEditor(typeof(VAPFaceTrackingDebug))]
     [CanEditMultipleObjects]
-    public class VAPFaceTrackingDebugEditor : VAPBlendshapeSetEditorBase {
-        Cached<string> conflict;
-
-        protected override void DrawNotices() {
-            if (targets.Length != 1) {
-                return;
-            }
-
-            conflict ??= new Cached<string>(1.0, () => {
-                var c = (VAPFaceTrackingDebug)target;
-                return BlendshapeSetNameCheck.Conflict(c, VAPAvatar.Descriptor(c));
-            });
-            if (conflict.Value is string text) {
-                EditorGUILayout.HelpBox(text + " Use a different name. The avatar won't build until this is fixed.", MessageType.Error);
-            }
-        }
-    }
-
-    public abstract class VAPBlendshapeSetEditorBase : UnityEditor.Editor {
-        protected virtual string Title => "VRC Face Tracking BlendShape Set";
-        protected virtual string LogName => "VAP Face Tracking BlendShape Set";
-        protected virtual GUIContent SetNameLabel => NameLabel;
-        protected virtual GUIContent MeshesFieldLabel => MeshesLabel;
-        protected virtual bool ShowWeight => true;
-        protected virtual bool IncludeAvatarMeshes => true;
-        protected virtual void DrawSetName(Rect rect, SerializedProperty nameProp) =>
-            EditorGUI.PropertyField(rect, nameProp, SetNameLabel);
-        protected virtual void DrawNotices() { }
-
-        const float Padding = 10f;
-        protected static float Line => VAPEditorGUI.Line;
-        protected static float Step => Line + EditorGUIUtility.standardVerticalSpacing;
+    public class VAPFaceTrackingDebugEditor : UnityEditor.Editor {
+        const string Title = "VRC Face Tracking BlendShape Set";
+        const string LogName = "VAP Face Tracking BlendShape Set";
+        static float Line => VAPEditorGUI.Line;
+        static float Step => Line + EditorGUIUtility.standardVerticalSpacing;
         static float HiddenTop => Step * 4f + 10f;
 
         static readonly GUIContent CopyContent = new GUIContent("Copy", "Copy this Blendshapes Set, to paste into the avatar descriptor or another component.");
@@ -54,19 +28,126 @@ namespace VAP.Editor {
         static readonly GUIContent MeshesLabel = new GUIContent("Face Tracking Meshes",
             "Added to the avatar's Face Tracking Meshes at build time. Leave empty to use meshes under this object " +
             "that have blendshapes used by this set or matching the auto-fill format.");
+        static readonly string[] Tabs = { "All", "Eyes", "Brows", "Nose", "Cheek", "Jaw", "Lip", "Mouth", "Tongue", "Throat", "Visemes" };
 
         List<SkinnedMeshRenderer> catalogMeshes = new List<SkinnedMeshRenderer>();
         readonly FaceTrackingBlendshapesSetDrawer drawer = new FaceTrackingBlendshapesSetDrawer();
         static readonly System.Reflection.FieldInfo StatesField = typeof(FaceTrackingBlendshapesSetDrawer).GetField(
             "_states", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        static readonly System.Reflection.MethodInfo InvalidateBindings = typeof(FaceTrackingEditorContext).GetMethod(
+            "InvalidateBindings", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
 
-        public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(VAPInspectorHeader.Create(Title, SafeDrawFields, this), this);
-
+        VisualElement single, fields;
+        PropertyField meshes;
+        HelpBox multi, hint, error;
+        Button paste, autoFill;
+        Cached<string> conflict;
         string lastError;
 
-        void SafeDrawFields() {
+        bool Locked => targets.Any(VAPPrefabLock.IsFromPrefab);
+
+        public override VisualElement CreateInspectorGUI() {
+            var root = new VisualElement();
+            root.Add(VAPUI.Status(1000, () => targets.Length == 1 && target != null ? (Conflict(), MessageType.Error) : (null, MessageType.None)));
+            multi = new HelpBox("Select one component to edit its Blendshapes Set.", HelpBoxMessageType.None);
+            root.Add(multi);
+            single = new VisualElement();
+            root.Add(single);
+            meshes = new PropertyField(serializedObject.FindProperty("meshes"), MeshesLabel.text) { tooltip = MeshesLabel.tooltip };
+            single.Add(meshes);
+            single.Add(VAPUI.Space(4f));
+
+            var box = new VisualElement();
+            box.AddToClassList("unity-box");
+            box.style.paddingLeft = box.style.paddingRight = box.style.paddingTop = box.style.paddingBottom = 10f;
+            var copy = new Button(() => EditorGUIUtility.systemCopyBuffer = FaceTrackingClipboard.SerializeBlendshapesSets(new[] { ((VAPBlendshapeSetBase)target).blendshapesSet })) {
+                text = CopyContent.text,
+                tooltip = CopyContent.tooltip,
+                style = { width = 64f, marginRight = 0f },
+            };
+            paste = new Button(() => {
+                serializedObject.Update();
+                PasteSet(serializedObject.FindProperty("blendshapesSet"));
+            }) { text = PasteContent.text, tooltip = PasteContent.tooltip, style = { width = 64f, marginLeft = 6f, marginRight = 0f } };
+            box.Add(VAPUI.Header("Blendshapes Set", VAPUI.Row(copy, paste)));
+            fields = new VisualElement();
+            var name = new TextField(NameLabel.text) { bindingPath = "blendshapesSet.setName", tooltip = NameLabel.tooltip, maxLength = 100 };
+            name.AddToClassList(TextField.alignedFieldUssClassName);
+            fields.Add(name);
+            var weight = new Slider(WeightLabel.text, 0f, 1f) { bindingPath = "blendshapesSet.setWeight", tooltip = WeightLabel.tooltip, showInputField = true };
+            weight.AddToClassList(Slider.alignedFieldUssClassName);
+            fields.Add(weight);
+            var format = new TextField(FormatLabel.text) { bindingPath = "nameFormat", tooltip = FormatLabel.tooltip };
+            format.AddToClassList(TextField.alignedFieldUssClassName);
+            format.style.marginTop = 5f;
+            fields.Add(format);
+            hint = new HelpBox("", HelpBoxMessageType.Info);
+            fields.Add(hint);
+            autoFill = new Button(() => {
+                serializedObject.Update();
+                AutoFill(serializedObject.FindProperty("blendshapesSet"), serializedObject.FindProperty("nameFormat").stringValue);
+            }) { text = "Auto-Fill Blendshapes" };
+            var clear = new Button(() => {
+                if (!EditorUtility.DisplayDialog("Clear Blendshapes", "Clear every blendshape mapping in this set?", "Clear", "Cancel")) {
+                    return;
+                }
+                serializedObject.Update();
+                Undo.SetCurrentGroupName("Clear Blendshapes");
+                FaceTrackingDebugSetFiller.Clear(serializedObject.FindProperty("blendshapesSet"));
+                serializedObject.ApplyModifiedProperties();
+                RefreshDrawer();
+            }) { text = "Clear Blendshapes" };
+            var buttons = VAPUI.Row(VAPUI.Grow(autoFill), VAPUI.Grow(clear));
+            buttons.style.marginTop = 5f;
+            fields.Add(buttons);
+            box.Add(fields);
+            box.Add(new IMGUIContainer(SafeDrawSdk));
+            single.Add(box);
+            error = new HelpBox("", HelpBoxMessageType.Error) { style = { display = DisplayStyle.None } };
+            root.Add(error);
+            Refresh();
+            VAPUI.Every(root, 200, Refresh);
+            VAPInspectorHeader.Attach(root, Title, this);
+            return VAPPrefabLock.AddEditButton(root, this);
+        }
+
+        string Conflict() {
+            conflict ??= new Cached<string>(1.0, () => {
+                var c = (VAPFaceTrackingDebug)target;
+                return BlendshapeSetNameCheck.Conflict(c, VAPAvatar.Descriptor(c));
+            });
+            return conflict.Value is string text ? text + " Use a different name. The avatar won't build until this is fixed." : null;
+        }
+
+        void Refresh() {
+            if (target == null) {
+                return;
+            }
+            bool one = targets.Length == 1;
+            multi.style.display = one ? DisplayStyle.None : DisplayStyle.Flex;
+            single.style.display = one ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!one) {
+                return;
+            }
+            serializedObject.Update();
+            bool locked = Locked;
+            fields.SetEnabled(!locked);
+            paste.SetEnabled(!locked);
+            meshes.SetEnabled(!locked);
+            string format = serializedObject.FindProperty("nameFormat").stringValue;
+            bool formatHint = FaceTrackingDebugSetFiller.HasFormat(format) && !format.Contains("*");
+            hint.style.display = formatHint ? DisplayStyle.Flex : DisplayStyle.None;
+            if (formatHint) {
+                hint.text = $"Use * for the tracking key name, like *Debug, Debug* or Debug*Debug. Without *, this is read as {FaceTrackingDebugSetFiller.Normalize(format)}.";
+            }
+            autoFill.SetEnabled(catalogMeshes.Count > 0 && FaceTrackingDebugSetFiller.HasFormat(format));
+            error.style.display = lastError != null ? DisplayStyle.Flex : DisplayStyle.None;
+            error.text = lastError != null ? "Couldn't draw this component:\n" + lastError : "";
+        }
+
+        void SafeDrawSdk() {
             try {
-                DrawFields();
+                DrawSdk();
                 lastError = null;
             } catch (ExitGUIException) {
                 throw;
@@ -77,103 +158,29 @@ namespace VAP.Editor {
 
                 lastError = e.Message;
             }
-            if (lastError != null) {
-                EditorGUILayout.HelpBox("Couldn't draw this component:\n" + lastError, MessageType.Error);
-            }
         }
 
-        void DrawFields() {
-            if (target == null) {
+        void DrawSdk() {
+            if (target == null || targets.Length != 1) {
                 return;
             }
 
             serializedObject.Update();
-            bool locked = targets.Any(VAPPrefabLock.IsFromPrefab);
-            DrawNotices();
-
-            if (targets.Length > 1) {
-                EditorGUILayout.HelpBox("Select one component to edit its Blendshapes Set.", MessageType.None);
-                return;
-            }
-
+            bool locked = Locked;
             var component = (VAPBlendshapeSetBase)target;
             var set = serializedObject.FindProperty("blendshapesSet");
-            var format = serializedObject.FindProperty("nameFormat");
-            var meshes = serializedObject.FindProperty("meshes");
             FaceTrackingDebugSetFiller.EnsureArrays(set);
             UpdateCatalog(component, set);
-
-            using (new EditorGUI.DisabledScope(locked)) {
-                EditorGUILayout.PropertyField(meshes, MeshesFieldLabel, true);
-            }
-
-            EditorGUILayout.Space(4f);
-
             float sdkHeight = drawer.GetPropertyHeight(set, GUIContent.none);
-            bool formatHint = FaceTrackingDebugSetFiller.HasFormat(format.stringValue) && !format.stringValue.Contains("*");
-            float hintHeight = formatHint ? 34f : 0f;
-            float ourRows = ShowWeight ? HiddenTop : HiddenTop - Step;
-            float boxHeight = Padding * 2 + Step + ourRows + hintHeight + (sdkHeight - HiddenTop);
-            var box = GUILayoutUtility.GetRect(0f, boxHeight, GUILayout.ExpandWidth(true));
-            GUI.Box(box, GUIContent.none, GUI.skin.box);
-            var position = new Rect(box.x + Padding, box.y + Padding, box.width - Padding * 2, box.height - Padding * 2);
-
-            var header = TakeLine(ref position);
-            EditorGUI.LabelField(header, "Blendshapes Set", EditorStyles.boldLabel);
-            if (GUI.Button(new Rect(header.xMax - 134f, header.y, 64f, Line), CopyContent)) {
-                EditorGUIUtility.systemCopyBuffer = FaceTrackingClipboard.SerializeBlendshapesSets(new[] { component.blendshapesSet });
-            }
-
+            var clip = GUILayoutUtility.GetRect(0f, sdkHeight - HiddenTop, GUILayout.ExpandWidth(true));
             using (new EditorGUI.DisabledScope(locked)) {
-                if (GUI.Button(new Rect(header.xMax - 64f, header.y, 64f, Line), PasteContent)) {
-                    PasteSet(set);
-                    GUIUtility.ExitGUI();
-                }
-            }
-
-            using (new EditorGUI.DisabledScope(locked)) {
-                var nameProp = set.FindPropertyRelative("setName");
-                DrawSetName(TakeLine(ref position), nameProp);
-                if (nameProp.stringValue.Length > 100) {
-                    nameProp.stringValue = nameProp.stringValue.Substring(0, 100);
-                }
-
-                if (ShowWeight) {
-                    EditorGUI.Slider(TakeLine(ref position), set.FindPropertyRelative("setWeight"), 0f, 1f, WeightLabel);
-                }
-
-                position.y += 5f;
-                EditorGUI.PropertyField(TakeLine(ref position), format, FormatLabel);
-                if (formatHint) {
-                    string read = FaceTrackingDebugSetFiller.Normalize(format.stringValue);
-                    EditorGUI.HelpBox(new Rect(position.x, position.y, position.width, hintHeight - 4f),
-                        $"Use * for the tracking key name, like *Debug, Debug* or Debug*Debug. Without *, this is read as {read}.",
-                        MessageType.Info);
-                    position.y += hintHeight;
-                }
-                position.y += 5f;
-
-                var buttons = TakeLine(ref position);
-                using (new EditorGUI.DisabledScope(catalogMeshes.Count == 0 || !FaceTrackingDebugSetFiller.HasFormat(format.stringValue))) {
-                    if (GUI.Button(new Rect(buttons.x, buttons.y, buttons.width / 2 - 2f, Line), "Auto-Fill Blendshapes")) {
-                        AutoFill(set, format.stringValue);
-                    }
-                }
-                if (GUI.Button(new Rect(buttons.x + buttons.width / 2 + 2f, buttons.y, buttons.width / 2 - 2f, Line), "Clear Blendshapes")
-                    && EditorUtility.DisplayDialog("Clear Blendshapes", "Clear every blendshape mapping in this set?", "Clear", "Cancel")) {
-                    Undo.SetCurrentGroupName("Clear Blendshapes");
-                    FaceTrackingDebugSetFiller.Clear(set);
-                    RefreshDrawer();
-                }
-
-                var clip = new Rect(position.x, position.y, position.width, sdkHeight - HiddenTop);
                 HandleScrollWheel(clip);
                 GUI.BeginClip(clip);
                 drawer.OnGUI(new Rect(0f, -HiddenTop, clip.width, sdkHeight), set, GUIContent.none);
                 GUI.EndClip();
             }
             if (locked) {
-                DrawViewControls(new Rect(position.x, position.y, position.width, sdkHeight - HiddenTop));
+                DrawViewControls(clip);
             }
 
             serializedObject.ApplyModifiedProperties();
@@ -186,8 +193,6 @@ namespace VAP.Editor {
 
             return states[(target.GetInstanceID(), "$inspector")];
         }
-
-        static readonly string[] Tabs = { "All", "Eyes", "Brows", "Nose", "Cheek", "Jaw", "Lip", "Mouth", "Tongue", "Throat", "Visemes" };
 
         void DrawViewControls(Rect area) {
             object state = ViewState();
@@ -249,16 +254,10 @@ namespace VAP.Editor {
             return scrollField != null && heightField != null && content > view;
         }
 
-        protected static Rect TakeLine(ref Rect position) {
-            var line = new Rect(position.x, position.y, position.width, Line);
-            position.y += Step;
-            return line;
-        }
-
         void UpdateCatalog(VAPBlendshapeSetBase component, SerializedProperty set) {
             var list = new List<SkinnedMeshRenderer>();
             var descriptor = VAPAvatar.Descriptor(component);
-            if (IncludeAvatarMeshes && descriptor != null && descriptor.faceTrackingMeshes != null) {
+            if (descriptor != null && descriptor.faceTrackingMeshes != null) {
                 list.AddRange(descriptor.faceTrackingMeshes.Where(m => m != null));
             }
 
@@ -294,9 +293,6 @@ namespace VAP.Editor {
                       (missing.Count > 0 ? $" Not found ({missing.Count}): {string.Join(", ", missing.Take(10))}{(missing.Count > 10 ? ", ..." : "")}" : ""),
                       target);
         }
-
-        static readonly System.Reflection.MethodInfo InvalidateBindings = typeof(FaceTrackingEditorContext).GetMethod(
-            "InvalidateBindings", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
 
         static void RefreshDrawer() => InvalidateBindings?.Invoke(null, null);
 

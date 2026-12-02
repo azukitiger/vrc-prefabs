@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 using VRC.SDK3.Avatars.Components;
 
 namespace VAP.Editor {
@@ -18,20 +19,14 @@ namespace VAP.Editor {
         static readonly GUIContent SetLabel = new GUIContent("Blendshapes Set", "The Blendshapes Set whose blendshapes the correctives combine.");
         static readonly GUIContent ExpressionLabel = new GUIContent("Expression",
             "Made from the tracking keys of the two blendshapes, with this component's Limit Blendshape behaviors applied.");
-        static readonly GUIContent[] PreviewMode = { new GUIContent("Apply to Blendshape") };
-        static readonly GUIContent[] PreviewCombine = { new GUIContent("Custom") };
-
-        static float Line => VAPEditorGUI.Line;
-        static float HeaderHeight => VAPEditorGUI.BoxHeaderHeight;
         const float LabelWidth = 90f;
-        static GUIStyle wrapStyle, listStyle;
-        static GUIStyle WrapStyle => wrapStyle ??= new GUIStyle(EditorStyles.textArea) { wordWrap = true };
-        static GUIStyle ListStyle => listStyle ??= new GUIStyle(EditorStyles.miniLabel) { wordWrap = true };
 
         readonly SerializedObject serializedObject;
         readonly Func<VRCAvatarDescriptor> descriptor;
         readonly Cached<Dictionary<string, string[]>> sets;
         readonly Cached<(string note, List<(string shape, string expression)> made, List<string> skipped)> preview;
+        VisualElement picker, box;
+        string key;
 
         internal CorrectivesSection(SerializedObject serializedObject, Func<VRCAvatarDescriptor> descriptor, Cached<Dictionary<string, string[]>> sets) {
             this.serializedObject = serializedObject;
@@ -43,16 +38,84 @@ namespace VAP.Editor {
         internal int Count => preview.Value.made is List<(string shape, string expression)> made
             ? made.Count(m => !Disabled(m.shape)) : 0;
 
-        internal void Draw(bool locked) {
-            if (serializedObject.FindProperty(nameof(VAPParameterBehaviors.perBehaviorSet)).boolValue) {
-                using (new EditorGUI.DisabledScope(locked)) {
-                    VAPEditorGUI.SetFieldWithPicker(serializedObject.FindProperty(nameof(VAPParameterBehaviors.correctivesSet)),
-                        SetLabel, () => sets.Value.Keys);
-                }
+        internal VisualElement Build() {
+            var root = new VisualElement();
+            picker = VAPUI.PickerField(SetLabel.text, SetLabel.tooltip, nameof(VAPParameterBehaviors.correctivesSet), () => sets.Value.Keys,
+                "No Blendshapes Sets on this avatar", () => serializedObject);
+            picker.style.marginBottom = 2f;
+            root.Add(picker);
+            box = VAPUI.Box();
+            root.Add(box);
+            return root;
+        }
 
-                EditorGUILayout.Space(2f);
+        internal void Refresh(bool locked) {
+            picker.style.display = serializedObject.FindProperty(nameof(VAPParameterBehaviors.perBehaviorSet)).boolValue ? DisplayStyle.Flex : DisplayStyle.None;
+            picker.SetEnabled(!locked);
+            var (note, made, skipped) = preview.Value;
+            string next = note + "|" + (made == null ? "" : string.Join(";", made.Select(m => m.shape + "=" + m.expression + "=" + Disabled(m.shape)))) + "|" +
+                          (skipped == null ? "" : string.Join(",", skipped)) + "|" + locked;
+            if (next == key) {
+                return;
             }
-            DrawPreview();
+            key = next;
+            box.Clear();
+            if (note != null) {
+                box.Add(Wrapped(note));
+                return;
+            }
+            int on = made.Count(m => !Disabled(m.shape));
+            var title = new Label($"Creates {on} behavior{(on == 1 ? "" : "s")} at build:") { tooltip = HeaderLabel.tooltip };
+            title.style.fontSize = 10f;
+            title.style.unityFontStyleAndWeight = FontStyle.Bold;
+            box.Add(title);
+            foreach (var (shape, expression) in made) {
+                box.Add(Behavior(shape, expression));
+            }
+            if (skipped.Count > 0) {
+                var label = Wrapped($"Already driven by another Apply to Blendshape behavior, not created: {string.Join(", ", skipped)}");
+                label.tooltip = string.Join("\n", skipped);
+                box.Add(label);
+            }
+        }
+
+        static Label Wrapped(string text) => new Label(text) { style = { fontSize = 10f, whiteSpace = WhiteSpace.Normal } };
+
+        VisualElement Behavior(string shape, string expression) {
+            bool enabled = !Disabled(shape);
+            var root = new VisualElement { style = { marginTop = 2f } };
+            var header = VAPUI.Box();
+            header.style.flexDirection = FlexDirection.Row;
+            header.style.alignItems = Align.Center;
+            var check = new Toggle { value = enabled, tooltip = enabled ? "Uncheck to not create this corrective." : "Check to create this corrective." };
+            check.style.marginRight = 4f;
+            check.RegisterValueChangedCallback(e => {
+                serializedObject.Update();
+                SetDisabled(shape, !e.newValue);
+                serializedObject.ApplyModifiedProperties();
+            });
+            var mode = new PopupField<string>(new List<string> { "Apply to Blendshape" }, 0) { style = { width = 150f, marginLeft = 0f } };
+            mode.SetEnabled(false);
+            var name = new TextField { value = shape, isReadOnly = true };
+            VAPUI.Grow(name);
+            var combine = new PopupField<string>(new List<string> { "Custom" }, 0) { style = { width = 70f, marginRight = 0f } };
+            combine.SetEnabled(false);
+            var body = VAPUI.Row(mode, name, combine);
+            VAPUI.Grow(body);
+            body.SetEnabled(enabled);
+            header.Add(check);
+            header.Add(body);
+            root.Add(header);
+            var label = new Label(ExpressionLabel.text) { tooltip = ExpressionLabel.tooltip, style = { width = LabelWidth - 15f, marginLeft = 15f, flexShrink = 0f } };
+            var text = new TextField { value = expression, isReadOnly = true, multiline = true };
+            text.style.whiteSpace = WhiteSpace.Normal;
+            VAPUI.Grow(text);
+            var row = VAPUI.Row(label, text);
+            row.style.alignItems = Align.FlexStart;
+            row.style.marginTop = 3f;
+            row.SetEnabled(enabled);
+            root.Add(row);
+            return root;
         }
 
         (string note, List<(string shape, string expression)> made, List<string> skipped) MakePreview() {
@@ -85,64 +148,6 @@ namespace VAP.Editor {
             return (null,
                 found.Where(f => !applied.Contains(f.shape)).ToList(),
                 found.Select(f => f.shape).Where(applied.Contains).Distinct().ToList());
-        }
-
-        void DrawPreview() {
-            var (note, made, skipped) = preview.Value;
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox)) {
-                if (note != null) {
-                    EditorGUILayout.LabelField(note, ListStyle);
-                    return;
-                }
-                int on = made.Count(m => !Disabled(m.shape));
-                EditorGUILayout.LabelField(new GUIContent($"Creates {on} behavior{(on == 1 ? "" : "s")} at build:", HeaderLabel.tooltip),
-                    EditorStyles.miniBoldLabel);
-                foreach (var (shape, expression) in made) {
-                    DrawBehavior(shape, expression);
-                }
-
-                if (skipped.Count > 0) {
-                    EditorGUILayout.LabelField(new GUIContent(
-                        $"Already driven by another Apply to Blendshape behavior, not created: {string.Join(", ", skipped)}",
-                        string.Join("\n", skipped)), ListStyle);
-                }
-            }
-        }
-
-        void DrawBehavior(string shape, string expression) {
-            float width = EditorGUIUtility.currentViewWidth - LabelWidth - 60f;
-            float exprH = Mathf.Max(Line, WrapStyle.CalcHeight(new GUIContent(expression), width));
-            var rect = EditorGUILayout.GetControlRect(false, HeaderHeight + exprH + 6f);
-            var header = new Rect(rect.x, rect.y, rect.width, HeaderHeight);
-            if (Event.current.type == EventType.Repaint) {
-                EditorStyles.helpBox.Draw(header, false, false, false, false);
-            }
-
-            var row = EditorStyles.helpBox.padding.Remove(header);
-            row.height = Line;
-
-            bool enabled = !Disabled(shape);
-            EditorGUI.BeginChangeCheck();
-            bool next = EditorGUI.Toggle(new Rect(row.x, row.y, 16f, Line),
-                new GUIContent("", enabled ? "Uncheck to not create this corrective." : "Check to create this corrective."), enabled);
-            if (EditorGUI.EndChangeCheck()) {
-                SetDisabled(shape, !next);
-            }
-
-            const float modeWidth = 150f, combineWidth = 70f;
-            float modeX = row.x + 20f;
-            float combineX = row.xMax - combineWidth;
-            using var dim = new EditorGUI.DisabledScope(!next);
-            using (new EditorGUI.DisabledScope(true)) {
-                EditorGUI.Popup(new Rect(modeX, row.y, modeWidth, Line), 0, PreviewMode);
-                EditorGUI.Popup(new Rect(combineX, row.y, combineWidth, Line), 0, PreviewCombine);
-            }
-            float nameX = modeX + modeWidth + 4f;
-            EditorGUI.SelectableLabel(new Rect(nameX, row.y, combineX - 4f - nameX, Line), shape, EditorStyles.textField);
-
-            float y = rect.y + HeaderHeight + 3f;
-            EditorGUI.LabelField(new Rect(rect.x + 15f, y, LabelWidth - 15f, Line), ExpressionLabel);
-            EditorGUI.SelectableLabel(new Rect(rect.x + LabelWidth, y, rect.width - LabelWidth, exprH), expression, WrapStyle);
         }
 
         SerializedProperty DisabledList => serializedObject.FindProperty(nameof(VAPParameterBehaviors.disabledCorrectives));

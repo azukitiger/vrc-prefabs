@@ -46,7 +46,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1514.0
+  vrcfuryVersion: 1.1529.0
   somethingIsBroken: 0
   config:
     features: []
@@ -395,7 +395,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1514.0
+  vrcfuryVersion: 1.1529.0
   somethingIsBroken: 0
   config:
     features: []
@@ -450,6 +450,7 @@ MonoBehaviour:
         faceTrackingParameterBehaviors: []
         visemeDampenMode: 0
         visemeDampenAmount: 1
+        disableAvatarDescriptorEyeBoneRotation: 0
         injectSpsDepthParam: 
         injectSpsVelocityParam: 
         allNonsyncedAreGlobal: 0
@@ -585,7 +586,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1514.0
+  vrcfuryVersion: 1.1529.0
   somethingIsBroken: 0
   config:
     features: []
@@ -1016,7 +1017,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1514.0
+  vrcfuryVersion: 1.1529.0
   somethingIsBroken: 0
   config:
     features: []
