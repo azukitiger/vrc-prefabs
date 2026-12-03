@@ -14,7 +14,7 @@ namespace VAP.Editor {
         static readonly Color LightRowTint = new Color(0f, 0f, 0f, 0.05f);
         static readonly Color SlashColor = new Color(0.6f, 0.6f, 0.6f);
         internal static readonly Color RemovedBar = new Color(0.9f, 0.3f, 0.25f);
-        static Color BoxFill => EditorGUIUtility.isProSkin ? new Color(0.17f, 0.17f, 0.17f) : new Color(0.72f, 0.72f, 0.72f);
+        internal static Color BoxFill => EditorGUIUtility.isProSkin ? new Color(0.17f, 0.17f, 0.17f) : new Color(0.72f, 0.72f, 0.72f);
         static Color BoxBorder => EditorGUIUtility.isProSkin ? new Color(0.1f, 0.1f, 0.1f) : new Color(0.55f, 0.55f, 0.55f);
 
         internal static VisualElement Box() {

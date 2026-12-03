@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace VAP.Editor {
     public static class VAPPrefabLock {
         public static bool IsFromPrefab(Object target) {
-            if (!(target is Component component) || !PrefabUtility.IsPartOfPrefabInstance(component)) {
+            if (!(target is Component component) || component == null || !PrefabUtility.IsPartOfPrefabInstance(component)) {
                 return false;
             }
 

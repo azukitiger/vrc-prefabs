@@ -401,6 +401,21 @@ namespace VAP.Editor {
         static readonly System.Reflection.PropertyInfo InspectorEditor =
             typeof(UnityEditor.UIElements.InspectorElement).GetProperty("editor", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
 
+        internal static void HideNonPrefabOverrides(VisualElement root, Func<UnityEngine.Object[]> targets) {
+            Every(root, 50, () => {
+                bool prefab = targets().Any(t => t is Component c && PrefabUtility.IsPartOfPrefabInstance(c));
+                var inspector = root.GetFirstAncestorOfType<UnityEditor.UIElements.InspectorElement>();
+                var bars = inspector?.Q("unity-prefab-override-bars-container");
+                if (bars != null) {
+                    bars.style.display = prefab ? StyleKeyword.Null : DisplayStyle.None;
+                }
+                if (prefab) {
+                    return;
+                }
+                root.Query(className: UnityEditor.UIElements.BindingExtensions.prefabOverrideUssClassName).ForEach(e => e.RemoveFromClassList(UnityEditor.UIElements.BindingExtensions.prefabOverrideUssClassName));
+            });
+        }
+
         internal static void Every(VisualElement element, long ms, Action action) {
             element.schedule.Execute(() => {
                 if (!Stale(element)) {
@@ -582,6 +597,7 @@ namespace VAP.Editor {
         readonly VisualElement rightBox;
         VisualElement error;
         bool allowed = true;
+        Color? background;
 
         internal VisualElement Root { get; }
         internal VisualElement Body => foldout.contentContainer;
@@ -661,6 +677,11 @@ namespace VAP.Editor {
             rightBox.Add(element);
         }
 
+        internal void SetBackground(Color color) {
+            background = color;
+            Root.style.backgroundColor = color;
+        }
+
         internal void SetExpanded(bool open) {
             if (foldout.value != open) {
                 foldout.SetValueWithoutNotify(open);
@@ -710,7 +731,7 @@ namespace VAP.Editor {
                 return;
             }
             allowed = on;
-            Root.style.backgroundColor = VAPFoldout.Background(on);
+            Root.style.backgroundColor = background ?? VAPFoldout.Background(on);
             var title = foldout.Q<Toggle>().Q<Label>(className: Toggle.textUssClassName);
             if (title != null) {
                 title.style.color = on ? StyleKeyword.Null : (StyleColor)VAPFoldout.DisabledText;

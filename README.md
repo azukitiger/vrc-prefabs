@@ -362,34 +362,38 @@ These are added from **Add Component** > **VAP** in the **Inspector**. They are 
 
 > Requires [NDMF](https://ndmf.nadena.dev) and [VRCFury](https://vrcfury.com).
 
-Components that only work once per avatar can still be added more than once. The one closest to the avatar root is used, and the others say so in their inspector.
+Components that can only be defined once per avatar will only use the one closest to the avatar root.
 
 ## 🧩 Animation Combiner
 
 Combines animations at build time. The animation files are never changed.
 
-### Instructions
-1. Add **VAP** > **Animation Combiner** anywhere in the avatar.
-2. Set **Source Animations Root** to the object the source animations were recorded from, or leave it empty if they were recorded from the avatar root. At build time their paths are matched to what is under **Source Animations Root** and fixed to work from the avatar root, so moving or renaming the object doesn't break them.
-3. In each row, pick the **Target Animation**, the **Mode**, and the **With Source Animation** being combined.
-4. At build time, a new animation is made. **Combine** adds the curves of the source animation to the target animation, and where both change the same property, the source is used. **Replace** uses only the curves of the source. The new animation keeps the settings and length of the target, and a longer source is compressed to fit.
-5. The source can't change AAPs. The target can't be an animation that only changes AAPs, or a placeholder animation whose only property starts with `_`.
-6. The new animation replaces the target in every animator controller used on the avatar, like the avatar descriptor's controllers and **VRCFury Full Controllers**. VRCFury Toggles and Animator Override Controllers are not affected.
+### Configuration
+| Setting | Description |
+|-|-|
+| Source Animations Root | The object the source animations were recorded from. Left empty, the avatar root is used. Their paths are fixed at build time to work from the avatar root, so moving or renaming the object doesn't break them |
+| Target Animation | The animation to change. It can't be one that only changes AAPs, or a placeholder whose only property starts with `_` |
+| Mode | **Combine** adds the curves of the source to the target, and where both change the same property, the source is used. **Replace** uses only the curves of the source |
+| With Source Animation | The animation combined into the target. It can't change AAPs |
+
+At build time, a new animation is made with the settings and length of the target, and a longer source is compressed to fit. It replaces the target in every animator controller used on the avatar, like the avatar descriptor's controllers and **VRCFury Full Controllers**.
 
 ## 🧩 Rig Floor Adjuster
 
-Moves the armature and the view position up or down by **Armature Height Offset** (in meters) at build time, and rebuilds the humanoid avatar to match. One per avatar.
+Moves the armature and the view position up or down at build time, and rebuilds the humanoid avatar to match. One per avatar.
+
+### Configuration
+| Setting | Description |
+|-|-|
+| Armature Height Offset | How far to move them, in meters |
 
 ## 🧩 Skinned Mesh Renderer
 
 A **Skinned Mesh Renderer** is the component that shows a mesh that bends with bones and blendshapes. This replaces its inspector with only the settings worth changing for VRChat, and keeps the rest at the recommended values.
 
-### Instructions
-1. Right-click a **Skinned Mesh Renderer** and pick **Wrap with VAP**, or add **VAP** > **Skinned Mesh Renderer**.
-2. Edit the renderer from this component. Right-click a setting to revert a prefab override.
-3. Use **Unwrap** from the component menu, or remove the component, to show the normal **Skinned Mesh Renderer** again.
+Right-click a **Skinned Mesh Renderer** and pick **Wrap with VAP**, or add **VAP** > **Skinned Mesh Renderer (VAP)**. Use **Unwrap** from the component menu, or remove the component, to show the normal **Skinned Mesh Renderer** again.
 
-### Settings
+### Configuration
 | Setting | Description |
 |-|-|
 | Enabled | Turns the renderer on or off |
@@ -405,11 +409,13 @@ These are set to the recommended values when wrapping and again at build time, a
 
 Adds extra settings for the avatar's own **VRC Avatar Descriptor**. Add it to the avatar root, one per avatar.
 
-### Features
-- **Menu**: change parameter defaults and remove menu items of the descriptor's **Expressions Menu** and **Expression Parameters**. The assets are never changed. A copy is edited at build time. Right-click a menu item to remove or restore it. A removed item keeps its default value, which can still be changed. Parameters used only by removed items are kept on the avatar but are no longer synced or saved, so everyone loads the default.
-- **Frame Time**: adds the frame time parameters to the avatar (see [Frame Time](#frame-time)).
-- **Play Audio Clips**: sets the clips of every **VRC Animator Play Audio** behaviour in the descriptor's playable layers, without changing the controllers.
-- **Eye Look Parameters**: needs a [VRC Eye Look](#-vrc-eye-look) on the avatar. Pick the parameter the animators use for each Eye Look parameter, and at build time it is renamed to the Eye Look name in those animators, the menu and the expression parameters.
+### Configuration
+| Setting | Description |
+|-|-|
+| Menu | Changes parameter defaults and removes menu items of the descriptor's **Expressions Menu** and **Expression Parameters**. The assets are never changed. A copy is edited at build time. Right-click a menu item to remove or restore it. A removed item keeps its default value, which can still be changed. Parameters used only by removed items are kept on the avatar but are no longer synced or saved, so everyone loads the default |
+| Frame Time | Adds the [Frame Time](#frame-time) parameters to the avatar |
+| Play Audio Clips | Sets the clips of every **VRC Animator Play Audio** behaviour in the descriptor's playable layers, without changing the controllers |
+| Eye Look Parameters | Needs a [VRC Eye Look](#-vrc-eye-look) on the avatar. The parameter the animators use for each Eye Look parameter. At build time it is renamed to the Eye Look name in those animators, the menu and the expression parameters |
 
 **Convert to Full Controller** in the component menu replaces this component with a **VAP VRCFury Full Controller** that has the same settings. The descriptor's playable layer controllers, Expressions Menu and Expression Parameters move to the Full Controller, and those fields of the descriptor are emptied.
 
@@ -417,25 +423,19 @@ Adds extra settings for the avatar's own **VRC Avatar Descriptor**. Add it to th
 
 Smooths one parameter of a **VRC Contact Receiver** or a **VRC PhysBone** on the same game object, and writes it to an output parameter. All smoothings are built into one generated **VAP Smoothing** layer that also holds the [Frame Time](#frame-time).
 
-### Instructions
-1. Add **VAP** > **VRC Contact Smoothing** next to a **VRC Contact Receiver**, or **VAP** > **VRC PhysBone Smoothing** next to a **VRC PhysBone**.
-2. Pick the **Contact Parameter** or **PhysBone Parameter** (`_IsGrabbed`, `_IsPosed`, `_Angle`, `_Stretch` or `_Squish`).
-3. Pick the **Smoothing Factor**. Click the chain icon to set separate **Rise Factor** and **Drop Factor**; either can be `None` to follow the input directly.
-4. Use the **Output Parameter**  to drive animations.
-
-### Settings
+### Configuration
 | Setting | Description |
 |-|-|
+| Contact Parameter or PhysBone Parameter | The parameter to smooth. For a PhysBone, `_IsGrabbed`, `_IsPosed`, `_Angle`, `_Stretch` or `_Squish` |
 | Smoothing Factor | `Touch` (8), `Gesture` (20) or `Custom`; higher follows faster |
 | Rise Factor & Drop Factor | Shown instead of **Smoothing Factor** after clicking its chain icon. **Rise Factor** is used while the input goes up and **Drop Factor** while it goes down, so an output can, for example, snap on and fade out. Each also offers `None`, which follows the input directly in that direction; setting both to `None` stops the build. Click the chain icon again to go back to one factor |
 | Passes | `Double` smooths through an extra hidden step for a softer curve, `Single` moves straight toward the input |
 | Output Parameter | Receives the smoothed value. Left empty, the input followed by `_Smooth` is used |
-| Transform Output | Maps the smoothed value (X) and a second parameter (**Y Parameter**) to the output with a 2D blend. Drag the points in the graph or edit them in the list. The default points multiply the two. **Apply Before Smoothing** blends the raw input instead, so the result is what gets smoothed |
 | Timer | Counts, in seconds, how long the input is above **Start Above Value** (`0` by default), in the **Timer Parameter** (input followed by `_Timer` if empty), and resets when it is at or below it. Click the chain icon to set a separate **Reset Below Value**, which can be equal or lower; in between, a timer that has started keeps counting and one that hasn't stays at `0` |
 
 Each input can only be smoothed once, and an output or timer name used by two smoothings stops the build.
 
-When a VRCFury Full Controller above the receiver or PhysBone uses its parameter and doesn't make it global, VRCFury would rename it and break the smoothing. In that case the parameter is renamed at build time to `VAP_<hash>_<parameter>` in the component and in that Full Controller's animators, parameters and menus, and made global there. Like VRCFury, only the highest such Full Controller is used. The **Output Parameter** is renamed the same way in that Full Controller. The hash comes from the object's path in the avatar, so it is the same on every platform.
+When a VRCFury Full Controller above the Contact Receiver or PhysBone uses its parameter and doesn't make it global, VRCFury would rename it and break the smoothing. In that case the parameter is renamed at build time to `VAP_<hash>_<parameter>` in the component and in that Full Controller's animators, parameters and menus, and made global there. Like VRCFury, only the highest such Full Controller is used. The **Output Parameter** is renamed the same way in that Full Controller. The hash comes from the object's path in the avatar, so it is the same on every platform.
 
 ### Frame Time
 
@@ -454,30 +454,50 @@ Custom factors can be added in the **Frame Time** section, named after the param
 
 Handles the eye rotations and blinking, from both VRChat's simulated eye tracking and the user's own eye tracking. It also sets up the avatar descriptor's **Eye Look** and **Face Tracking** at build time. It creates 5 behavior parameters.
 
-### Instructions
-1. Add **VAP** > **VRC Eye Look** anywhere in the avatar.
-2. The eyes always turn with the humanoid eye muscles. **Eye Rotations** starts with the eye limits from the rig's **Muscles & Settings**. Change a **Min** or **Max** there to use another range, and the rig's eye limits are changed to match at build time. While **Preview** is on, a **VAP Eye Look** panel in the Scene view has a circle for each eye: drag the dot to aim that eye, turn on **Link** to move both together, and double-click to center.
+### Configuration
 
-### Blendshapes
+#### Eye Rotations
 
-The eyes also move the `EyeLook*` blendshapes (`EyeLookUpLeft`, `EyeLookDownLeft`, `EyeLookInLeft`, `EyeLookOutLeft` and the same for Right) and the `EyeRotate*` blendshapes (`EyeRotateUpLeft`, `EyeRotateDownLeft`, `EyeRotateInLeft`, `EyeRotateOutLeft` and the same for Right) on every mesh of the avatar that has them. If the mesh names them differently, type or search for its own blendshape in **Eye Look Blendshapes** or **EyeRotate Blendshapes**. Left empty, the default name is used. A check mark shows the blendshapes that were found.
+The range the eyes turn, using the humanoid eye muscles. Starts with the eye limits from the rig's **Muscles & Settings**.
 
-### Eye Look Fade
+| Setting | Description |
+|-|-|
+| Min & Max | Changing one changes the rig's eye limits to match at build time |
+| Preview | Shows a **VAP Eye Look** panel in the Scene view with a circle for each eye. Drag the dot to aim that eye, or double-click to center it |
 
-Some eye blendshapes look wrong when combined with eye look blendshapes. Add eye blendshapes to **Eye Look Fade** and set each one for how much to fade, **Left Eye**, **Right Eye** or **Both Eyes** for which eyes it fades, and a direction: **Vertical** (the default) fades only the up and down `EyeLook*` blendshapes, and **All** fades all of them.
+#### Blendshapes
 
-At build time, every animation in the avatar's animators that moves one of these blendshapes also fades the `EyeLook*` blendshapes, following how far the blendshape is moved.
+The eyes also move these blendshapes on every mesh of the avatar that has them. A field left empty uses the default name, and a check mark shows the blendshapes that were found.
 
-While **Preview** is on, each entry gets an eye button to try it: the blendshape is set to full and its fade is applied, so it can be seen together with the eye rotation sliders.
+| Setting | Description |
+|-|-|
+| Eye Look Blendshapes | Shape the face around the eyes as they look around, like the eyelids following the eyes. Defaults to `EyeLookUpLeft`, `EyeLookDownLeft`, `EyeLookInLeft`, `EyeLookOutLeft` and the same for Right. These are what **Eye Look Fade** fades |
+| Eye Rotate Blendshapes | Turn the eyes themselves, for eyes that are rotated by blendshapes instead of bones. Defaults to `EyeRotateUpLeft`, `EyeRotateDownLeft`, `EyeRotateInLeft`, `EyeRotateOutLeft` and the same for Right |
 
-### Blink Behavior
+#### Eye Look Fade
 
-List parameters in **Blink Behavior** to force shut the eyelids for VRC simulated eye tracking. The search button next to the name lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar, and any parameter name can also be typed.
+Some eye blendshapes look wrong when combined with eye look blendshapes. Add them to **Eye Look Fade** to fade the `EyeLook*` blendshapes while they are moved. At build time, every animation in the avatar's animators that moves one of these blendshapes also fades the `EyeLook*` blendshapes, following how far the blendshape is moved.
 
-Each entry has **Left Eye**, **Right Eye** or **Both Eyes** for which eyelids it shuts, and a list of thresholds. Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between thresholds. Add as many thresholds as needed with **Add Threshold**, and remove one with its **-** button. New entries start with 0 to 0 and 1 to 1. Entries are checked in list order, and while an entry is at a blink of 0 the next one decides, so any of them can shut the eyelid. Each entry's mode is **Blend** by default. **Additive** adds the entry's blink to the entry above it, so two touches at 0.3 shut the eyelid to 0.6, and the total is capped at fully shut.
+| Setting | Description |
+|-|-|
+| Slider | How much to fade |
+| Left Eye, Right Eye or Both Eyes | Which eyes it fades |
+| Vertical or All | **Vertical** (the default) fades only the up and down `EyeLook*` blendshapes, **All** fades all of them |
+| Eye button | Shown while **Preview** is on. Sets the blendshape to full and applies its fade, so it can be seen while aiming the eyes in the **VAP Eye Look** panel |
 
+#### Blink Behavior
 
-### Expression Parameters Inputs
+List parameters in **Blink Behavior** to force shut the eyelids for VRC simulated eye tracking. Entries are checked in list order, and while an entry is at a blink of 0 the next one decides, so any of them can shut the eyelid.
+
+| Setting | Description |
+|-|-|
+| Parameter | Any parameter name. The search button lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar |
+| Left Eye, Right Eye or Both Eyes | Which eyelids it shuts |
+| Blend or Additive | **Blend** (the default) uses the entry's own blink. **Additive** adds it to the entry above, so two touches at 0.3 shut the eyelid to 0.6, capped at fully shut |
+| Thresholds | Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between them. New entries start with 0 to 0 and 1 to 1 |
+
+<details>
+<summary><b>Expression Parameters Inputs</b></summary>
 
 | Property | Type | Range | Values |
 |-|-|-|-|
@@ -485,7 +505,10 @@ Each entry has **Left Eye**, **Right Eye** or **Both Eyes** for which eyelids it
 | EyeLook/Derp | Float | 0 to 1 | 0 is normal, 1 makes the eyes point apart, the left eye out to the left and the right eye out to the right. Values in between blend smoothly. |
 | EyeLook/Blinking | Bool | Off or On | On blinks whenever VRChat's simulated eye tracking blinks, Off keeps the eyelids open. On by default. Not used while the user's own eye tracking is on. |
 
-### Animator Parameter Inputs
+</details>
+
+<details>
+<summary><b>Animator Parameter Inputs</b></summary>
 
 For advanced setups. Animations can set these directly instead of using **Eye Look Fade** and **Blink Behavior**.
 
@@ -498,7 +521,10 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 | VAP/EyeLook/LeftVerticalFade | Float | 0 to 1 | Fades only the up and down `EyeLook*` blendshapes of the left eye. **Eye Look Fade** sets it in animations at build time. |
 | VAP/EyeLook/RightVerticalFade | Float | 0 to 1 | Same for the right eye. |
 
-### Animator Parameter Outputs
+</details>
+
+<details>
+<summary><b>Animator Parameter Outputs</b></summary>
 
 | Property | Type | Range | Values |
 |-|-|-|-|
@@ -511,13 +537,17 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 
 After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.
 
+</details>
+
 ## 🧩 VRC Eye Look Deprecated Compatibility
 
 Makes **VRC Eye Look** use the parameter names of the old **VAP Better Blink** and **VAP Eye Rotation** prefabs, so menus and animations made for them keep working.
 
-### Instructions
-1. Add **VAP** > **VRC Eye Look Deprecated Compatibility** anywhere in the avatar.
-2. Turn on **VAP Better Blink**, **VAP Eye Rotation** or both, for the old prefabs the animations were made for. Both are on by default.
+### Configuration
+| Setting | Description |
+|-|-|
+| VAP Better Blink | Uses the parameter names of the old **VAP Better Blink** prefab. On by default |
+| VAP Eye Rotation | Uses the parameter names of the old **VAP Eye Rotation** prefab. On by default |
 
 ### Parameters
 
@@ -547,21 +577,33 @@ With **VAP Better Blink** on:
 
 Adds a **Blendshapes Set** to the avatar descriptor's **Face Tracking** at build time, so prefabs can bring their own. It has the same settings as the descriptor's Blendshapes Sets. Its name can't be used by another set on the avatar.
 
-**Auto-Fill Format** fills the set from blendshapes named after the tracking keys. `*` is the key name (`*Debug` maps `JawOpen` to `JawOpenDebug`); leave it empty to turn auto-fill off.
+### Configuration
+| Setting | Description |
+|-|-|
+| Auto-Fill Format | Fills the set from blendshapes named after the tracking keys. `*` is the key name, so `*Debug` maps `JawOpen` to `JawOpenDebug`. Left empty, auto-fill is off |
 
 ## 🧩 VRC Face Tracking BlendShape Set Hook
 
-Renames blendshapes named after tracking keys in a format (ex. `JawOpenHook`) on the listed **Face Tracking Meshes** to the blendshape the **Target Blendshapes Set** uses for that key, so they move with it. Keys the target set leaves empty only lose the format (ex. `MouthClosedHook` becomes `MouthClosed`).
+Renames blendshapes named after tracking keys in a format (ex. `JawOpenHook`) to the blendshape a Blendshapes Set uses for that key, so they move with it. Keys the set leaves empty only lose the format (ex. `MouthClosedHook` becomes `MouthClosed`).
+
+### Configuration
+| Setting | Description |
+|-|-|
+| Target Blendshapes Set | The set whose blendshapes are used |
+| Face Tracking Meshes | The meshes whose blendshapes are renamed |
 
 ## 🧩 VRC Face Tracking Parameter Behaviors
 
-Adds **Parameter Behaviors** to the avatar descriptor's **Face Tracking** at build time. A shared **Blendshapes Set** is used by every behavior unless **Per Behavior** is on.
+Adds **Parameter Behaviors** to the avatar descriptor's **Face Tracking** at build time.
 
-### Features
-- **Animator**, **Blend Set** and **Blendshape** tabs hold normal Parameter Behaviors.
-- **Tracking Key** tab limits (Max or Min) every blendshape a Blendshapes Set uses for a tracking key or a group of keys (ex. `LipFunnel`).
-- **Generate Correctives Based on Tracking Keys** (on by default, under the **Blendshape** tab) adds behaviors for blendshapes on the face tracking meshes named after two of the set's blendshapes followed by `Corrective` or `Morph` (ex. `MouthClosedLipPuckerCorrective`), driven by both. Uncheck any to leave it out.
-- **Copy All** and **Paste** copy behaviors between components.
+### Configuration
+| Setting | Description |
+|-|-|
+| Blendshapes Set | Used by every behavior, unless **Per Behavior** is on |
+| Animator, Blend Set and Blendshape | Tabs that hold normal Parameter Behaviors |
+| Tracking Key | Tab that limits, by Max or Min, every blendshape a Blendshapes Set uses for a tracking key or a group of keys (ex. `LipFunnel`) |
+| Generate Correctives Based on Tracking Keys | Under the **Blendshape** tab, on by default. Adds behaviors for blendshapes on the face tracking meshes named after two of the set's blendshapes followed by `Corrective` or `Morph` (ex. `MouthClosedLipPuckerCorrective`), driven by both. Uncheck any to leave it out |
+| Copy All and Paste | Copy behaviors between components |
 
 ## 🧩 VRC Remove Empty SubMenus
 
@@ -569,27 +611,22 @@ Removes every sub menu control of the avatar's menu that ends up with nothing in
 
 ## 🧩 VRCFury Full Controller
 
-A **VRCFury Full Controller** with the same **Menu**, **Frame Time**, **Play Audio Clips** and **Eye Look Parameters** sections as the [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements), applied to the controllers, menus and parameters of that Full Controller.
+A **VRCFury Full Controller** with the same **Menu**, **Frame Time**, **Play Audio Clips** and **Eye Look Parameters** sections as the [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements), applied to the controllers, menus and parameters of that Full Controller. Right-click an existing **VRCFury** Full Controller and pick **Wrap with VAP**. Use **Unwrap** from the component menu to go back to a plain VRCFury component. Menu overrides are lost.
 
-### Instructions
-1. Add **VAP** > **VRCFury Full Controller**, or right-click an existing **VRCFury** Full Controller and pick **Wrap with VAP**.
-2. Set it up in the **VRCFury** section like a normal Full Controller.
-3. Use **Unwrap** from the component menu to go back to a plain VRCFury component. Menu overrides are lost.
-
-### Optional Instructions
-1. Set **Menu Path** to move its menus to another folder. Only the folder shared by every menu can be changed (ex. `Clothes/Underwear` and `Clothes/Top` share `Clothes`), and the field is locked when they share none.
+### Configuration
+| Setting | Description |
+|-|-|
+| Menu Path | Moves its menus to another folder. Only the folder shared by every menu can be changed (ex. `Clothes/Underwear` and `Clothes/Top` share `Clothes`), and it is locked when they share none |
 
 ## 🧩 VRCFury Toggle
 
-A **VRCFury Toggle** with the ability to override the **Default** value it starts at.
+A **VRCFury Toggle** with the ability to override the **Default** value it starts at. Right-click an existing **VRCFury** Toggle and pick **Wrap with VAP**. Use **Unwrap** from the component menu to go back to a plain VRCFury component.
 
-### Instructions
-1. Add **VAP** > **VRCFury Toggle**, or right-click an existing **VRCFury** Toggle and pick **Wrap with VAP**.
-2. Set it up in the **Toggle** section like a normal VRCFury Toggle.
-3. The **Menu** below shows the toggle's menu item and its synced bits. Its checkbox (or slider) sets the start value and can be changed on prefab instances. Right-click the item to revert it.
-
-### Optional Instructions
-1. Set **Menu Path** to move the toggle to another folder. Only the folder can be changed, the toggle keeps its name.
+### Configuration
+| Setting | Description |
+|-|-|
+| Menu | The toggle's menu item and its synced bits. Its checkbox or slider sets the start value, and can be changed on prefab instances |
+| Menu Path | Moves the toggle to another folder. Only the folder can be changed, the toggle keeps its name |
 
 ---
 

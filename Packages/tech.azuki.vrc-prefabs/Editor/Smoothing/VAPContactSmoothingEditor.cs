@@ -38,35 +38,20 @@ namespace VAP.Editor {
         const string TimerLinkedTip = "The timer resets at the start value. Click to reset at a lower value.";
         const string TimerUnlinkedTip = "The timer resets at its own value. Click to reset at the start value.";
 
-        static readonly GUIContent TransformLabel = new GUIContent("Transform Output",
-            "Map the smoothed value and another parameter to the output with a 2D blend, like a PhysBone Stretch that fades in and out with a smoothed IsGrabbed.");
-        static readonly GUIContent TransformByLabel = new GUIContent("Y Parameter",
-            "Parameter used as the Y axis. It is not smoothed itself.");
-        static readonly GUIContent BeforeLabel = new GUIContent("Apply Before Smoothing",
-            "Transform the input before it is smoothed, so the smoothing follows the 2D blend result. Off transforms the smoothed value.");
-        const string PointsTip = "Drag points in the graph to move them, hold Shift to move freely.";
-        const string ValueTip = "Value at this point. With Apply Before Smoothing on it is what gets smoothed, otherwise it is the output.";
-
         bool PhysBone => target is VAPPhysBoneSmoothing;
         bool Single => targets.Length == 1;
 
-        VisualElement content, messages, transformBody, timerBody, resetRow;
-        Pick input, axis;
+        VisualElement content, messages, timerBody, resetRow;
+        Pick input;
         Factor rise, drop;
-        VAPBox transformBox, timerBox;
-        System.Action transformEnabled, timerEnabled;
-
-        static readonly string[] TransformPaths = {
-            nameof(VAPSmoothing.transformOutput), nameof(VAPSmoothing.transformParameter), nameof(VAPSmoothing.transformBeforeSmoothing), nameof(VAPSmoothing.transformPoints),
-        };
+        VAPBox timerBox;
+        System.Action timerEnabled;
 
         static readonly string[] TimerPaths = {
             nameof(VAPSmoothing.timer), nameof(VAPSmoothing.timerParameter), nameof(VAPSmoothing.timerStart), nameof(VAPSmoothing.timerReset), nameof(VAPSmoothing.splitTimer),
         };
         TextField output, timerParameter;
         System.Action outputPlaceholder, timerPlaceholder;
-        CartesianGraph graph;
-        VAPList points;
         Button timerLink;
         string messagesKey;
 
@@ -85,27 +70,6 @@ namespace VAP.Editor {
             output = Text(nameof(VAPSmoothing.outputParameter), OutputLabel);
             outputPlaceholder = VAPUI.Placeholder(output, () => Single ? ContactSmoothingBuild.Output((VAPSmoothing)target, ContactSmoothingBuild.Input((VAPSmoothing)target)) : null);
             content.Add(output);
-
-            transformBody = new VisualElement();
-            axis = new Pick(this, TransformByLabel, nameof(VAPSmoothing.transformParameter), PhysBone ? "No PhysBone parameters found" : "No contacts found");
-            transformBody.Add(axis.Root);
-            transformBody.Add(Field(nameof(VAPSmoothing.transformBeforeSmoothing), BeforeLabel));
-            graph = new CartesianGraph { tooltip = PointsTip };
-            graph.style.marginTop = graph.style.marginBottom = 2f;
-            graph.Moved = (index, position) => WritePoint(index, p => p.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position)).vector2Value = position);
-            graph.Picked = index => points.Select(index);
-            transformBody.Add(graph);
-            points = new VAPList(serializedObject, nameof(VAPSmoothing.transformPoints), PointRow, BindPoint, element => {
-                element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position)).vector2Value = new Vector2(0.5f, 0.5f);
-                element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.value)).floatValue = 0f;
-            }, Refresh);
-            points.SelectionChanged = _ => Refresh();
-            var header = VAPUI.Row(Column(VAPUI.Text("Pos X")), Column(VAPUI.Text("Pos Y")), Column(new Label("Value") { tooltip = ValueTip }));
-            header.style.height = VAPUI.Line;
-            points.Header(header);
-            transformBody.Add(points.Root);
-            transformBox = EnabledBox(nameof(VAPSmoothing.transformOutput), TransformLabel, transformBody, TransformPaths, out transformEnabled);
-            content.Add(transformBox.Root);
 
             timerBody = new VisualElement();
             timerParameter = Text(nameof(VAPSmoothing.timerParameter), TimerParameterLabel);
@@ -137,12 +101,6 @@ namespace VAP.Editor {
             VAPUI.Every(root, 200, Refresh);
             VAPInspectorHeader.Attach(root, PhysBone ? "VRC PhysBone Smoothing" : "VRC Contact Smoothing", this);
             return VAPPrefabLock.AddEditButton(root, this);
-        }
-
-        static VisualElement Column(VisualElement element) {
-            VAPUI.Grow(element);
-            element.style.marginRight = 4f;
-            return element;
         }
 
         static PropertyField Field(string path, GUIContent label) => new PropertyField { bindingPath = path, label = label.text, tooltip = label.tooltip };
@@ -346,49 +304,6 @@ namespace VAP.Editor {
             return serializedObject.FindProperty(path);
         }
 
-        VAPListRow PointRow() {
-            var row = new VAPListRow();
-            var x = new FloatField();
-            var y = new FloatField();
-            var value = new FloatField();
-            x.RegisterValueChangedCallback(e => WritePoint(row.Index, p => {
-                var position = p.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position));
-                position.vector2Value = new Vector2(e.newValue, position.vector2Value.y);
-            }));
-            y.RegisterValueChangedCallback(e => WritePoint(row.Index, p => {
-                var position = p.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position));
-                position.vector2Value = new Vector2(position.vector2Value.x, e.newValue);
-            }));
-            value.RegisterValueChangedCallback(e => WritePoint(row.Index, p => p.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.value)).floatValue = e.newValue));
-            var line = VAPUI.Row(Column(x), Column(y), Column(value));
-            line.style.marginTop = line.style.marginBottom = 1f;
-            row.Root.Add(line);
-            return row;
-        }
-
-        void BindPoint(VAPListRow row, SerializedProperty element, bool added) {
-            var fields = row.Root.Query<FloatField>().ToList();
-            var position = element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position));
-            var value = element.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.value));
-            VAPUI.Set(fields[0], position.vector2Value.x);
-            VAPUI.Set(fields[1], position.vector2Value.y);
-            VAPUI.Set(fields[2], value.floatValue);
-            VAPUI.SetOverride(fields[0], !added && position.prefabOverride);
-            VAPUI.SetOverride(fields[1], !added && position.prefabOverride);
-            VAPUI.SetOverride(fields[2], !added && value.prefabOverride);
-        }
-
-        void WritePoint(int index, System.Action<SerializedProperty> set) {
-            serializedObject.Update();
-            var list = serializedObject.FindProperty(nameof(VAPSmoothing.transformPoints));
-            if (index < 0 || index >= list.arraySize) {
-                return;
-            }
-            set(list.GetArrayElementAtIndex(index));
-            serializedObject.ApplyModifiedProperties();
-            Refresh();
-        }
-
         void Refresh() {
             if (target == null || serializedObject == null) {
                 return;
@@ -409,23 +324,6 @@ namespace VAP.Editor {
             }
             outputPlaceholder();
             timerPlaceholder();
-
-            var transform = serializedObject.FindProperty(nameof(VAPSmoothing.transformOutput));
-            RefreshBox(transformBox, transformEnabled, nameof(VAPSmoothing.transformOutput), TransformPaths, TransformLabel, Single);
-            if (Single && transform.boolValue) {
-                string inputName = ContactSmoothingBuild.Input(c);
-                string axisName = ContactSmoothingBuild.Axis(c, inputName);
-                axis.Refresh(ContactSmoothingBuild.Parameters(c), axisName);
-                var before = serializedObject.FindProperty(nameof(VAPSmoothing.transformBeforeSmoothing));
-                string xName = VAPEditorGUI.MenuName(inputName ?? "Input") + (before.boolValue ? "" : " (smoothed)");
-                var list = serializedObject.FindProperty(nameof(VAPSmoothing.transformPoints));
-                var values = Enumerable.Range(0, list.arraySize).Select(i => {
-                    var e = list.GetArrayElementAtIndex(i);
-                    return (e.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.position)).vector2Value, e.FindPropertyRelative(nameof(VAPSmoothing.TransformPoint.value)).floatValue);
-                }).ToList();
-                graph.Set(values, points.Selected, xName, VAPEditorGUI.MenuName(axisName ?? "None"));
-                points.Refresh(true);
-            }
 
             RefreshBox(timerBox, timerEnabled, nameof(VAPSmoothing.timer), TimerPaths, TimerLabel, true);
             var splitTimer = serializedObject.FindProperty(nameof(VAPSmoothing.splitTimer));

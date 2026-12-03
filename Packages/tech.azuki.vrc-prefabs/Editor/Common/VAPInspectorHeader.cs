@@ -27,6 +27,43 @@ namespace VAP.Editor {
             return fallbackIcon;
         }
 
+        static bool Added(VisualElement root) =>
+            IconSources.TryGetValue(root, out var source) && source is Component component && component != null && PrefabUtility.IsAddedComponentOverride(component);
+
+        static VisualElement EditorElement(VisualElement root) {
+            var element = root;
+            while (element != null && element.GetType().Name != "EditorElement") {
+                element = element.parent;
+            }
+
+            return element;
+        }
+
+        static void AddedBar(VisualElement root) {
+            var editorElement = EditorElement(root);
+            if (editorElement == null) {
+                return;
+            }
+
+            bool added = Added(root);
+            var bar = editorElement.hierarchy.Children().FirstOrDefault(c => c.name == "vap-added-bar");
+            if (bar == null) {
+                if (!added) {
+                    return;
+                }
+
+                bar = new VisualElement { name = "vap-added-bar", pickingMode = PickingMode.Ignore };
+                bar.style.position = Position.Absolute;
+                bar.style.left = 0f;
+                bar.style.top = 0f;
+                bar.style.bottom = 0f;
+                bar.style.width = 2f;
+                bar.style.backgroundColor = VRCFuryWrap.OverrideColor;
+                editorElement.hierarchy.Add(bar);
+            }
+            bar.style.display = added ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         static readonly ConditionalWeakTable<IMGUIContainer, System.Action> Wrapped = new ConditionalWeakTable<IMGUIContainer, System.Action>();
 
         static readonly ConditionalWeakTable<VisualElement, UnityEditor.Editor> EditButtons = new ConditionalWeakTable<VisualElement, UnityEditor.Editor>();
@@ -103,6 +140,7 @@ namespace VAP.Editor {
             }
 
             RepaintOnHover(inspectorRoot);
+            VAPUI.HideNonPrefabOverrides(inspectorRoot, () => editor != null ? editor.targets : source != null ? new[] { source } : System.Array.Empty<Object>());
             IVisualElementScheduledItem watch = null;
             inspectorRoot.RegisterCallback<AttachToPanelEvent>(_ => {
                 inspectorRoot.schedule.Execute(() => {
@@ -111,7 +149,10 @@ namespace VAP.Editor {
                     }
                 });
                 watch?.Pause();
-                watch = inspectorRoot.schedule.Execute(() => WrapTitlebar(inspectorRoot, title, toggle)).Every(150);
+                watch = inspectorRoot.schedule.Execute(() => {
+                    WrapTitlebar(inspectorRoot, title, toggle);
+                    AddedBar(inspectorRoot);
+                }).Every(150);
             });
             inspectorRoot.RegisterCallback<DetachFromPanelEvent>(_ => watch?.Pause());
         }
@@ -128,11 +169,7 @@ namespace VAP.Editor {
         }
 
         static bool WrapTitlebar(VisualElement root, string title, Toggle toggle) {
-            VisualElement editorElement = root;
-            while (editorElement != null && editorElement.GetType().Name != "EditorElement") {
-                editorElement = editorElement.parent;
-            }
-
+            var editorElement = EditorElement(root);
             if (editorElement == null) {
                 return false;
             }
@@ -223,6 +260,12 @@ namespace VAP.Editor {
             var icon = Icon(root);
             if (icon != null) {
                 GUI.DrawTexture(box, icon, ScaleMode.ScaleToFit, true);
+            }
+            if (Added(root)) {
+                var badge = EditorGUIUtility.IconContent("PrefabOverlayAdded Icon").image;
+                if (badge != null) {
+                    GUI.DrawTexture(box, badge, ScaleMode.ScaleToFit, true);
+                }
             }
 
             float labelX = box.xMax + 6;
