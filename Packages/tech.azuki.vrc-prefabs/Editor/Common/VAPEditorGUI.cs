@@ -36,7 +36,7 @@ namespace VAP.Editor {
                     paths.Add(path);
                 }
             }
-            for (int i = paths.Count - 1; i >= 0; i--) {
+            for (int i = 0; i < paths.Count; i++) {
                 string path = paths[i];
                 string name = System.IO.Path.GetFileNameWithoutExtension(path);
                 items.Add(((i == paths.Count - 1 ? "Apply to Prefab '" : "Apply as Override in Prefab '") + name + "'", () => {

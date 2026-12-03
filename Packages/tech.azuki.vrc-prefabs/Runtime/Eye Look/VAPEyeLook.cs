@@ -7,8 +7,10 @@ using VRC.SDKBase;
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-vrc-eye-look")]
     [AddComponentMenu("VAP/VRC Eye Look (VAP)")]
-    [Icon(VAPFaceTrackingDebug.IconPath)]
+    [Icon(IconPath)]
     public class VAPEyeLook : MonoBehaviour, IEditorOnly {
+        public const string IconPath = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Eye Look Icon.png";
+
         public enum FadeDirection {
             Vertical,
             All,

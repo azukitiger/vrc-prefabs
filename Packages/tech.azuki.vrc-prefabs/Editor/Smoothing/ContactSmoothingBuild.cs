@@ -35,7 +35,7 @@ namespace VAP.Editor {
         static readonly float[] SpeedValues = { 0f, 0.19f, 0.292f, 0.502f, 0.716f, 0.901f, 0.998f };
 
         internal struct Contact {
-            internal string input, source, output, pass, delta, timer, axis, smoothed;
+            internal string input, output, pass, delta, timer;
         }
 
         internal static string Parameter(Component receiver) {
@@ -121,23 +121,15 @@ namespace VAP.Editor {
         internal static string TimerFor(VAPSmoothing c, string output) =>
             !c.timer ? null : !string.IsNullOrEmpty(c.timerParameter) ? c.timerParameter : output == null ? null : Input(c) is string input ? input + "_Timer" : null;
 
-        internal static string Axis(VAPSmoothing c, string input) =>
-            !c.transformOutput ? null : !string.IsNullOrEmpty(c.transformParameter) ? c.transformParameter : Parameters(c).FirstOrDefault(p => p != input);
-
         internal static Contact Resolve(VAPSmoothing c) {
             string input = Input(c);
             string output = Output(c, input);
-            string axis = Axis(c, input);
-            bool before = axis != null && input != null && c.transformBeforeSmoothing;
             return new Contact {
                 input = input,
-                source = before ? input + "/Transformed" : input,
                 output = output,
                 pass = c.passes == VAPSmoothing.PassMode.Double && input != null ? input + "/Pass" : null,
                 delta = c.splitSmoothing && input != null ? input + "/Delta" : null,
                 timer = TimerFor(c, output),
-                axis = axis,
-                smoothed = axis != null && !before && input != null && output != null ? input + "/Smoothed" : output,
             };
         }
 
@@ -197,28 +189,8 @@ namespace VAP.Editor {
                 return "Both directions are None, so nothing is smoothed.";
             }
 
-            if (c.transformOutput && x.axis == null) {
-                return $"Transform Output needs another {SourceName(c)} parameter on this object.";
-            }
-
-            if (x.axis != null && !Parameters(c).Contains(x.axis)) {
-                return $"No {SourceName(c)} on this object gives \"{x.axis}\".";
-            }
-
-            if (x.axis != null && (x.axis == x.output || x.axis == x.timer)) {
-                return "The Y parameter can't be the output or timer parameter.";
-            }
-
-            if (x.axis != null && (c.transformPoints == null || c.transformPoints.Count == 0)) {
-                return "Transform Output needs at least one point.";
-            }
-
-            if (x.axis != null && c.transformPoints.GroupBy(p => p.position).Any(g => g.Count() > 1)) {
-                return "Two Transform Output points are at the same position.";
-            }
-
-            var reserved = new[] { Weight, x.pass, x.delta, x.smoothed != x.output ? x.smoothed : null, x.source != x.input ? x.source : null }.Where(p => p != null).ToArray();
-            if (new[] { x.input, x.output, x.timer, x.axis }.Any(p => p != null && reserved.Contains(p))) {
+            var reserved = new[] { Weight, x.pass, x.delta }.Where(p => p != null).ToArray();
+            if (new[] { x.input, x.output, x.timer }.Any(p => p != null && reserved.Contains(p))) {
                 return string.Join(", ", reserved.Select(p => $"\"{p}\"")) + " are used inside the smoothing and can't be parameter names here.";
             }
 
@@ -390,7 +362,7 @@ namespace VAP.Editor {
                     }
                     foreach (var u in users) {
                         using var uso = new SerializedObject(u);
-                        foreach (var field in new[] { "contactParameter", "physBoneParameter", "transformParameter" }) {
+                        foreach (var field in new[] { "contactParameter", "physBoneParameter" }) {
                             var prop = uso.FindProperty(field);
                             if (prop != null && map.TryGetValue(prop.stringValue, out string to)) {
                                 prop.stringValue = to;
@@ -472,15 +444,12 @@ namespace VAP.Editor {
                 yield return x.timer;
                 yield return StepSize;
             }
-            if (x.axis != null) {
-                yield return x.axis;
-            }
 
             string type = c is VAPPhysBoneSmoothing ? PhysBoneType : ReceiverType;
             foreach (var source in c.GetComponents<Component>().Where(s => s != null && s.GetType().Name == type)) {
                 string root = Parameter(source);
                 var names = SourceParameters(source).ToList();
-                if (root != null && new[] { x.input, x.axis }.Any(p => p != null && p != root && names.Contains(p))) {
+                if (root != null && x.input != null && x.input != root && names.Contains(x.input)) {
                     yield return root;
                 }
             }
@@ -706,7 +675,7 @@ namespace VAP.Editor {
         static IEnumerable<ChildMotion> ContactTree(VAPSmoothing c, Contact x, AnimatorController controller, List<string> reset, AnimationClip single, List<Object> made) {
             string increase = SpeedParameter(c.smoothing, c.customSpeed);
             string decrease = c.splitSmoothing ? SpeedParameter(c.decreaseSmoothing, c.decreaseCustomSpeed) : null;
-            foreach (string p in new[] { x.input, x.source, x.output, x.pass, x.delta, increase, decrease, x.axis, x.smoothed }.Where(p => p != null).Distinct()) {
+            foreach (string p in new[] { x.input, x.output, x.pass, x.delta, increase, decrease }.Where(p => p != null).Distinct()) {
                 AddFloat(controller, p, 0f);
             }
 
@@ -715,9 +684,9 @@ namespace VAP.Editor {
                 AddFloat(controller, StepSize, 0f);
             }
 
-            reset.AddRange(new[] { x.output, x.smoothed, x.pass, x.delta, x.timer, x.source != x.input ? x.source : null }.Where(p => p != null));
+            reset.AddRange(new[] { x.output, x.pass, x.delta, x.timer }.Where(p => p != null));
             string N(string label) => x.output + " " + label;
-            var outClip = Clip(x.smoothed, new[] { x.smoothed }, 1f, made);
+            var outClip = Clip(x.output, new[] { x.output }, 1f, made);
             var passClip = x.pass == null ? null : Clip(x.pass, new[] { x.pass }, 1f, made);
             ChildMotion[] Write(string pass, string output) => passClip == null
                 ? new[] { Child(outClip, output) }
@@ -725,11 +694,11 @@ namespace VAP.Editor {
             BlendTree keep = null, step = null, snap = null;
             Motion Follow(string speed, string label) {
                 if (speed == null) {
-                    return snap ??= Tree(N("Direct"), BlendTreeType.Direct, null, made, Write(x.source, x.source));
+                    return snap ??= Tree(N("Direct"), BlendTreeType.Direct, null, made, Write(x.input, x.input));
                 }
 
-                keep ??= Tree(N("Output"), BlendTreeType.Direct, null, made, Write(x.pass, x.smoothed));
-                step ??= Tree(N("Input"), BlendTreeType.Direct, null, made, Write(x.source, x.pass ?? x.source));
+                keep ??= Tree(N("Output"), BlendTreeType.Direct, null, made, Write(x.pass, x.output));
+                step ??= Tree(N("Input"), BlendTreeType.Direct, null, made, Write(x.input, x.pass ?? x.input));
                 return Tree(N(label), BlendTreeType.Simple1D, speed, made, Child(keep, Weight, 0f), Child(step, Weight, 1f));
             }
 
@@ -737,8 +706,8 @@ namespace VAP.Editor {
             if (!c.splitSmoothing) {
                 children.Add(Child(Follow(increase, "Smooth Setup"), Weight));
             } else {
-                children.Add(Child(Clip(N("Delta 1"), new[] { x.delta }, 1f, made), x.source));
-                children.Add(Child(Clip(N("Delta -1"), new[] { x.delta }, -1f, made), x.smoothed));
+                children.Add(Child(Clip(N("Delta 1"), new[] { x.delta }, 1f, made), x.input));
+                children.Add(Child(Clip(N("Delta -1"), new[] { x.delta }, -1f, made), x.output));
                 children.Add(Child(Tree(N("Direction"), BlendTreeType.Simple1D, x.delta, made,
                     Child(Follow(decrease, "Drop"), Weight, 0.00001f),
                     Child(Follow(increase, "Rise"), Weight, 0.00002f)), Weight));
@@ -752,18 +721,6 @@ namespace VAP.Editor {
                     : TimerSplit(c, start, single, Tree(N("Timer Continue"), BlendTreeType.Simple1D, x.timer, made,
                         Child(single, Weight, 0f), Child(count, Weight, 0.00001f)), count);
                 children.Add(Child(Tree(N("Timer"), BlendTreeType.Simple1D, x.input, made, steps), Weight));
-            }
-            if (x.axis != null) {
-                bool before = x.source != x.input;
-                string target = before ? x.source : x.output;
-                var clips = new Dictionary<float, Motion>();
-                Motion ValueClip(float value) => clips.TryGetValue(value, out var m) ? m : clips[value] = value == 0f
-                    ? single
-                    : Clip(N(value.ToString("0.###", CultureInfo.InvariantCulture)), new[] { target }, value, made);
-                var tree = Tree(N(before ? "Transform Input" : "Transform Output"), BlendTreeType.FreeformCartesian2D, before ? x.input : x.smoothed, made);
-                tree.blendParameterY = x.axis;
-                tree.children = c.transformPoints.Select(p => Child2D(ValueClip(p.value), p.position.x, p.position.y)).ToArray();
-                children.Add(Child(tree, Weight));
             }
             return children;
         }
@@ -783,9 +740,6 @@ namespace VAP.Editor {
             made.Add(clip);
             return clip;
         }
-
-        static ChildMotion Child2D(Motion motion, float x, float y) =>
-            new ChildMotion { motion = motion, position = new Vector2(x, y), timeScale = 1f };
 
         static void AddFloat(AnimatorController controller, string name, float value) {
             if (controller.parameters.Any(p => p.name == name)) {

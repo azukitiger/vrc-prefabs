@@ -30,19 +30,22 @@ namespace VAP.Editor {
             var root = new VisualElement();
             SubMenusSection section = null;
             VAPExpressions current = null;
-            var box = VAPMenuUI.Box();
-            var header = new VisualElement();
-            box.Add(header);
+            bool collapsible = target is UnityEngine.Component owner && UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(owner.gameObject) != null;
+            var box = new VAPBox("VAP.Expressions.Menu." + target.GetInstanceID(), "Menu", false, true, collapsible);
+            box.SetBackground(VAPMenuUI.BoxFill);
+            if (!collapsible) {
+                box.SetExpanded(true);
+            }
             var path = MenuPath();
             if (path != null) {
                 path.style.marginBottom = 2f;
-                box.Add(path);
+                box.Body.Add(path);
             }
             var body = new VisualElement();
-            box.Add(body);
-            box.Add(VAPMenuUI.Hint(MenuHint));
+            box.Body.Add(body);
+            box.Body.Add(VAPMenuUI.Hint(MenuHint));
             var bitsOnly = new Label { style = { fontSize = 10f } };
-            root.Add(box);
+            root.Add(box.Root);
             root.Add(bitsOnly);
             string headerKey = null;
             void Refresh() {
@@ -61,7 +64,7 @@ namespace VAP.Editor {
                 }
                 string bits = c.ParameterAssets().Count > 0 ? SyncedBits(c, c.UnsyncedParameters()) : null;
                 bool hasMenu = c.RootMenus().Count > 0;
-                box.style.display = hasMenu ? DisplayStyle.Flex : DisplayStyle.None;
+                box.Root.style.display = hasMenu ? DisplayStyle.Flex : DisplayStyle.None;
                 bitsOnly.style.display = !hasMenu && bits != null ? DisplayStyle.Flex : DisplayStyle.None;
                 bitsOnly.text = bits ?? "";
                 if (!hasMenu) {
@@ -71,8 +74,7 @@ namespace VAP.Editor {
                 string next = (steps != null ? string.Join("/", steps) : "") + "|" + bits;
                 if (next != headerKey) {
                     headerKey = next;
-                    header.Clear();
-                    header.Add(VAPMenuUI.Header(steps, "Menu", bits));
+                    box.SetHeader(steps != null ? string.Join(" / ", steps) : "Menu", bits, false);
                 }
                 section.Refresh();
             }
