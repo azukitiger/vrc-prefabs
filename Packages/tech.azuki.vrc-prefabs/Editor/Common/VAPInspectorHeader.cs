@@ -7,30 +7,24 @@ using UnityEngine.UIElements;
 
 namespace VAP.Editor {
     public static class VAPInspectorHeader {
-        const string LogoPath = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Header.png";
-        const string LogoPath2x = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Header@2x.png";
-        const float LogoHeight = 14f;
-        static readonly Color BadgeBack = new Color32(34, 34, 34, 255);
-        static readonly Color BadgeText = new Color32(205, 65, 48, 255);
+        const float IconSize = 16f;
 
-        static Texture2D logo, logo2x;
-        static Texture2D Logo {
-            get {
-                if (EditorGUIUtility.pixelsPerPoint > 1.5f) {
-                    if (logo2x == null) {
-                        logo2x = AssetDatabase.LoadAssetAtPath<Texture2D>(LogoPath2x);
-                    }
+        static readonly ConditionalWeakTable<VisualElement, Object> IconSources = new ConditionalWeakTable<VisualElement, Object>();
 
-                    if (logo2x != null) {
-                        return logo2x;
-                    }
+        static Texture2D fallbackIcon;
+
+        static Texture Icon(VisualElement root) {
+            if (IconSources.TryGetValue(root, out var source) && source != null) {
+                var icon = AssetPreview.GetMiniThumbnail(source);
+                if (icon != null) {
+                    return icon;
                 }
-                if (logo == null) {
-                    logo = AssetDatabase.LoadAssetAtPath<Texture2D>(LogoPath);
-                }
-
-                return logo;
             }
+            if (fallbackIcon == null) {
+                fallbackIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(VAPFaceTrackingDebug.IconPath);
+            }
+
+            return fallbackIcon;
         }
 
         static readonly ConditionalWeakTable<IMGUIContainer, System.Action> Wrapped = new ConditionalWeakTable<IMGUIContainer, System.Action>();
@@ -93,7 +87,12 @@ namespace VAP.Editor {
             }
         }
 
-        public static void Attach(VisualElement inspectorRoot, string title, UnityEditor.Editor editor = null, Toggle toggle = null) {
+        public static void Attach(VisualElement inspectorRoot, string title, UnityEditor.Editor editor = null, Toggle toggle = null, Object iconSource = null) {
+            var source = iconSource != null ? iconSource : editor != null ? editor.target : null;
+            IconSources.Remove(inspectorRoot);
+            if (source != null) {
+                IconSources.Add(inspectorRoot, source);
+            }
 #if !VAP_NDMF
             inspectorRoot.Clear();
             inspectorRoot.Add(new HelpBox("NDMF is not installed, so this component does nothing when the avatar is built. " +
@@ -124,7 +123,7 @@ namespace VAP.Editor {
             void Refresh() => style.display = editor.targets.Any(t => t is Component c && VAPAvatar.Descriptor(c) == null)
                 ? DisplayStyle.Flex : DisplayStyle.None;
             Refresh();
-            box.schedule.Execute(Refresh).Every(500);
+            VAPUI.Every(box, 500, Refresh);
             return box;
         }
 
@@ -200,14 +199,10 @@ namespace VAP.Editor {
 
         const float ToggleSize = 14f;
 
-        static Rect Badge(Rect area) {
-            var tex = Logo;
-            float logoW = tex != null ? Mathf.Round(LogoHeight * tex.width / tex.height) : 30;
-            return new Rect(area.x + 2, area.y, logoW + 14, area.height);
-        }
+        static Rect IconRect(Rect area) => new Rect(area.x + 2, Mathf.Round(area.y + (area.height - IconSize) / 2), IconSize, IconSize);
 
         static Rect ToggleRect(Rect area) {
-            var box = Badge(area);
+            var box = IconRect(area);
             return new Rect(box.xMax + 6, Mathf.Round(area.y + (area.height - ToggleSize) / 2), ToggleSize, ToggleSize);
         }
 
@@ -224,16 +219,10 @@ namespace VAP.Editor {
 
         static void Draw(Rect area, string title, Toggle toggle, VisualElement root) {
             float h = area.height;
-            var tex = Logo;
-            float logoH = LogoHeight;
-            float logoW = tex != null ? Mathf.Round(logoH * tex.width / tex.height) : 30;
-            var box = Badge(area);
-            EditorGUI.DrawRect(box, BadgeBack);
-            var logoRect = new Rect(Mathf.Round(box.x + 7), Mathf.Round(box.y + (box.height - logoH) / 2), logoW, logoH);
-            if (tex != null) {
-                GUI.DrawTexture(logoRect, tex, ScaleMode.ScaleToFit, true, 0, BadgeText, 0, 0);
-            } else {
-                GUI.Label(box, "VAP", new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = BadgeText } });
+            var box = IconRect(area);
+            var icon = Icon(root);
+            if (icon != null) {
+                GUI.DrawTexture(box, icon, ScaleMode.ScaleToFit, true);
             }
 
             float labelX = box.xMax + 6;

@@ -3,8 +3,8 @@ using UnityEngine.Animations;
 
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-vrc-contact-smoothing--vrc-physbone-smoothing")]
-    [AddComponentMenu("VAP/VRC Contact Smoothing")]
-    [Icon(VAPFaceTrackingDebug.IconPath)]
+    [AddComponentMenu("VAP/VRC Contact Smoothing (VAP)")]
+    [Icon(VAPSmoothing.IconPath)]
     public class VAPContactSmoothing : VAPSmoothing {
         [Tooltip("Parameter of a VRC Contact Receiver on this object. If empty, the first one found is used.")]
         [NotKeyable]

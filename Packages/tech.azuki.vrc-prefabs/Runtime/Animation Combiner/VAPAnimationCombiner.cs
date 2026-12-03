@@ -6,7 +6,7 @@ using VRC.SDKBase;
 
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-animation-combiner")]
-    [AddComponentMenu("VAP/Animation Combiner")]
+    [AddComponentMenu("VAP/Animation Combiner (VAP)")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPAnimationCombiner : MonoBehaviour, IEditorOnly {
         public enum Mode {

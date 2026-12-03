@@ -121,7 +121,7 @@ namespace VAP.Editor {
             VAPInspectorHeader.Attach(root, Title, null, new VAPInspectorHeader.Toggle {
                 Get = () => Owner != null && Owner.wrapped != null && Owner.wrapped.enabled,
                 Set = SetEnabled,
-            });
+            }, target);
             return VAPPrefabLock.AddEditButton(root, this);
         }
 
@@ -632,7 +632,7 @@ namespace VAP.Editor {
                 row.Root.SetEnabled(!NormalsLocked);
                 var available = Owner != null && Owner.wrapped != null ? Blendshapes.Names(Owner.wrapped.sharedMesh) : new string[0];
                 string value = element.stringValue;
-                VAPUI.SetStatus(icon, string.IsNullOrEmpty(value) ? "Empty; type a name or pick one with the search button." : !available.Contains(value) ? "The mesh doesn't have it." : null);
+                VAPUI.SetStatus(icon, string.IsNullOrEmpty(value) ? "Empty; type a name or pick one with the search button." : !available.Contains(value) ? "The mesh doesn't have this blendshape." : null);
             }, element => element.stringValue = "", RefreshNormals);
             body.Add(normals.Root);
             copyButton = new Button(() => {

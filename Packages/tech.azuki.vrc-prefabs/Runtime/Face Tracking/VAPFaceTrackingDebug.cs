@@ -3,7 +3,7 @@ using VRC.SDK3.Avatars.Components;
 
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-vrc-face-tracking-blendshape-set")]
-    [AddComponentMenu("VAP/VRC Face Tracking BlendShape Set")]
+    [AddComponentMenu("VAP/VRC Face Tracking BlendShape Set (VAP)")]
     [Icon(IconPath)]
     public class VAPFaceTrackingDebug : VAPBlendshapeSetBase {
         void Reset() {

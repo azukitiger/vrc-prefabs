@@ -6,12 +6,17 @@ using VRC.SDKBase;
 
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-vrc-eye-look")]
-    [AddComponentMenu("VAP/VRC Eye Look")]
+    [AddComponentMenu("VAP/VRC Eye Look (VAP)")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPEyeLook : MonoBehaviour, IEditorOnly {
         public enum FadeDirection {
             Vertical,
             All,
+        }
+
+        public enum ForceBlinkMode {
+            Blend,
+            Additive,
         }
 
         [Serializable]
@@ -57,6 +62,9 @@ namespace VAP {
 
             [NotKeyable]
             public List<Threshold> thresholds = new List<Threshold>();
+
+            [NotKeyable]
+            public ForceBlinkMode mode = ForceBlinkMode.Blend;
 
             [NotKeyable]
             public bool useLeft = true;

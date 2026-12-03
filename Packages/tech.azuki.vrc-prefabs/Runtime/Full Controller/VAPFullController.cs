@@ -7,9 +7,11 @@ using VRC.SDK3.Avatars.ScriptableObjects;
 
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-vrcfury-full-controller")]
-    [AddComponentMenu("VAP/VRCFury Full Controller")]
-    [Icon(VAPFaceTrackingDebug.IconPath)]
+    [AddComponentMenu("VAP/VRCFury Full Controller (VAP)")]
+    [Icon(IconPath)]
     public class VAPFullController : VAPExpressions, IVRCFuryWrapper {
+        public const string IconPath = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Full Controller Icon.png";
+
         [NotKeyable]
         [HideInInspector] public Component wrapped;
         [NotKeyable]

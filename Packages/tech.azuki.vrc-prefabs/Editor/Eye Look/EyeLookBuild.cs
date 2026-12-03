@@ -888,24 +888,58 @@ namespace VAP.Editor {
 
             static float Inverted(float lid) => Mathf.Clamp01(1f - lid / Open);
 
+            List<(List<VAPEyeLook.ForceBlink> entries, string proxy)> BlinkGroups(bool left) {
+                var groups = new List<List<VAPEyeLook.ForceBlink>>();
+                foreach (var e in forceBlinks.Where(e => left ? e.useLeft : e.useRight)) {
+                    if (e.mode == VAPEyeLook.ForceBlinkMode.Additive && groups.Count > 0) {
+                        groups[groups.Count - 1].Add(e);
+                    } else {
+                        groups.Add(new List<VAPEyeLook.ForceBlink> { e });
+                    }
+                }
+                float Max(VAPEyeLook.ForceBlink e) => e.thresholds.Count == 0 ? 0f : e.thresholds.Max(t => Mathf.Clamp01(t.blink));
+                return groups.Select((g, i) => (g, g.Count > 1 && (i < groups.Count - 1 || g.Sum(Max) > 1f)
+                    ? "VAP/EyeLook/ForceBlink" + (left ? "Left" : "Right") + i : null)).ToList();
+            }
+
             AnimationClip BlinkAmount(float amount, bool left) {
                 float lid = Mathf.Lerp(Open, Closed, amount);
                 return left ? Lid(lid, null) : Lid(null, lid);
             }
 
+            AnimationClip LidDelta(float amount, bool left) {
+                float d = (Closed - Open) * amount;
+                var values = new List<(string, float)> { (left ? n.oLidL : n.oLidR, d) };
+                string blink = left ? n.blinkL : n.blinkR;
+                if (blink != null) {
+                    values.Add((blink, -d / Open));
+                }
+                return Aap(values.ToArray());
+            }
+
+            Motion EntryTree(string name, VAPEyeLook.ForceBlink e, Func<float, Motion> blink) =>
+                Line(name + " " + e.parameter, e.parameter, e.thresholds.OrderBy(x => x.value).Select(x => (x.value, blink(Mathf.Clamp01(x.blink)))).ToArray());
+
             Motion ForceBlinkTree(string name, string input, bool left) {
-                var entries = forceBlinks.Where(e => left ? e.useLeft : e.useRight).ToList();
-                if (entries.Count == 0) {
+                var groups = BlinkGroups(left);
+                if (groups.Count == 0) {
                     return Line(name, input, (0f, BlinkAmount(0f, left)), (1f, BlinkAmount(1f, left)));
                 }
                 Motion next = BlinkAmount(0f, left);
-                for (int i = entries.Count - 1; i >= 0; i--) {
-                    var e = entries[i];
+                for (int g = groups.Count - 1; g >= 0; g--) {
+                    var (group, proxy) = groups[g];
                     var off = next;
-                    var children = e.thresholds.OrderBy(x => x.value)
-                        .Select(x => (x.value, Mathf.Clamp01(x.blink) <= 0f ? off : BlinkAmount(Mathf.Clamp01(x.blink), left)))
-                        .ToArray();
-                    next = Line(name + " " + e.parameter, e.parameter, children);
+                    Motion Head() => EntryTree(name, group[0], b => b <= 0f ? off : BlinkAmount(b, left));
+                    if (group.Count == 1) {
+                        next = Head();
+                    } else if (proxy == null) {
+                        next = Direct(name + " " + group[0].parameter + " Additive",
+                            new[] { Head() }.Concat(group.Skip(1).Select(e => EntryTree(name, e, b => b <= 0f ? null : LidDelta(b, left)))).ToArray());
+                    } else {
+                        var sum = Direct(name + " " + group[0].parameter + " Sum", group.Select(e => EntryTree(name, e, b => Aap((proxy, b)))).ToArray());
+                        next = Direct(name + " " + group[0].parameter + " Additive", sum,
+                            Line(name + " " + group[0].parameter + " Capped", proxy, (0f, off), (1f, BlinkAmount(1f, left))));
+                    }
                 }
                 return next;
             }
@@ -1014,6 +1048,7 @@ namespace VAP.Editor {
                 }
                 if (fx) {
                     list.AddRange(forceBlinks.Select(e => F(e.parameter)));
+                    list.AddRange(new[] { true, false }.SelectMany(BlinkGroups).Where(g => g.proxy != null).Select(g => F(g.proxy)));
                 }
                 if (fx && n.blinkL != null) {
                     list.Add(F(n.blinkL));

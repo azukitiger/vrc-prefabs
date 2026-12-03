@@ -4,9 +4,11 @@ using VRC.SDKBase;
 
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-vrcfury-toggle")]
-    [AddComponentMenu("VAP/VRCFury Toggle")]
-    [Icon(VAPFaceTrackingDebug.IconPath)]
+    [AddComponentMenu("VAP/VRCFury Toggle (VAP)")]
+    [Icon(IconPath)]
     public class VAPToggle : MonoBehaviour, IEditorOnly, IVRCFuryWrapper {
+        public const string IconPath = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Toggle Icon.png";
+
         [NotKeyable]
         [HideInInspector] public Component toggle;
         [NotKeyable]

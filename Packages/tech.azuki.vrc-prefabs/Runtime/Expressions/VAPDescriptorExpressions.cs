@@ -5,7 +5,7 @@ using VRC.SDK3.Avatars.ScriptableObjects;
 
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-vrc-avatar-descriptor-enhancements")]
-    [AddComponentMenu("VAP/VRC Avatar Descriptor Enhancements")]
+    [AddComponentMenu("VAP/VRC Avatar Descriptor Enhancements (VAP)")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPDescriptorExpressions : VAPExpressions {
         public VRCAvatarDescriptor Descriptor => VAPAvatar.Descriptor(this);

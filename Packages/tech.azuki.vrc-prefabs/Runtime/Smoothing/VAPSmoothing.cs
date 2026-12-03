@@ -6,6 +6,7 @@ using VRC.SDKBase;
 namespace VAP {
     public abstract class VAPSmoothing : MonoBehaviour, IEditorOnly {
         public const string None = "None";
+        public const string IconPath = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Smoothing Icon.png";
 
         public enum PassMode {
             Double,

@@ -7,7 +7,7 @@ using VRC.SDKBase;
 
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-vrc-face-tracking-parameter-behaviors")]
-    [AddComponentMenu("VAP/VRC Face Tracking Parameter Behaviors")]
+    [AddComponentMenu("VAP/VRC Face Tracking Parameter Behaviors (VAP)")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPParameterBehaviors : MonoBehaviour, IEditorOnly {
         [Tooltip("The Blendshapes Set every Tracking Key and Blendshape behavior here uses. " +

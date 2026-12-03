@@ -5,12 +5,14 @@ using VRC.SDKBase;
 
 namespace VAP {
     [HelpURL(VAPAvatar.Docs + "#-skinned-mesh-renderer")]
-    [AddComponentMenu("VAP/Skinned Mesh Renderer")]
-    [Icon(VAPFaceTrackingDebug.IconPath)]
+    [AddComponentMenu("VAP/Skinned Mesh Renderer (VAP)")]
+    [Icon(IconPath)]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(SkinnedMeshRenderer))]
     [ExecuteAlways]
     public class VAPSkinnedMeshRenderer : MonoBehaviour, IEditorOnly, IVRCFuryWrapper {
+        public const string IconPath = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Skinned Mesh Renderer Icon.png";
+
         [NotKeyable]
         [HideInInspector] public SkinnedMeshRenderer wrapped;
         [NotKeyable]

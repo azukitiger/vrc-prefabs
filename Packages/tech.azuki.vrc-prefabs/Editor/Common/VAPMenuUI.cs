@@ -71,25 +71,38 @@ namespace VAP.Editor {
                     return;
                 }
                 var serialized = so();
+                var prop = serialized != null && serialized.targetObject != null ? serialized.FindProperty(path) : null;
+                if (prop == null) {
+                    return;
+                }
                 serialized.Update();
-                serialized.FindProperty(path).stringValue = MenuPaths.ValidChars(e.newValue);
+                prop.stringValue = MenuPaths.ValidChars(e.newValue);
                 serialized.ApplyModifiedProperties();
             });
             VAPUI.ContextMenu(field, menu => {
                 var serialized = so();
+                if (serialized == null || serialized.targetObject == null) {
+                    return;
+                }
                 serialized.Update();
                 VAPUI.ApplyRevertItems(menu, new[] { serialized.FindProperty(path) }, null);
             });
             VAPUI.Every(field, 250, () => {
+                var serialized = so();
+                if (serialized == null || serialized.targetObject == null) {
+                    return;
+                }
+                serialized.Update();
+                var prop = serialized.FindProperty(path);
+                if (prop == null) {
+                    return;
+                }
                 string value = defaultPath();
                 locked = !allowRoot && string.IsNullOrEmpty(value);
                 folder = string.IsNullOrEmpty(value) ? (allowRoot ? "Main Menu" : "") : value;
                 field.tooltip = locked ? "The menus have no folder in common, so their path can't be changed."
                     : $"Replaces \"{folder}\" in the menu path when the avatar is built. Leave empty to keep it. Can be changed on prefab instances too.";
                 field.SetEnabled(!locked);
-                var serialized = so();
-                serialized.Update();
-                var prop = serialized.FindProperty(path);
                 string text = locked ? "" : prop.stringValue;
                 if (!VAPUI.Focused(field) && field.value != text) {
                     field.SetValueWithoutNotify(text);
