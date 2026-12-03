@@ -33,6 +33,9 @@ namespace VAP.Editor {
         internal Action<int> Deleted { get; set; }
         internal Action AfterRevert { get; set; }
         internal Func<bool> CanDelete { get; set; }
+        internal bool Reorderable {
+            set => view.reorderable = value;
+        }
         internal Action<DropdownMenu, int> ExtraMenu { get; set; }
         internal int Selected => view.selectedIndex;
 

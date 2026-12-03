@@ -32,7 +32,10 @@ namespace VAP.Editor {
         HelpBox warning;
         VAPBox[] shapeBoxes;
         ShapeCell[] cells;
-        VisualElement middle;
+        VisualElement middle, lockRoot;
+        const string PreviewClass = "vap-eye-look-preview";
+
+        bool Locked => targets.Any(VAPPrefabLock.IsFromPrefab);
         string middleKey;
         VAPBox fadeBox, blinkBox;
         VAPList fades, blinks;
@@ -116,6 +119,13 @@ namespace VAP.Editor {
         public override VisualElement CreateInspectorGUI() {
             var content = new VisualElement();
             var root = VAPUI.OnlyOne("VRC Eye Look", () => Target != null ? VAPAvatar.Other(Target) : null, content);
+            lockRoot = content;
+            root.RegisterCallback<ContextualMenuPopulateEvent>(e => {
+                if (Locked) {
+                    e.menu.ClearItems();
+                    e.StopImmediatePropagation();
+                }
+            }, TrickleDown.TrickleDown);
             BuildContent(content);
             VAPUI.Every(root, 150, Refresh);
             VAPInspectorHeader.Attach(root, "VRC Eye Look", this);
@@ -211,13 +221,33 @@ namespace VAP.Editor {
                 testing = -1;
             }
             fadeBox.SetAllowed(fadeAllowed);
-            fades.Refresh(!Previewing);
+            fades.Refresh(!Previewing && !Locked, !Locked);
             var blinkList = serializedObject.FindProperty(BlinksName);
             blinkBox.SetHeader("Blink Behavior", blinkList.arraySize + (blinkList.arraySize == 1 ? " Parameter" : " Parameters"), VRCFuryWrap.Changed(blinkList));
             blinkBox.SetAllowed(!kinds.Contains(OldPrefab.BetterBlink));
-            blinks.Refresh(true);
+            blinks.Refresh(!Locked, !Locked);
+
+            ApplyLock();
 
             RefreshTest(c);
+        }
+
+        void ApplyLock() {
+            bool locked = Locked;
+            fades.Reorderable = !locked;
+            blinks.Reorderable = !locked;
+            if (!locked) {
+                return;
+            }
+            lockRoot.Query<VisualElement>().ForEach(e => {
+                if (e.ClassListContains(PreviewClass) || !e.enabledSelf) {
+                    return;
+                }
+                bool control = e is Button || e is TextField || e is FloatField || e is Slider || e is PopupField<string> || e is Toggle && !(e.parent is Foldout);
+                if (control) {
+                    e.SetEnabled(false);
+                }
+            });
         }
 
         void RefreshTest(VAPEyeLook c) {
@@ -369,6 +399,7 @@ namespace VAP.Editor {
                     Refresh();
                 }, 60f);
                 VAPUI.Toggled(previewButton, Previewing);
+                previewButton.AddToClassList(PreviewClass);
             }
             middle.Add(VAPUI.Space(6f));
             middle.Add(VAPUI.Header("Eye Rotations", previewButton));
@@ -585,6 +616,7 @@ namespace VAP.Editor {
                 testing = testing == row.Index ? -1 : row.Index;
                 Refresh();
             });
+            row.Test.AddToClassList(PreviewClass);
             row.Test.style.marginLeft = 0f;
             row.Test.style.marginRight = 4f;
             row.First.Insert(0, row.Test);

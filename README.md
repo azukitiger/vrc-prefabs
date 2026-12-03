@@ -456,6 +456,8 @@ Handles the eye rotations and blinking, from both VRChat's simulated eye trackin
 
 ### Configuration
 
+Locked on prefab instances; use **Edit in Prefab** to change it. **Preview** still works.
+
 #### Eye Rotations
 
 The range the eyes turn, using the humanoid eye muscles. Starts with the eye limits from the rig's **Muscles & Settings**.
