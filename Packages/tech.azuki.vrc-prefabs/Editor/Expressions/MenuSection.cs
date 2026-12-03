@@ -137,7 +137,7 @@ namespace VAP.Editor {
                 main.Add(check);
             }
             if (IsToggleLike(type) && Param(control.parameter?.name) is VRCExpressionParameters.Parameter p0) {
-                var toggle = new Toggle { style = { width = VAPMenuUI.CheckWidth, marginLeft = 0f, marginRight = 0f } };
+                var toggle = new Toggle { tooltip = "Whether this item starts on.", style = { width = VAPMenuUI.CheckWidth, marginLeft = 0f, marginRight = 0f } };
                 toggle.RegisterValueChangedCallback(e => {
                     bool isBool = p0.valueType == VRCExpressionParameters.ValueType.Bool;
                     float v = isBool ? (e.newValue ? 1f : 0f) : (e.newValue ? control.value : 0f);
@@ -207,7 +207,7 @@ namespace VAP.Editor {
                 return slider;
             }
             if (p.valueType == VRCExpressionParameters.ValueType.Bool) {
-                var toggle = new Toggle();
+                var toggle = new Toggle { tooltip = "The value this parameter starts at." };
                 toggle.RegisterValueChangedCallback(e => Set(e.newValue ? 1f : 0f));
                 updates.Add(() => toggle.SetValueWithoutNotify(Current() != 0f));
                 return toggle;

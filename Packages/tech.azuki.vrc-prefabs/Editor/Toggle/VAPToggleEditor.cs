@@ -47,7 +47,7 @@ namespace VAP.Editor {
             var line = VAPUI.Row();
             line.style.height = VAPMenuUI.RowHeight;
             row.Add(line);
-            var toggle = new Toggle { style = { width = VAPMenuUI.CheckWidth, marginLeft = 0f, marginRight = 0f } };
+            var toggle = new Toggle { tooltip = "Whether the toggle starts on.", style = { width = VAPMenuUI.CheckWidth, marginLeft = 0f, marginRight = 0f } };
             var slider = new Slider(0f, 100f) { showInputField = true, style = { width = VAPMenuUI.DefaultWidth } };
             toggle.RegisterValueChangedCallback(e => SetValue(true, e.newValue, 0f));
             slider.RegisterValueChangedCallback(e => SetValue(false, false, e.newValue / 100f));
@@ -152,7 +152,7 @@ namespace VAP.Editor {
 
         internal static bool IsWrappable(Component c) => VRCFuryWrap.HasFeature(c, FeatureType);
 
-        public override VisualElement CreateInspectorGUI() => wrap.Build(this, Wrapped != null && Owner != null ? Top() : new VisualElement(), WrappedInfo, null, true);
+        public override VisualElement CreateInspectorGUI() => wrap.Build(this, Wrapped != null && Owner != null ? Top() : new VisualElement(), WrappedInfo, null, true, "The VRCFury Toggle's own settings: what it turns on and off.");
     }
 }
 #endif

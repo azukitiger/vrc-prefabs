@@ -52,7 +52,8 @@ namespace VAP.Editor {
         (string, string, bool) Info() => ("Full Controller", string.Join(", ", Controllers().Where(o => o != null).Select(o => o.name)), VRCFuryWrap.ContentChanged(Wrapped));
 
         public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(wrap.Build(this, Top(), Info,
-            new ExpressionsSections(this, () => ControllerCopy.FullControllers(Wrapped).ToList()).Build()), this);
+            new ExpressionsSections(this, () => ControllerCopy.FullControllers(Wrapped).ToList()).Build(), false,
+            "The VRCFury Full Controller's own settings: its controllers, menus and parameters."), this);
     }
 }
 #endif

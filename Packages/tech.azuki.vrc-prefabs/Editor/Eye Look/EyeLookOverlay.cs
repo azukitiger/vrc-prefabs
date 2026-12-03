@@ -12,6 +12,7 @@ namespace VAP.Editor {
 
         Button link;
         VisualElement leftDot, rightDot;
+        Slider leftPupil, rightPupil;
 
         static VAPEyeLookEditor Editor => VAPEyeLookEditor.PreviewEditor != null && VAPEyeLookEditor.PreviewEditor.IsPreviewing ? VAPEyeLookEditor.PreviewEditor : null;
 
@@ -42,8 +43,8 @@ namespace VAP.Editor {
             labels.Add(link);
             root.Add(labels);
             var pads = VAPUI.Row();
-            pads.Add(Pad(true, out leftDot));
-            pads.Add(Pad(false, out rightDot));
+            pads.Add(Pad(true, out leftDot, out leftPupil));
+            pads.Add(Pad(false, out rightDot, out rightPupil));
             root.Add(pads);
             return root;
         }
@@ -53,7 +54,7 @@ namespace VAP.Editor {
             set => SessionState.SetBool("VAP.EyeLookOverlay.Linked", value);
         }
 
-        VisualElement Pad(bool left, out VisualElement dot) {
+        VisualElement Pad(bool left, out VisualElement dot, out Slider pupil) {
             var column = new VisualElement { style = { alignItems = Align.Center, marginLeft = 2f, marginRight = 2f } };
             var pad = new VisualElement {
                 style = {
@@ -107,6 +108,15 @@ namespace VAP.Editor {
                 }
             });
             column.Add(pad);
+            pupil = new Slider(0f, 1f) { value = PupilDilationBuild.Neutral, style = { width = Size, marginLeft = 0f, marginRight = 0f, marginTop = 2f } };
+            pupil.RegisterValueChangedCallback(e => {
+                var editor = Editor;
+                if (editor != null) {
+                    editor.SetPupil(left, e.newValue, Linked);
+                }
+                Sync();
+            });
+            column.Add(pupil);
             return column;
         }
 
@@ -125,12 +135,27 @@ namespace VAP.Editor {
             Sync();
         }
 
-        void Place(VisualElement dot, Vector2 v) {
+        void Place(VisualElement dot, Vector2 v, float dilation) {
             if (dot == null) {
                 return;
             }
-            dot.style.left = (v.x + 1f) * Size / 2f - Dot / 2f;
-            dot.style.top = (1f - v.y) * Size / 2f - Dot / 2f;
+            float size = Dot * Mathf.Lerp(0.6f, 1.4f, dilation);
+            dot.style.width = dot.style.height = size;
+            dot.style.borderTopLeftRadius = dot.style.borderTopRightRadius = dot.style.borderBottomLeftRadius = dot.style.borderBottomRightRadius = size / 2f;
+            dot.style.left = (v.x + 1f) * Size / 2f - size / 2f;
+            dot.style.top = (1f - v.y) * Size / 2f - size / 2f;
+        }
+
+        static void Show(Slider slider, bool enabled, float value) {
+            if (slider == null) {
+                return;
+            }
+            if (slider.enabledSelf != enabled) {
+                slider.SetEnabled(enabled);
+            }
+            if (!Mathf.Approximately(slider.value, value)) {
+                slider.SetValueWithoutNotify(value);
+            }
         }
 
         void Sync() {
@@ -142,8 +167,13 @@ namespace VAP.Editor {
             if (!on) {
                 return;
             }
-            Place(leftDot, new Vector2(editor.PreviewValue("Left Eye In-Out"), editor.PreviewValue("Left Eye Down-Up")));
-            Place(rightDot, new Vector2(-editor.PreviewValue("Right Eye In-Out"), editor.PreviewValue("Right Eye Down-Up")));
+            float left = editor.PupilValue(true);
+            float right = editor.PupilValue(false);
+            bool pupils = editor.HasPupils;
+            Show(leftPupil, pupils, left);
+            Show(rightPupil, pupils, right);
+            Place(leftDot, new Vector2(editor.PreviewValue("Left Eye In-Out"), editor.PreviewValue("Left Eye Down-Up")), left);
+            Place(rightDot, new Vector2(-editor.PreviewValue("Right Eye In-Out"), editor.PreviewValue("Right Eye Down-Up")), right);
         }
     }
 }

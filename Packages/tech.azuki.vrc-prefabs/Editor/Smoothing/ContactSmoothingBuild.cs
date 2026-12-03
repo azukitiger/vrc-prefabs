@@ -236,7 +236,7 @@ namespace VAP.Editor {
             var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
             var feature = VRCFuryWrap.FindType(FullControllerSource.FeatureType);
             var descriptors = avatarRoot.GetComponentsInChildren<VAPDescriptorExpressions>(true).Where(d => d.frameTime && d.Other() == null).ToArray();
-            bool needed = fullControllers.Length > 0 || descriptors.Length > 0;
+            bool needed = fullControllers.Length > 0 || descriptors.Length > 0 || PupilDilationBuild.SpeedParameter() != null && PupilDilationBuild.Active(avatarRoot);
             if (all.Length == 0 && !needed) {
                 return;
             }

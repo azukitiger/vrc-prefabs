@@ -28,12 +28,11 @@ namespace VAP.Editor {
         static string[] raw;
         static string[] fades;
         static string[] previewShapes = new string[0];
-        static string testShape;
-        static float testLeft, testRight;
-        static bool testAll;
-        static List<SkinnedMeshRenderer> testMeshes = new List<SkinnedMeshRenderer>();
+        static List<(string shape, float left, float right, bool all)> tests = new List<(string, float, float, bool)>();
+        static List<(SkinnedMeshRenderer mesh, string[] shapes)> testMeshes = new List<(SkinnedMeshRenderer, string[])>();
         static Dictionary<string, Dictionary<string, float>> weights = new Dictionary<string, Dictionary<string, float>>();
         static AnimationClip shapeClip;
+        static Dictionary<string, float> pupils = new Dictionary<string, float>();
         static float[] lastLook;
         static List<(string muscle, float value)> lastMuscles;
 
@@ -130,10 +129,10 @@ namespace VAP.Editor {
             for (int i = 0; i < raw.Length && i < look.Length; i++) {
                 playable.SetFloat(raw[i], look[i]);
             }
-            playable.SetFloat(fades[0], testShape != null && !testAll ? testLeft : 0f);
-            playable.SetFloat(fades[1], testShape != null && !testAll ? testRight : 0f);
-            playable.SetFloat(fades[2], testShape != null && testAll ? testLeft : 0f);
-            playable.SetFloat(fades[3], testShape != null && testAll ? testRight : 0f);
+            playable.SetFloat(fades[0], Mathf.Clamp01(tests.Where(t => !t.all).Sum(t => t.left)));
+            playable.SetFloat(fades[1], Mathf.Clamp01(tests.Where(t => !t.all).Sum(t => t.right)));
+            playable.SetFloat(fades[2], Mathf.Clamp01(tests.Where(t => t.all).Sum(t => t.left)));
+            playable.SetFloat(fades[3], Mathf.Clamp01(tests.Where(t => t.all).Sum(t => t.right)));
             for (int i = 0; i < 3; i++) {
                 graph.Evaluate(0f);
             }
@@ -153,25 +152,37 @@ namespace VAP.Editor {
             return limited;
         }
 
-        internal static string TestShape => testShape;
+        internal static string TestKey => string.Join("|", tests.Select(t => $"{t.shape}:{t.left}:{t.right}:{t.all}"));
 
-        internal static void Test(string shape, float left, float right, bool all) {
-            testAll = all;
+        internal static void Test(IEnumerable<(string shape, float left, float right, bool all)> next) {
             if (!Active) {
                 return;
             }
-            testShape = string.IsNullOrEmpty(shape) ? null : shape;
-            testLeft = Mathf.Clamp01(left);
-            testRight = Mathf.Clamp01(right);
-            testMeshes = testShape == null ? new List<SkinnedMeshRenderer>() : animator.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                .Where(r => r.sharedMesh != null && r.sharedMesh.GetBlendShapeIndex(testShape) >= 0).ToList();
-            if (testShape == null) {
+            bool had = tests.Count > 0;
+            tests = next.Where(t => !string.IsNullOrEmpty(t.shape)).Select(t => (t.shape, Mathf.Clamp01(t.left), Mathf.Clamp01(t.right), t.all)).ToList();
+            var shapes = tests.Select(t => t.shape).Distinct().ToList();
+            testMeshes = shapes.Count == 0 ? new List<(SkinnedMeshRenderer, string[])>() : animator.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(r => r.sharedMesh != null)
+                .Select(r => (r, shapes.Where(x => r.sharedMesh.GetBlendShapeIndex(x) >= 0).ToArray()))
+                .Where(x => x.Item2.Length > 0).ToList();
+            if (had) {
                 StopAnimationModeSamples();
             }
             if (lastLook != null && lastMuscles != null) {
                 Evaluate(lastLook);
                 Apply(lastMuscles);
             }
+        }
+
+        internal static void Pupils(Dictionary<string, float> weights) {
+            if (!Active) {
+                return;
+            }
+            weights = weights ?? new Dictionary<string, float>();
+            if (pupils.Keys.Any(k => !weights.ContainsKey(k))) {
+                StopAnimationModeSamples();
+            }
+            pupils = weights;
         }
 
         static void StopAnimationModeSamples() {
@@ -234,23 +245,41 @@ namespace VAP.Editor {
                 }
                 AnimationMode.SampleAnimationClip(target.gameObject, shapeClip, 0f);
             }
-            if (testShape != null) {
-                foreach (var target in testMeshes) {
-                    if (target == null) {
-                        continue;
-                    }
-                    shapeClip.ClearCurves();
-                    AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + testShape), AnimationCurve.Constant(0f, 1f, 100f));
-                    foreach (var (path, _, mesh) in shapeMeshes) {
-                        if (mesh == target && weights.TryGetValue(path, out var values)) {
-                            foreach (var pair in values) {
-                                if (pair.Key != testShape) {
-                                    AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + pair.Key), AnimationCurve.Constant(0f, 1f, pair.Value));
-                                }
+            foreach (var (target, testing) in testMeshes) {
+                if (target == null) {
+                    continue;
+                }
+                shapeClip.ClearCurves();
+                foreach (string shape in testing) {
+                    AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + shape), AnimationCurve.Constant(0f, 1f, 100f));
+                }
+                foreach (var (path, _, mesh) in shapeMeshes) {
+                    if (mesh == target && weights.TryGetValue(path, out var values)) {
+                        foreach (var pair in values) {
+                            if (!testing.Contains(pair.Key)) {
+                                AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + pair.Key), AnimationCurve.Constant(0f, 1f, pair.Value));
                             }
                         }
                     }
-                    AnimationMode.SampleAnimationClip(target.gameObject, shapeClip, 0f);
+                }
+                AnimationMode.SampleAnimationClip(target.gameObject, shapeClip, 0f);
+            }
+            if (pupils.Count > 0) {
+                foreach (var target in animator.GetComponentsInChildren<SkinnedMeshRenderer>(true)) {
+                    if (target.sharedMesh == null) {
+                        continue;
+                    }
+                    shapeClip.ClearCurves();
+                    bool any = false;
+                    foreach (var pair in pupils) {
+                        if (target.sharedMesh.GetBlendShapeIndex(pair.Key) >= 0) {
+                            AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + pair.Key), AnimationCurve.Constant(0f, 1f, pair.Value));
+                            any = true;
+                        }
+                    }
+                    if (any) {
+                        AnimationMode.SampleAnimationClip(target.gameObject, shapeClip, 0f);
+                    }
                 }
             }
             AnimationMode.EndSampling();
@@ -311,8 +340,9 @@ namespace VAP.Editor {
             animator = null;
             Owner = null;
             restRotations.Clear();
-            testShape = null;
-            testMeshes = new List<SkinnedMeshRenderer>();
+            tests = new List<(string, float, float, bool)>();
+            testMeshes = new List<(SkinnedMeshRenderer, string[])>();
+            pupils = new Dictionary<string, float>();
             fades = null;
             lastLook = null;
             lastMuscles = null;

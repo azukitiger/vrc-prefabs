@@ -50,7 +50,7 @@ namespace VAP.Editor {
         }
 
         internal static VisualElement Section(VisualElement root, string text, string tooltip = null) {
-            root.Add(new Label(text) { tooltip = tooltip, style = { unityFontStyleAndWeight = FontStyle.Bold } });
+            root.Add(new Label(text) { tooltip = tooltip, style = { unityFontStyleAndWeight = FontStyle.Bold, marginTop = root.childCount > 0 ? 8f : 0f } });
             var body = new VisualElement { style = { marginLeft = Indent, marginRight = 6f } };
             root.Add(body);
             return body;
@@ -596,6 +596,8 @@ namespace VAP.Editor {
         readonly Label right;
         readonly VisualElement rightBox;
         VisualElement error;
+        Label description;
+        VisualElement descriptionLine;
         bool allowed = true;
         Color? background;
 
@@ -669,6 +671,20 @@ namespace VAP.Editor {
             Root.Add(foldout);
         }
 
+        internal string Description {
+            set {
+                if (description == null) {
+                    description = new Label { style = { whiteSpace = WhiteSpace.Normal, fontSize = 11f, marginTop = 2f, marginBottom = 2f, paddingLeft = 0f, marginLeft = 0f } };
+                    description.style.color = EditorGUIUtility.isProSkin ? new Color(0.7f, 0.7f, 0.7f) : new Color(0.35f, 0.35f, 0.35f);
+                    descriptionLine = new VisualElement { style = { height = 1f, flexShrink = 0f, backgroundColor = VAPUI.Separator, marginTop = 2f, marginBottom = 4f } };
+                    Body.Insert(0, description);
+                    Body.Insert(1, descriptionLine);
+                }
+                description.text = value ?? "";
+                description.style.display = descriptionLine.style.display = string.IsNullOrEmpty(value) ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+        }
+
         internal void AddRight(VisualElement element) {
             element.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
             element.RegisterCallback<PointerUpEvent>(e => e.StopPropagation());
@@ -688,7 +704,7 @@ namespace VAP.Editor {
             }
         }
 
-        internal Action AddEnabled(Func<bool> get, Action<bool> set, Func<bool> locked, Func<bool> mixed = null) {
+        internal Action AddEnabled(Func<bool> get, Action<bool> set, Func<bool> locked, Func<bool> mixed = null, string tooltip = null) {
             var label = new Label { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f } };
             var check = new Toggle();
             check.style.marginLeft = check.style.marginRight = 0f;
@@ -703,7 +719,7 @@ namespace VAP.Editor {
                 bool on = get();
                 bool isLocked = locked();
                 label.text = on ? "Enabled" : "Disabled";
-                label.tooltip = isLocked ? "Use Edit in Prefab to change it." : "";
+                label.tooltip = isLocked ? "Use Edit in Prefab to change it." : tooltip ?? "";
                 check.tooltip = label.tooltip;
                 check.SetValueWithoutNotify(on);
                 check.showMixedValue = mixed != null && mixed();
