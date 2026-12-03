@@ -1,3 +1,6 @@
+## Version 3.5.4
+- UI updates.
+
 ## Version 3.5.3
 - Added dialog box before converting VRC Avatar Descriptor Enhancements to VRCFury Full Controller.
 - Updated order of items for VRC Avatar Descriptor Enhancements & VRCFury Full Controller.
