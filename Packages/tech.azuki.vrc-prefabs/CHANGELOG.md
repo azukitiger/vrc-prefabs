@@ -1,11 +1,8 @@
-## Version 3.5.4
+## Version 3.6.0
+- Deprecate Transform section fo smoothing components.
 - UI updates.
-
-## Version 3.5.3
 - Added dialog box before converting VRC Avatar Descriptor Enhancements to VRCFury Full Controller.
 - Updated order of items for VRC Avatar Descriptor Enhancements & VRCFury Full Controller.
-
-## Version 3.5.2
 - Fix Smoothing compatibility will non-global physbone & contacts under Full Controllers.
 - Added Global FrameTime.
 - Improve VRC Eye Look component.
