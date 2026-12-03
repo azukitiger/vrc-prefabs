@@ -14,9 +14,11 @@ namespace VAP.Editor {
         const string BlinksName = nameof(VAPEyeLook.forceBlinks);
         static readonly string Deg = ((char)176).ToString();
         static readonly List<string> DirectionNames = new List<string> { "Vertical", "All" };
+        static readonly List<string> SideNames = new List<string> { "Left Eye", "Right Eye", "Both Eyes" };
+        static readonly List<string> ModeNames = new List<string> { "Blend", "Additive" };
         const float AngleWidth = 38f;
         static readonly float[] RangeColumns = { 0.4f, 0.3f, 0.3f };
-        static readonly float[] PreviewColumns = { 0.28f, 0.14f, 0.14f, 0.44f, 0f };
+        static readonly float[] PreviewColumns = { 0.4f, 0.3f, 0.3f, 0f };
 
         Dictionary<string, (string name, string[] paths)> found;
         string foundKey;
@@ -38,11 +40,33 @@ namespace VAP.Editor {
         List<(string field, VisualElement row, FloatField min, FloatField max)> rangeFields;
         HashSet<string> avatarShapes;
         string avatarShapesKey;
-        Slider[] previewSliders;
         Label[] previewAngles;
 
         VAPEyeLook Target => target as VAPEyeLook;
         bool Previewing => preview != null && EyeLookPreview.Active && EyeLookPreview.Owner == Target;
+
+        internal static VAPEyeLookEditor PreviewEditor { get; private set; }
+
+        internal bool IsPreviewing => Previewing;
+
+        internal float PreviewValue(string muscle) {
+            int i = limits == null || preview == null ? -1 : Array.FindIndex(limits, l => l.name == muscle);
+            return i >= 0 && i < preview.Length ? preview[i] : 0f;
+        }
+
+        internal void SetPreview(params (string muscle, float value)[] values) {
+            if (!Previewing || limits == null) {
+                return;
+            }
+            foreach (var (muscle, value) in values) {
+                int i = Array.FindIndex(limits, l => l.name == muscle);
+                if (i < 0 || i >= preview.Length) {
+                    continue;
+                }
+                preview[i] = Mathf.Clamp(value, -1f, 1f);
+            }
+            ApplyPreview();
+        }
 
         void OnEnable() {
             EditorApplication.hierarchyChanged += ClearFound;
@@ -61,6 +85,9 @@ namespace VAP.Editor {
             }
             preview = null;
             testing = -1;
+            if (PreviewEditor == this) {
+                PreviewEditor = null;
+            }
         }
 
         void ClearFound() {
@@ -125,7 +152,7 @@ namespace VAP.Editor {
             fadeBox.Body.Add(UIDefaults(fades.Root));
             root.Add(fadeBox.Root);
 
-            blinkBox = new VAPBox("VAP.EyeLook.ForceBlink", "Eye Look Force Blink") {
+            blinkBox = new VAPBox("VAP.EyeLook.ForceBlink", "Blink Behavior") {
                 Overrides = () => new[] { Prop(BlinksName) },
                 AfterRevert = Rehide,
             };
@@ -186,7 +213,7 @@ namespace VAP.Editor {
             fadeBox.SetAllowed(fadeAllowed);
             fades.Refresh(!Previewing);
             var blinkList = serializedObject.FindProperty(BlinksName);
-            blinkBox.SetHeader("Eye Look Force Blink", blinkList.arraySize + (blinkList.arraySize == 1 ? " Parameter" : " Parameters"), VRCFuryWrap.Changed(blinkList));
+            blinkBox.SetHeader("Blink Behavior", blinkList.arraySize + (blinkList.arraySize == 1 ? " Parameter" : " Parameters"), VRCFuryWrap.Changed(blinkList));
             blinkBox.SetAllowed(!kinds.Contains(OldPrefab.BetterBlink));
             blinks.Refresh(true);
 
@@ -345,7 +372,6 @@ namespace VAP.Editor {
             }
             middle.Add(VAPUI.Space(6f));
             middle.Add(VAPUI.Header("Eye Rotations", previewButton));
-            previewSliders = null;
             previewAngles = null;
             rangeFields = null;
             if (!human) {
@@ -360,19 +386,18 @@ namespace VAP.Editor {
             var table = VAPUI.Box();
             void AngleCell(VisualElement row) {
                 if (previewing) {
-                    row[4].style.flexBasis = row[4].style.width = AngleWidth;
-                    row[4].style.flexShrink = 0f;
-                    row[4].style.marginRight = 0f;
+                    row[3].style.flexBasis = row[3].style.width = AngleWidth;
+                    row[3].style.flexShrink = 0f;
+                    row[3].style.marginRight = 0f;
                 }
             }
-            var header = VAPUI.TableRow(previewing ? new[] { "Muscle", "Min", "Max", "Preview", "" } : new[] { "Muscle", "Min", "Max" }, columns, true, false, false, false);
+            var header = VAPUI.TableRow(previewing ? new[] { "Muscle", "Min", "Max", "" } : new[] { "Muscle", "Min", "Max" }, columns, true, false, false, false);
             AngleCell(header);
             table.Add(header);
             table.Add(new VisualElement { style = { height = 1f, backgroundColor = VAPUI.Separator, marginBottom = 1f } });
             rangeFields = new List<(string field, VisualElement row, FloatField min, FloatField max)>();
             int count = previewing ? Mathf.Min(rig.Length, preview.Length) : rig.Length;
             if (previewing) {
-                previewSliders = new Slider[count];
                 previewAngles = new Label[count];
             }
             for (int i = 0; i < count; i++) {
@@ -381,7 +406,7 @@ namespace VAP.Editor {
                     continue;
                 }
                 string field = EyeLookBuild.Ranges[at].field;
-                var row = VAPUI.TableRow(previewing ? new[] { rig[i].name, "", "", "", "" } : new[] { rig[i].name, "", "" }, columns, false, i % 2 == 1, false, false);
+                var row = VAPUI.TableRow(previewing ? new[] { rig[i].name, "", "", "" } : new[] { rig[i].name, "", "" }, columns, false, i % 2 == 1, false, false);
                 FloatField Cell(int column, bool isMax) {
                     var f = new FloatField { isDelayed = true };
                     VAPUI.Grow(f);
@@ -399,30 +424,12 @@ namespace VAP.Editor {
                 });
                 rangeFields.Add((field, row, min, max));
                 if (previewing) {
-                    int index = i;
-                    var slider = new Slider(-1f, 1f) { value = preview[i] };
-                    VAPUI.Grow(slider);
-                    slider.style.marginRight = 4f;
-                    slider.RegisterValueChangedCallback(e => {
-                        float value = Mathf.Abs(e.newValue) < 0.03f ? 0f : e.newValue;
-                        if (value != e.newValue) {
-                            slider.SetValueWithoutNotify(value);
-                        }
-                        if (preview == null || index >= preview.Length) {
-                            return;
-                        }
-                        preview[index] = value;
-                        ApplyPreview();
-                    });
-                    row[3].Clear();
-                    row[3].Add(slider);
                     var angle = VAPUI.Text("");
                     VAPUI.Grow(angle);
                     angle.style.unityTextAlign = TextAnchor.MiddleRight;
-                    row[4].Clear();
+                    row[3].Clear();
                     AngleCell(row);
-                    row[4].Add(angle);
-                    previewSliders[i] = slider;
+                    row[3].Add(angle);
                     previewAngles[i] = angle;
                 }
                 table.Add(row);
@@ -479,6 +486,7 @@ namespace VAP.Editor {
             if (!Previewing || limits == null) {
                 return;
             }
+            PreviewEditor = this;
             var limited = Limited(limits, preview);
             limitedPreview = limited;
             var muscles = new List<(string, float)>();
@@ -515,31 +523,20 @@ namespace VAP.Editor {
             Refresh();
         }
 
-        void Sides(string array, int index, bool leftPressed) {
+        void Sides(string array, int index, int side) {
             Write(array, index, e => {
-                var useLeft = e.FindPropertyRelative("useLeft");
-                var useRight = e.FindPropertyRelative("useRight");
-                bool l = useLeft.boolValue;
-                bool r = useRight.boolValue;
-                if (leftPressed) {
-                    (l, r) = Press(l, r);
-                } else {
-                    (r, l) = Press(r, l);
-                }
-                useLeft.boolValue = l;
-                useRight.boolValue = r;
+                e.FindPropertyRelative("useLeft").boolValue = side != 1;
+                e.FindPropertyRelative("useRight").boolValue = side != 0;
             });
         }
-
-        static (bool pressed, bool other) Press(bool pressed, bool other) => pressed ? (false, true) : (true, other);
 
         class EntryRow : VAPListRow {
             internal VisualElement First, Second, Thresholds;
             internal Button Test;
             internal TextField Name;
-            internal Button Left, Right;
+            internal PopupField<string> Side;
             internal Slider Amount;
-            internal PopupField<string> Direction;
+            internal PopupField<string> Direction, Mode;
             internal Image Warning;
             internal Button AddThreshold;
         }
@@ -555,13 +552,14 @@ namespace VAP.Editor {
             row.Name.style.marginLeft = row.Name.style.marginRight = 0f;
             row.Name.RegisterValueChangedCallback(e => Write(array, row.Index, p => p.FindPropertyRelative(nameField).stringValue = e.newValue));
             row.Warning = VAPUI.FieldStatus(row.Name);
+            row.Side = VAPUI.Inline(new PopupField<string>(SideNames, 2));
+            row.Side.style.width = 90f;
+            row.Side.style.marginLeft = 0f;
+            row.Side.style.marginRight = 4f;
+            row.Side.RegisterValueChangedCallback(e => Sides(array, row.Index, Mathf.Max(0, SideNames.IndexOf(e.newValue))));
+            row.First.Add(row.Side);
             row.First.Add(row.Name);
             row.First.Add(search);
-            var (left, right) = VAPUI.Pair("Left Eye", "Right Eye", l => Sides(array, row.Index, l));
-            row.Left = left;
-            row.Right = right;
-            row.First.Add(left);
-            row.First.Add(right);
             row.Root.Add(row.First);
             return row;
         }
@@ -569,10 +567,11 @@ namespace VAP.Editor {
         static void SetSides(EntryRow row, SerializedProperty entry, bool plain) {
             var l = entry.FindPropertyRelative("useLeft");
             var r = entry.FindPropertyRelative("useRight");
-            VAPUI.Toggled(row.Left, l.boolValue);
-            VAPUI.Toggled(row.Right, r.boolValue);
-            VAPUI.SetOverride(row.Left, !plain && l.prefabOverride);
-            VAPUI.SetOverride(row.Right, !plain && r.prefabOverride);
+            int side = l.boolValue && !r.boolValue ? 0 : r.boolValue && !l.boolValue ? 1 : 2;
+            if (row.Side.index != side) {
+                row.Side.SetValueWithoutNotify(SideNames[side]);
+            }
+            VAPUI.SetOverride(row.Side, !plain && (l.prefabOverride || r.prefabOverride));
         }
 
         EntryRow MakeFade() {
@@ -618,7 +617,7 @@ namespace VAP.Editor {
             row.Second.style.paddingLeft = previewing ? 24f : 0f;
             VAPUI.Set(row.Name, shape.stringValue);
             VAPUI.SetOverride(row.Name, !plain && shape.prefabOverride);
-            VAPUI.SetStatus(row.Warning, string.IsNullOrEmpty(shape.stringValue) ? "Empty; type a name or pick one with the search button." : !AvatarShapes().Contains(shape.stringValue) ? "The avatar doesn't have it." : null);
+            VAPUI.SetStatus(row.Warning, string.IsNullOrEmpty(shape.stringValue) ? "Empty; type a name or pick one with the search button." : !AvatarShapes().Contains(shape.stringValue) ? "The avatar doesn't have this blendshape." : null);
             SetSides(row, entry, plain);
             VAPUI.Set(row.Amount, amount.floatValue);
             VAPUI.SetOverride(row.Amount, !plain && amount.prefabOverride);
@@ -654,6 +653,12 @@ namespace VAP.Editor {
                 () => AvatarParameters(VAPAvatar.Descriptor(Target)),
                 value => Write(BlinksName, row.Index, p => p.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.parameter)).stringValue = value));
             NewRow(BlinksName, nameof(VAPEyeLook.ForceBlink.parameter), search, row);
+            row.Mode = VAPUI.Inline(new PopupField<string>(ModeNames, 0));
+            row.Mode.style.width = 80f;
+            row.Mode.style.marginLeft = 4f;
+            row.Mode.style.marginRight = 0f;
+            row.Mode.RegisterValueChangedCallback(e => Write(BlinksName, row.Index, p => p.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.mode)).enumValueIndex = Mathf.Max(0, ModeNames.IndexOf(e.newValue))));
+            row.First.Add(row.Mode);
             row.Thresholds = new VisualElement();
             row.Root.Add(row.Thresholds);
             row.AddThreshold = new Button(() => Write(BlinksName, row.Index, p => {
@@ -663,11 +668,10 @@ namespace VAP.Editor {
                 float value = 0f;
                 float blink = 0f;
                 if (list.arraySize > 1) {
-                    var values = Enumerable.Range(0, list.arraySize - 1).Select(i => list.GetArrayElementAtIndex(i).FindPropertyRelative(nameof(VAPEyeLook.Threshold.value)).floatValue).ToList();
-                    float top = values.Max();
-                    float step = values.Count > 1 ? top - values.Where(v => v < top).DefaultIfEmpty(top - 1f).Max() : 1f;
-                    value = top + (step > 0f ? step : 1f);
-                    blink = list.GetArrayElementAtIndex(list.arraySize - 2).FindPropertyRelative(nameof(VAPEyeLook.Threshold.blink)).floatValue;
+                    SortThresholds(list, list.arraySize - 1);
+                    var top = list.GetArrayElementAtIndex(list.arraySize - 2);
+                    value = Mathf.Floor(top.FindPropertyRelative(nameof(VAPEyeLook.Threshold.value)).floatValue) + 1f;
+                    blink = top.FindPropertyRelative(nameof(VAPEyeLook.Threshold.blink)).floatValue;
                 }
                 last.FindPropertyRelative(nameof(VAPEyeLook.Threshold.value)).floatValue = value;
                 last.FindPropertyRelative(nameof(VAPEyeLook.Threshold.blink)).floatValue = blink;
@@ -683,6 +687,12 @@ namespace VAP.Editor {
             var thresholds = entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.thresholds));
             VAPUI.Set(row.Name, parameter.stringValue);
             VAPUI.SetOverride(row.Name, !plain && parameter.prefabOverride);
+            var mode = entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.mode));
+            int modeIndex = Mathf.Clamp(mode.enumValueIndex, 0, ModeNames.Count - 1);
+            if (row.Mode.index != modeIndex) {
+                row.Mode.SetValueWithoutNotify(ModeNames[modeIndex]);
+            }
+            VAPUI.SetOverride(row.Mode, !plain && mode.prefabOverride);
             SetSides(row, entry, plain);
             while (row.Thresholds.childCount > thresholds.arraySize) {
                 row.Thresholds.RemoveAt(row.Thresholds.childCount - 1);
@@ -708,16 +718,35 @@ namespace VAP.Editor {
             VAPUI.SetStatus(row.Warning, values.Distinct().Count() != values.Count ? "Two thresholds have the same value" : null);
         }
 
+        static void SortThresholds(SerializedProperty list, int count) {
+            var items = Enumerable.Range(0, count).Select(i => list.GetArrayElementAtIndex(i))
+                .Select(t => (value: t.FindPropertyRelative(nameof(VAPEyeLook.Threshold.value)).floatValue, blink: t.FindPropertyRelative(nameof(VAPEyeLook.Threshold.blink)).floatValue))
+                .ToList();
+            var sorted = items.OrderBy(t => t.value).ToList();
+            if (sorted.SequenceEqual(items)) {
+                return;
+            }
+            for (int i = 0; i < count; i++) {
+                var t = list.GetArrayElementAtIndex(i);
+                t.FindPropertyRelative(nameof(VAPEyeLook.Threshold.value)).floatValue = sorted[i].value;
+                t.FindPropertyRelative(nameof(VAPEyeLook.Threshold.blink)).floatValue = sorted[i].blink;
+            }
+        }
+
         VisualElement ThresholdLine(EntryRow row, int index) {
             var line = VAPUI.Row();
             line.style.height = VAPUI.Line;
             line.style.marginTop = 2f;
             SerializedProperty Threshold(SerializedProperty entry) => entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.thresholds)).GetArrayElementAtIndex(index);
             line.Add(VAPUI.Text("Threshold"));
-            var value = new FloatField();
+            var value = new FloatField { isDelayed = true };
             value.style.width = 60f;
             value.style.marginLeft = value.style.marginRight = 0f;
-            value.RegisterValueChangedCallback(e => Write(BlinksName, row.Index, p => Threshold(p).FindPropertyRelative(nameof(VAPEyeLook.Threshold.value)).floatValue = e.newValue));
+            value.RegisterValueChangedCallback(e => Write(BlinksName, row.Index, p => {
+                Threshold(p).FindPropertyRelative(nameof(VAPEyeLook.Threshold.value)).floatValue = e.newValue;
+                var list = p.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.thresholds));
+                SortThresholds(list, list.arraySize);
+            }));
             line.Add(value);
             var blinkLabel = VAPUI.Text("Blink");
             blinkLabel.style.marginLeft = 16f;
@@ -737,23 +766,6 @@ namespace VAP.Editor {
             remove.name = "remove";
             remove.style.marginLeft = 4f;
             line.Add(remove);
-            VAPUI.ContextMenu(line, menu => {
-                var list = Prop(BlinksName);
-                if (row.Index < 0 || row.Index >= list.arraySize) {
-                    return;
-                }
-                var thresholds = list.GetArrayElementAtIndex(row.Index).FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.thresholds));
-                if (index >= thresholds.arraySize) {
-                    return;
-                }
-                VAPUI.ApplyRevertItems(menu, new[] { thresholds.GetArrayElementAtIndex(index) }, Rehide, index < VAPEditorGUI.SourceArraySize(thresholds));
-                menu.AppendAction("Delete", _ => Write(BlinksName, row.Index, p => {
-                    var l = p.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.thresholds));
-                    if (index < l.arraySize) {
-                        l.DeleteArrayElementAtIndex(index);
-                    }
-                }), thresholds.arraySize > 2 ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
-            });
             return line;
         }
 
@@ -761,6 +773,7 @@ namespace VAP.Editor {
             entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.parameter)).stringValue = "";
             entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.useLeft)).boolValue = true;
             entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.useRight)).boolValue = true;
+            entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.mode)).enumValueIndex = (int)VAPEyeLook.ForceBlinkMode.Blend;
             entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.migrated)).boolValue = true;
             var list = entry.FindPropertyRelative(nameof(VAPEyeLook.ForceBlink.thresholds));
             list.arraySize = 2;

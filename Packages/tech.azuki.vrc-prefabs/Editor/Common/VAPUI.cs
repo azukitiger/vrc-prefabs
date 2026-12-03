@@ -153,6 +153,62 @@ namespace VAP.Editor {
             return button;
         }
 
+        internal static Color LinkColor => EditorGUIUtility.isProSkin ? new Color(0.3f, 0.7f, 1f) : new Color(0.1f, 0.45f, 0.9f);
+
+        internal static Button LinkButton(Action click) {
+            var button = new Button(click);
+            button.style.width = 18f;
+            button.style.height = Line;
+            button.style.backgroundColor = Color.clear;
+            button.style.borderTopWidth = button.style.borderBottomWidth = button.style.borderLeftWidth = button.style.borderRightWidth = 0f;
+            button.style.paddingLeft = button.style.paddingRight = button.style.paddingTop = button.style.paddingBottom = 0f;
+            button.style.marginLeft = button.style.marginRight = button.style.marginTop = button.style.marginBottom = 0f;
+            var icon = new VisualElement { name = "link-icon", pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, left = 0f, top = 0f, right = 0f, bottom = 0f } };
+            icon.generateVisualContent += DrawLink;
+            button.Add(icon);
+            button.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
+            button.RegisterCallback<MouseDownEvent>(e => e.StopPropagation());
+            return button;
+        }
+
+        static void DrawLink(MeshGenerationContext context) {
+            var icon = context.visualElement;
+            bool linked = !(icon.userData is bool b) || b;
+            var rect = icon.contentRect;
+            float cx = Mathf.Round(rect.width / 2f), cy = Mathf.Round(rect.height / 2f);
+            var p = context.painter2D;
+            p.strokeColor = linked ? LinkColor : new Color(0.6f, 0.6f, 0.6f);
+            p.lineWidth = 1.5f;
+            p.lineJoin = LineJoin.Round;
+            p.lineCap = LineCap.Round;
+            void Loop(float x0, float x1) {
+                const float r = 3f;
+                p.BeginPath();
+                p.MoveTo(new Vector2(x0 + r, cy - r));
+                p.LineTo(new Vector2(x1 - r, cy - r));
+                p.Arc(new Vector2(x1 - r, cy), r, Angle.Degrees(-90f), Angle.Degrees(90f));
+                p.LineTo(new Vector2(x0 + r, cy + r));
+                p.Arc(new Vector2(x0 + r, cy), r, Angle.Degrees(90f), Angle.Degrees(270f));
+                p.ClosePath();
+                p.Stroke();
+            }
+            Loop(cx - 6.5f, cx + 1f);
+            Loop(cx - 1f, cx + 6.5f);
+            if (!linked) {
+                p.BeginPath();
+                p.MoveTo(new Vector2(cx - 4f, cy + 5f));
+                p.LineTo(new Vector2(cx + 4f, cy - 5f));
+                p.Stroke();
+            }
+        }
+
+        internal static void SetLink(Button button, bool linked, string tooltip = null) {
+            var icon = button.Q("link-icon");
+            icon.userData = linked;
+            icon.MarkDirtyRepaint();
+            button.tooltip = tooltip;
+        }
+
         internal static Button IconButton(Texture image, string tooltip, Action click) {
             var button = MiniButton("", click);
             button.tooltip = tooltip;
@@ -301,18 +357,36 @@ namespace VAP.Editor {
             }, first ? TrickleDown.TrickleDown : TrickleDown.NoTrickleDown);
         }
 
+        internal static void KeepScroll(Action action) {
+            var windows = Resources.FindObjectsOfTypeAll<EditorWindow>().Where(w => w.GetType().Name == "InspectorWindow").ToList();
+            var saved = windows.Select(w => (w, offset: w.rootVisualElement.Q<ScrollView>()?.scrollOffset)).Where(x => x.offset.HasValue).ToList();
+            action();
+            void Restore() {
+                foreach (var (w, offset) in saved) {
+                    var scroll = w != null ? w.rootVisualElement.Q<ScrollView>() : null;
+                    if (scroll != null) {
+                        scroll.scrollOffset = offset.Value;
+                    }
+                }
+            }
+            foreach (var (w, _) in saved) {
+                w.rootVisualElement.schedule.Execute(Restore).Every(16).ForDuration(400);
+            }
+            EditorApplication.delayCall += Restore;
+        }
+
         internal static void ApplyRevertItems(DropdownMenu menu, IList<SerializedProperty> props, Action after, bool canRevert = true) {
             foreach (var (label, apply) in VAPEditorGUI.ApplyItems(props)) {
-                menu.AppendAction(label, _ => {
+                menu.AppendAction(label, _ => KeepScroll(() => {
                     apply();
                     after?.Invoke();
-                });
+                }));
             }
             var changed = props.Where(p => p != null && p.prefabOverride).ToList();
             if (!canRevert) {
                 return;
             }
-            menu.AppendAction("Revert", _ => {
+            menu.AppendAction("Revert", _ => KeepScroll(() => {
                 foreach (var p in changed) {
                     p.serializedObject.Update();
                     var current = p.serializedObject.FindProperty(p.propertyPath);
@@ -321,11 +395,34 @@ namespace VAP.Editor {
                     }
                 }
                 after?.Invoke();
-            }, changed.Count > 0 ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+            }), changed.Count > 0 ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
         }
 
+        static readonly System.Reflection.PropertyInfo InspectorEditor =
+            typeof(UnityEditor.UIElements.InspectorElement).GetProperty("editor", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+
         internal static void Every(VisualElement element, long ms, Action action) {
-            element.schedule.Execute(action).Every(ms);
+            element.schedule.Execute(() => {
+                if (!Stale(element)) {
+                    action();
+                }
+            }).Every(ms);
+        }
+
+        static bool Stale(VisualElement element) {
+            if (element.panel == null) {
+                return true;
+            }
+            for (var e = element; e != null; e = e.parent) {
+                if (e is UnityEditor.UIElements.InspectorElement inspector) {
+                    if (InspectorEditor == null) {
+                        return false;
+                    }
+                    var editor = InspectorEditor.GetValue(inspector) as UnityEditor.Editor;
+                    return editor == null || editor.targets.Any(t => t == null);
+                }
+            }
+            return false;
         }
 
         internal static bool Focused(VisualElement element) {
@@ -473,25 +570,13 @@ namespace VAP.Editor {
             return root;
         }
 
-        internal static (Button left, Button right) Pair(string left, string right, Action<bool> pressed) {
-            var a = MiniButton(left, () => pressed(true), -1f);
-            var b = MiniButton(right, () => pressed(false), -1f);
-            foreach (var button in new[] { a, b }) {
-                button.style.width = StyleKeyword.Auto;
-                button.style.paddingLeft = button.style.paddingRight = 6f;
-            }
-            a.style.marginLeft = 2f;
-            a.style.borderTopRightRadius = a.style.borderBottomRightRadius = 0f;
-            b.style.borderTopLeftRadius = b.style.borderBottomLeftRadius = 0f;
-            b.style.borderLeftWidth = 0f;
-            return (a, b);
-        }
     }
 
     internal class VAPBox {
         readonly string key;
         readonly bool persistent;
         readonly bool openByDefault;
+        readonly bool collapsible;
         readonly Foldout foldout;
         readonly Label right;
         readonly VisualElement rightBox;
@@ -504,12 +589,13 @@ namespace VAP.Editor {
         internal bool Open => foldout.value;
         internal Action AfterRevert { get; set; }
 
-        internal VAPBox(string key, string text, bool persistent = true, bool openByDefault = false) {
+        internal VAPBox(string key, string text, bool persistent = true, bool openByDefault = false, bool collapsible = true) {
             this.key = key;
             this.persistent = persistent;
             this.openByDefault = openByDefault;
+            this.collapsible = collapsible;
             Root = new VisualElement();
-            foldout = new Foldout { text = text, value = IsOpen() };
+            foldout = new Foldout { text = text, value = collapsible && IsOpen() };
             VAPFoldout.StyleBox(Root, foldout.contentContainer, true);
             foldout.contentContainer.style.marginLeft = 6f;
             foldout.contentContainer.style.paddingLeft = 4f;
@@ -522,6 +608,13 @@ namespace VAP.Editor {
             toggle.style.marginTop = 0f;
             toggle.style.marginBottom = 0f;
             toggle.style.paddingLeft = 4f;
+            if (!collapsible) {
+                var arrow = toggle.Q(className: Foldout.checkmarkUssClassName);
+                if (arrow != null) {
+                    arrow.style.display = DisplayStyle.None;
+                }
+                toggle.focusable = false;
+            }
             var input = toggle.Q(className: Toggle.inputUssClassName) ?? toggle;
             input.style.flexGrow = 1f;
             input.style.minWidth = 0f;
@@ -530,6 +623,9 @@ namespace VAP.Editor {
                 title.style.flexShrink = 0f;
                 title.style.flexGrow = 0f;
                 title.style.marginRight = 8f;
+                if (!collapsible) {
+                    title.style.marginLeft = 4f;
+                }
             }
             rightBox = new VisualElement { style = { flexGrow = 1f, flexShrink = 1f, minWidth = 0f, maxWidth = Length.Percent(60f), marginLeft = StyleKeyword.Auto, marginRight = 8f, flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.FlexEnd } };
             right = new Label { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f, flexShrink = 1f, minWidth = 0f, overflow = Overflow.Hidden, whiteSpace = WhiteSpace.NoWrap, textOverflow = TextOverflow.Ellipsis } };
@@ -537,6 +633,10 @@ namespace VAP.Editor {
             input.Add(rightBox);
             foldout.RegisterValueChangedCallback(e => {
                 if (e.target != foldout) {
+                    return;
+                }
+                if (!collapsible) {
+                    foldout.SetValueWithoutNotify(e.previousValue);
                     return;
                 }
                 if (!allowed && e.newValue) {
@@ -561,7 +661,13 @@ namespace VAP.Editor {
             rightBox.Add(element);
         }
 
-        internal Action AddEnabled(Func<bool> get, Action<bool> set, Func<bool> locked) {
+        internal void SetExpanded(bool open) {
+            if (foldout.value != open) {
+                foldout.SetValueWithoutNotify(open);
+            }
+        }
+
+        internal Action AddEnabled(Func<bool> get, Action<bool> set, Func<bool> locked, Func<bool> mixed = null) {
             var label = new Label { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f } };
             var check = new Toggle();
             check.style.marginLeft = check.style.marginRight = 0f;
@@ -579,6 +685,7 @@ namespace VAP.Editor {
                 label.tooltip = isLocked ? "Use Edit in Prefab to change it." : "";
                 check.tooltip = label.tooltip;
                 check.SetValueWithoutNotify(on);
+                check.showMixedValue = mixed != null && mixed();
                 check.SetEnabled(!isLocked);
                 label.SetEnabled(!isLocked);
             };
@@ -608,7 +715,7 @@ namespace VAP.Editor {
             if (title != null) {
                 title.style.color = on ? StyleKeyword.Null : (StyleColor)VAPFoldout.DisabledText;
             }
-            if (!on && foldout.value) {
+            if (!on && foldout.value && collapsible) {
                 foldout.SetValueWithoutNotify(false);
                 SetOpen(false);
             }

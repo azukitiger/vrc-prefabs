@@ -53,7 +53,16 @@ namespace VAP.Editor {
         VisualElement content, messages, transformBody, timerBody, resetRow;
         Pick input, axis;
         Factor rise, drop;
-        UnityEngine.UIElements.Toggle transformToggle, timerToggle;
+        VAPBox transformBox, timerBox;
+        System.Action transformEnabled, timerEnabled;
+
+        static readonly string[] TransformPaths = {
+            nameof(VAPSmoothing.transformOutput), nameof(VAPSmoothing.transformParameter), nameof(VAPSmoothing.transformBeforeSmoothing), nameof(VAPSmoothing.transformPoints),
+        };
+
+        static readonly string[] TimerPaths = {
+            nameof(VAPSmoothing.timer), nameof(VAPSmoothing.timerParameter), nameof(VAPSmoothing.timerStart), nameof(VAPSmoothing.timerReset), nameof(VAPSmoothing.splitTimer),
+        };
         TextField output, timerParameter;
         System.Action outputPlaceholder, timerPlaceholder;
         CartesianGraph graph;
@@ -76,7 +85,6 @@ namespace VAP.Editor {
             output = Text(nameof(VAPSmoothing.outputParameter), OutputLabel);
             outputPlaceholder = VAPUI.Placeholder(output, () => Single ? ContactSmoothingBuild.Output((VAPSmoothing)target, ContactSmoothingBuild.Input((VAPSmoothing)target)) : null);
             content.Add(output);
-            content.Add(VAPUI.Space(4f));
 
             transformBody = new VisualElement();
             axis = new Pick(this, TransformByLabel, nameof(VAPSmoothing.transformParameter), PhysBone ? "No PhysBone parameters found" : "No contacts found");
@@ -96,7 +104,8 @@ namespace VAP.Editor {
             header.style.height = VAPUI.Line;
             points.Header(header);
             transformBody.Add(points.Root);
-            content.Add(ToggleBox(nameof(VAPSmoothing.transformOutput), TransformLabel, transformBody, out transformToggle));
+            transformBox = EnabledBox(nameof(VAPSmoothing.transformOutput), TransformLabel, transformBody, TransformPaths, out transformEnabled);
+            content.Add(transformBox.Root);
 
             timerBody = new VisualElement();
             timerParameter = Text(nameof(VAPSmoothing.timerParameter), TimerParameterLabel);
@@ -119,7 +128,8 @@ namespace VAP.Editor {
             reset.RegisterValueChangedCallback(_ => ClampTimer(false));
             resetRow = reset;
             timerBody.Add(reset);
-            content.Add(ToggleBox(nameof(VAPSmoothing.timer), TimerLabel, timerBody, out timerToggle));
+            timerBox = EnabledBox(nameof(VAPSmoothing.timer), TimerLabel, timerBody, TimerPaths, out timerEnabled);
+            content.Add(timerBox.Root);
 
             messages = new VisualElement();
             root.Add(messages);
@@ -143,39 +153,44 @@ namespace VAP.Editor {
             return field;
         }
 
-        static VisualElement ToggleBox(string path, GUIContent label, VisualElement body, out UnityEngine.UIElements.Toggle toggle) {
-            var box = VAPUI.Box();
-            box.style.marginTop = 2f;
-            toggle = new UnityEngine.UIElements.Toggle { text = label.text, tooltip = label.tooltip, bindingPath = path };
-            var text = toggle.Q<Label>(className: UnityEngine.UIElements.Toggle.textUssClassName);
-            if (text != null) {
-                text.style.unityFontStyleAndWeight = FontStyle.Bold;
-            }
-            box.Add(toggle);
-            box.Add(body);
+        VAPBox EnabledBox(string path, GUIContent label, VisualElement body, string[] paths, out System.Action refresh) {
+            var box = new VAPBox("VAP.Smoothing." + path, label.text, false, false, false);
+            box.Root.Q<UnityEngine.UIElements.Toggle>().tooltip = label.tooltip;
+            box.Body.Add(body);
+            refresh = box.AddEnabled(() => Prop(path).boolValue, on => {
+                serializedObject.Update();
+                serializedObject.FindProperty(path).boolValue = on;
+                serializedObject.ApplyModifiedProperties();
+                Refresh();
+            }, () => false, () => Prop(path).hasMultipleDifferentValues);
+            box.Overrides = () => paths.Select(p => serializedObject.FindProperty(p)).ToArray();
+            box.AfterRevert = Refresh;
             return box;
         }
 
+        void RefreshBox(VAPBox box, System.Action refresh, string path, string[] paths, GUIContent label, bool open) {
+            var prop = serializedObject.FindProperty(path);
+            bool on = prop.boolValue && !prop.hasMultipleDifferentValues;
+            box.SetAllowed(on);
+            box.SetExpanded(on && open);
+            refresh();
+            box.SetHeader(label.text, null, paths.Any(p => VRCFuryWrap.Changed(serializedObject.FindProperty(p))));
+        }
+
         static Button LinkButton(VisualElement label, System.Action click) {
-            var button = new Button(click);
+            var button = VAPUI.LinkButton(click);
             button.style.position = Position.Absolute;
-            button.style.right = 2f;
-            button.style.top = 0f;
-            button.style.width = 18f;
-            button.style.height = VAPUI.Line;
-            button.style.backgroundColor = Color.clear;
-            button.style.borderTopWidth = button.style.borderBottomWidth = button.style.borderLeftWidth = button.style.borderRightWidth = 0f;
-            button.style.paddingLeft = button.style.paddingRight = 0f;
-            button.Add(new Image { pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleToFit, style = { flexGrow = 1f } });
-            label.style.position = Position.Relative;
-            label.Add(button);
+            label.RegisterCallback<GeometryChangedEvent>(_ => {
+                button.style.left = Mathf.Round(label.layout.xMax - 20f);
+                button.style.top = Mathf.Round(label.layout.center.y - VAPUI.Line / 2f);
+            });
+            label.parent.Add(button);
             return button;
         }
 
         static void SetLink(Button button, SerializedProperty link, string linkedTip, string unlinkedTip) {
             bool linked = !link.boolValue || link.hasMultipleDifferentValues;
-            button.Q<Image>().image = EditorGUIUtility.IconContent(linked ? "Linked" : "Unlinked").image;
-            button.tooltip = linked ? linkedTip : unlinkedTip;
+            VAPUI.SetLink(button, linked, linked ? linkedTip : unlinkedTip);
         }
 
         void Flip(string path) {
@@ -396,8 +411,7 @@ namespace VAP.Editor {
             timerPlaceholder();
 
             var transform = serializedObject.FindProperty(nameof(VAPSmoothing.transformOutput));
-            transformBody.style.display = transform.boolValue && !transform.hasMultipleDifferentValues && Single ? DisplayStyle.Flex : DisplayStyle.None;
-            transformToggle.showMixedValue = transform.hasMultipleDifferentValues;
+            RefreshBox(transformBox, transformEnabled, nameof(VAPSmoothing.transformOutput), TransformPaths, TransformLabel, Single);
             if (Single && transform.boolValue) {
                 string inputName = ContactSmoothingBuild.Input(c);
                 string axisName = ContactSmoothingBuild.Axis(c, inputName);
@@ -413,9 +427,7 @@ namespace VAP.Editor {
                 points.Refresh(true);
             }
 
-            var timer = serializedObject.FindProperty(nameof(VAPSmoothing.timer));
-            timerBody.style.display = timer.boolValue && !timer.hasMultipleDifferentValues ? DisplayStyle.Flex : DisplayStyle.None;
-            timerToggle.showMixedValue = timer.hasMultipleDifferentValues;
+            RefreshBox(timerBox, timerEnabled, nameof(VAPSmoothing.timer), TimerPaths, TimerLabel, true);
             var splitTimer = serializedObject.FindProperty(nameof(VAPSmoothing.splitTimer));
             SetLink(timerLink, splitTimer, TimerLinkedTip, TimerUnlinkedTip);
             resetRow.style.display = splitTimer.boolValue && !splitTimer.hasMultipleDifferentValues ? DisplayStyle.Flex : DisplayStyle.None;

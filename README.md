@@ -456,7 +456,7 @@ Handles the eye rotations and blinking, from both VRChat's simulated eye trackin
 
 ### Instructions
 1. Add **VAP** > **VRC Eye Look** anywhere in the avatar.
-2. The eyes always turn with the humanoid eye muscles. **Eye Rotations** starts with the eye limits from the rig's **Muscles & Settings**. Change a **Min** or **Max** there to use another range, and the rig's eye limits are changed to match at build time.
+2. The eyes always turn with the humanoid eye muscles. **Eye Rotations** starts with the eye limits from the rig's **Muscles & Settings**. Change a **Min** or **Max** there to use another range, and the rig's eye limits are changed to match at build time. While **Preview** is on, a **VAP Eye Look** panel in the Scene view has a circle for each eye: drag the dot to aim that eye, turn on **Link** to move both together, and double-click to center.
 
 ### Blendshapes
 
@@ -464,17 +464,17 @@ The eyes also move the `EyeLook*` blendshapes (`EyeLookUpLeft`, `EyeLookDownLeft
 
 ### Eye Look Fade
 
-Some eye blendshapes look wrong when combined with eye look blendshapes. Add eye blendshapes to **Eye Look Fade** and set each one for how much to fade, **Left Eye** and **Right Eye** buttons for which eyes it fades, and a direction: **Vertical** (the default) fades only the up and down `EyeLook*` blendshapes, and **All** fades all of them.
+Some eye blendshapes look wrong when combined with eye look blendshapes. Add eye blendshapes to **Eye Look Fade** and set each one for how much to fade, **Left Eye**, **Right Eye** or **Both Eyes** for which eyes it fades, and a direction: **Vertical** (the default) fades only the up and down `EyeLook*` blendshapes, and **All** fades all of them.
 
 At build time, every animation in the avatar's animators that moves one of these blendshapes also fades the `EyeLook*` blendshapes, following how far the blendshape is moved.
 
 While **Preview** is on, each entry gets an eye button to try it: the blendshape is set to full and its fade is applied, so it can be seen together with the eye rotation sliders.
 
-### Eye Look Force Blink
+### Blink Behavior
 
-List parameters in **Eye Look Force Blink** to force shut the eyelids for VRC simulated eye tracking. The search button next to the name lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar, and any parameter name can also be typed.
+List parameters in **Blink Behavior** to force shut the eyelids for VRC simulated eye tracking. The search button next to the name lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar, and any parameter name can also be typed.
 
-Each entry has **Left Eye** and **Right Eye** buttons for which eyelids it shuts, and a list of thresholds. Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between thresholds. Add as many thresholds as needed with **Add Threshold**, and remove one with its **-** button. New entries start with 0 to 0 and 1 to 1. Entries are checked in list order, and while an entry is at a blink of 0 the next one decides, so any of them can shut the eyelid.
+Each entry has **Left Eye**, **Right Eye** or **Both Eyes** for which eyelids it shuts, and a list of thresholds. Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between thresholds. Add as many thresholds as needed with **Add Threshold**, and remove one with its **-** button. New entries start with 0 to 0 and 1 to 1. Entries are checked in list order, and while an entry is at a blink of 0 the next one decides, so any of them can shut the eyelid. Each entry's mode is **Blend** by default. **Additive** adds the entry's blink to the entry above it, so two touches at 0.3 shut the eyelid to 0.6, and the total is capped at fully shut.
 
 
 ### Expression Parameters Inputs
@@ -487,11 +487,11 @@ Each entry has **Left Eye** and **Right Eye** buttons for which eyelids it shuts
 
 ### Animator Parameter Inputs
 
-For advanced setups. Animations can set these directly instead of using **Eye Look Fade** and **Eye Look Force Blink**.
+For advanced setups. Animations can set these directly instead of using **Eye Look Fade** and **Blink Behavior**.
 
 | Property | Type | Range | Values |
 |-|-|-|-|
-| VAP/EyeLook/ShutLidLeft | Float | 0 to 1 | 1 shuts the left eyelid without eye tracking. Only used when **Eye Look Force Blink** has no entry for the left eye. |
+| VAP/EyeLook/ShutLidLeft | Float | 0 to 1 | 1 shuts the left eyelid without eye tracking. Only used when **Blink Behavior** has no entry for the left eye. |
 | VAP/EyeLook/ShutLidRight | Float | 0 to 1 | Same for the right eyelid. |
 | VAP/EyeLook/LeftFade | Float | 0 to 1 | Fades the left eye's `EyeLook*` blendshapes in all directions, 1 fades them fully. **Eye Look Fade** sets it in animations at build time. |
 | VAP/EyeLook/RightFade | Float | 0 to 1 | Same for the right eye. |
@@ -506,8 +506,8 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 | VAP/EyeLeftY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
 | VAP/EyeRightX | Float | -1 to 1 | -1 looks fully left, 0 looks straight ahead, 1 looks fully right. Left and right are from the avatar's point of view. |
 | VAP/EyeRightY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
-| VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Eye Look Force Blink** without eye tracking. |
-| VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Eye Look Force Blink** without eye tracking. |
+| VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Blink Behavior** without eye tracking. |
+| VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Blink Behavior** without eye tracking. |
 
 After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.
 
@@ -537,7 +537,7 @@ With **VAP Better Blink** on:
 | Property | Type | Range | Values |
 |-|-|-|-|
 | BlinkActive | Bool | Off or On | Expression parameter used instead of `EyeLook/Blinking`. |
-| VAP/BlinkLeftOverride | Float | 0 to 1 | Animator input. 1 shuts the left eyelid without eye tracking. **Eye Look Force Blink** is turned off. |
+| VAP/BlinkLeftOverride | Float | 0 to 1 | Animator input. 1 shuts the left eyelid without eye tracking. **Blink Behavior** is turned off. |
 | VAP/BlinkRightOverride | Float | 0 to 1 | Same for the right eyelid. |
 | VAP/BlinkLeft | Float | 0 to 1 | Animator output. 0 is open, 1 is fully shut. |
 | VAP/BlinkRight | Float | 0 to 1 | Same for the right eyelid. |
