@@ -107,6 +107,7 @@ namespace VAP.Editor {
         public class Toggle {
             public System.Func<bool> Get;
             public System.Action<bool> Set;
+            public string Tooltip;
         }
 
         static void RepaintOnHover(VisualElement root) {
@@ -272,6 +273,9 @@ namespace VAP.Editor {
             if (toggle != null) {
                 var t = ToggleRect(area);
                 EditorStyles.toggle.Draw(t, GUIContent.none, false, false, toggle.Get(), false);
+                if (!string.IsNullOrEmpty(toggle.Tooltip)) {
+                    GUI.Label(t, new GUIContent("", toggle.Tooltip), GUIStyle.none);
+                }
                 labelX = t.xMax + 6;
             }
             float labelEnd = area.xMax;

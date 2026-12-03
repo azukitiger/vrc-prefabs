@@ -19,6 +19,7 @@ namespace VAP.Editor {
         readonly Func<VAPListRow> make;
         readonly Action<VAPListRow, SerializedProperty, bool> bind;
         readonly Action changed;
+        readonly Action<SerializedProperty> fill;
         readonly ListView view;
         readonly List<int> items = new List<int>();
         readonly List<VAPListRow> rows = new List<VAPListRow>();
@@ -33,6 +34,9 @@ namespace VAP.Editor {
         internal Action<int> Deleted { get; set; }
         internal Action AfterRevert { get; set; }
         internal Func<bool> CanDelete { get; set; }
+        internal Func<int, bool> CanDeleteAt { get; set; }
+        internal Action<Button> Picker { get; set; }
+        internal int Pinned { get; set; }
         internal bool Reorderable {
             set => view.reorderable = value;
         }
@@ -71,6 +75,7 @@ namespace VAP.Editor {
             this.make = make;
             this.bind = bind;
             this.changed = changed;
+            this.fill = fill;
             view = new ListView(items) {
                 makeItem = MakeItem,
                 bindItem = BindItem,
@@ -85,6 +90,10 @@ namespace VAP.Editor {
                 selectionChanged?.Invoke(view.selectedIndex);
             };
             view.itemIndexChanged += (from, to) => {
+                if (from < Pinned || to < Pinned) {
+                    Sync(true);
+                    return;
+                }
                 so.Update();
                 so.FindProperty(array).MoveArrayElement(from, to);
                 so.ApplyModifiedProperties();
@@ -94,6 +103,10 @@ namespace VAP.Editor {
             };
             Root.Add(view);
             add = VAPUI.MiniButton("+", () => {
+                if (Picker != null) {
+                    Picker(add);
+                    return;
+                }
                 so.Update();
                 var list = so.FindProperty(array);
                 list.arraySize++;
@@ -107,6 +120,19 @@ namespace VAP.Editor {
             this.canAdd = canAdd;
             Root.Add(footer);
             UpdateFooter();
+        }
+
+        internal void Append<T>(IEnumerable<T> values, Action<SerializedProperty, T> set) {
+            so.Update();
+            var list = so.FindProperty(array);
+            foreach (var value in values) {
+                list.arraySize++;
+                var element = list.GetArrayElementAtIndex(list.arraySize - 1);
+                fill?.Invoke(element);
+                set(element, value);
+            }
+            so.ApplyModifiedProperties();
+            changed?.Invoke();
         }
 
         internal void Footer(VisualElement left) {
@@ -147,7 +173,7 @@ namespace VAP.Editor {
                 VAPUI.ApplyRevertItems(menu, new[] { list.GetArrayElementAtIndex(row.Index) }, AfterRevert, row.Index < VAPEditorGUI.SourceArraySize(list));
                 ExtraMenu?.Invoke(menu, row.Index);
                 int index = row.Index;
-                bool can = deletable && (CanDelete == null || CanDelete());
+                bool can = deletable && (CanDelete == null || CanDelete()) && (CanDeleteAt == null || CanDeleteAt(index));
                 menu.AppendAction("Delete", _ => Delete(index), can ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
             }, false);
             return row.Root;

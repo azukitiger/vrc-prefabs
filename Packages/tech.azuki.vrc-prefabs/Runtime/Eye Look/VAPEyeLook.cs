@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Animations;
+using UnityEngine.Serialization;
 using VRC.SDKBase;
 
 namespace VAP {
@@ -19,6 +20,13 @@ namespace VAP {
         public enum ForceBlinkMode {
             Blend,
             Additive,
+            LinearAdditive,
+            EasedAdditive,
+        }
+
+        public enum PupilBehaviorMode {
+            LinearAdditive,
+            EasedAdditive,
         }
 
         [Serializable]
@@ -53,7 +61,7 @@ namespace VAP {
             public float value;
 
             [NotKeyable]
-            [Range(0f, 1f)]
+            [Range(-1f, 1f)]
             public float blink;
         }
 
@@ -145,5 +153,75 @@ namespace VAP {
         [NotKeyable] public EyeRange leftDownUp = new EyeRange();
         [NotKeyable] public EyeRange rightInOut = new EyeRange();
         [NotKeyable] public EyeRange rightDownUp = new EyeRange();
+
+        [Serializable]
+        public class EyeShape {
+            [NotKeyable]
+            public string blendshape = "";
+
+            [NotKeyable]
+            public bool useLeft = true;
+
+            [NotKeyable]
+            public bool useRight = true;
+        }
+
+        [NotKeyable]
+        [FormerlySerializedAs("pupilEyesClosed")]
+        public List<EyeShape> pupilBlinks = new List<EyeShape>();
+
+        [NotKeyable]
+        public bool pupilEyelidTracking;
+
+        [Serializable]
+        public class PupilThreshold {
+            [NotKeyable]
+            public float value;
+
+            [NotKeyable]
+            [Range(-1f, 1f)]
+            public float dilation;
+        }
+
+        [Serializable]
+        public class PupilBehavior {
+            [NotKeyable]
+            public string parameter = "";
+
+            [NotKeyable]
+            public List<PupilThreshold> thresholds = new List<PupilThreshold>();
+
+            [NotKeyable]
+            public PupilBehaviorMode mode = PupilBehaviorMode.EasedAdditive;
+
+            [NotKeyable]
+            public bool useLeft = true;
+
+            [NotKeyable]
+            public bool useRight = true;
+        }
+
+        [NotKeyable]
+        public List<PupilBehavior> pupilBehaviors = new List<PupilBehavior>();
+
+        [Serializable]
+        public class DilationRange {
+            [NotKeyable]
+            [Range(0f, 1f)]
+            public float min;
+
+            [NotKeyable]
+            [Range(0f, 1f)]
+            public float max = 1f;
+        }
+
+        [NotKeyable]
+        public DilationRange pupilRangeLow = new DilationRange { min = 0f, max = 0.75f };
+
+        [NotKeyable]
+        public DilationRange pupilRangeNeutral = new DilationRange { min = 0f, max = 1f };
+
+        [NotKeyable]
+        public DilationRange pupilRangeHigh = new DilationRange { min = 0.25f, max = 1f };
     }
 }

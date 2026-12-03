@@ -129,14 +129,14 @@ namespace VAP.Editor {
             VRCFuryWrap.ScheduleRemoval(Owner, Wrapped);
         }
 
-        internal VisualElement Build(UnityEditor.Editor editor, VisualElement top, Func<(string left, string right, bool changed)> info, VisualElement extra = null, bool sectionFirst = false) {
+        internal VisualElement Build(UnityEditor.Editor editor, VisualElement top, Func<(string left, string right, bool changed)> info, VisualElement extra = null, bool sectionFirst = false, string description = null) {
             var root = new VisualElement();
             if (editor.targets.Length > 1) {
                 root.Add(new HelpBox("Editing several of these at once isn't supported.", HelpBoxMessageType.Info));
             } else if (Wrapped == null) {
                 root.Add(VRCFuryWrap.MissingMessage(title));
             } else {
-                section = new WrappedSection(Wrapped, key, info);
+                section = new WrappedSection(Wrapped, key, info, description);
                 if (sectionFirst) {
                     root.Add(section.Root);
                     if (extra != null) {
@@ -167,10 +167,10 @@ namespace VAP.Editor {
 
         internal VisualElement Root => box.Root;
 
-        internal WrappedSection(Component wrapped, string key, Func<(string left, string right, bool changed)> info) {
+        internal WrappedSection(Component wrapped, string key, Func<(string left, string right, bool changed)> info, string description) {
             this.wrapped = wrapped;
             var (left, _, _) = info();
-            box = new VAPBox(key + wrapped.GetInstanceID(), left, false);
+            box = new VAPBox(key + wrapped.GetInstanceID(), left, false) { Description = description };
             box.Body.style.marginLeft = 0f;
             box.Body.style.paddingLeft = 0f;
             void Refresh() {

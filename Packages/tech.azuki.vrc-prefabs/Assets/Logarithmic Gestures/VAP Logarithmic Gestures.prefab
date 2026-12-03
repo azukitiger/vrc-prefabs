@@ -52,7 +52,10 @@ MonoBehaviour:
   frameTime: 1
   frameTimeFactors: []
   audioClips: []
+  eyeLookParameters: 0
+  eyeLookNames: []
   wrapped: {fileID: 4756317878824404598}
+  menuPath: 
 --- !u!114 &4756317878824404598
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -67,7 +70,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 3
   unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1492.0
+  vrcfuryVersion: 1.1530.0
   somethingIsBroken: 0
   config:
     features: []
@@ -108,6 +111,7 @@ MonoBehaviour:
         faceTrackingParameterBehaviors: []
         visemeDampenMode: 0
         visemeDampenAmount: 1
+        disableAvatarDescriptorEyeBoneRotation: 0
         injectSpsDepthParam: 
         injectSpsVelocityParam: 
         allNonsyncedAreGlobal: 0

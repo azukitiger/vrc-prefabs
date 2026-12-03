@@ -114,13 +114,14 @@ namespace VAP.Editor {
         VAPBox EnabledBox(string path, GUIContent label, VisualElement body, string[] paths, out System.Action refresh) {
             var box = new VAPBox("VAP.Smoothing." + path, label.text, false, false, false);
             box.Root.Q<UnityEngine.UIElements.Toggle>().tooltip = label.tooltip;
+            box.Description = "Counts how many seconds the input stays above a value.";
             box.Body.Add(body);
             refresh = box.AddEnabled(() => Prop(path).boolValue, on => {
                 serializedObject.Update();
                 serializedObject.FindProperty(path).boolValue = on;
                 serializedObject.ApplyModifiedProperties();
                 Refresh();
-            }, () => false, () => Prop(path).hasMultipleDifferentValues);
+            }, () => false, () => Prop(path).hasMultipleDifferentValues, "Counts how many seconds the input stays above Start Above Value.");
             box.Overrides = () => paths.Select(p => serializedObject.FindProperty(p)).ToArray();
             box.AfterRevert = Refresh;
             return box;

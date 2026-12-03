@@ -78,7 +78,7 @@ namespace VAP.Editor {
             rendererPanel.Add(Field("m_Mesh", MeshLabel));
             rendererPanel.Add(Field("m_RootBone", RootBoneLabel));
 
-            boundsBox = Box("Bounds", false, "m_AABB");
+            boundsBox = Box("Bounds", false, "The box the mesh is drawn in. The mesh is hidden when this box is off screen.", "m_AABB");
             editBounds = VAPUI.IconButton(EditorGUIUtility.IconContent("EditCollider").image, "Edit the bounds in the Scene view.", ToggleBounds);
             editBounds.style.width = 28f;
             boundsBox.AddRight(editBounds);
@@ -86,21 +86,22 @@ namespace VAP.Editor {
             boundsBox.Body.Add(Field("m_AABB.m_Extent", ExtentLabel));
             rendererPanel.Add(boundsBox.Root);
 
-            lightingBox = Box("Lighting", false, "m_CastShadows", "m_ProbeAnchor");
+            lightingBox = Box("Lighting", false, "Whether the mesh casts shadows, and where it samples light and reflection probes.", "m_CastShadows", "m_ProbeAnchor");
             var shadows = Field("m_CastShadows", CastShadowsLabel);
             lightingBox.Body.Add(shadows);
             lightingBox.Body.Add(Field("m_ProbeAnchor", AnchorLabel));
             rendererPanel.Add(lightingBox.Root);
 
-            materialsBox = Box("Materials", true, "m_Materials");
+            materialsBox = Box("Materials", true, "The material of each part of the mesh.", "m_Materials");
             rendererPanel.Add(materialsBox.Root);
 
-            shapesBox = Box("BlendShapes", true, "m_BlendShapeWeights");
+            shapesBox = Box("BlendShapes", true, "Every blendshape of the mesh and its weight.", "m_BlendShapeWeights");
             BuildShapes(shapesBox.Body);
             rendererPanel.Add(shapesBox.Root);
             root.Add(rendererPanel);
 
             normalsBox = new VAPBox("VAP.SkinnedMeshRenderer.BlendshapeNormals", NormalsLabel.text) {
+                Description = "Recalculates the normals of the listed blendshapes at build time, the way Blender shades them.",
                 Overrides = () => {
                     if (NormalsLocked) {
                         return new SerializedProperty[0];
@@ -112,7 +113,7 @@ namespace VAP.Editor {
                     };
                 },
             };
-            normalsEnabled = normalsBox.AddEnabled(() => Owner != null && Owner.blendShapeNormals, SetNormals, () => NormalsLocked);
+            normalsEnabled = normalsBox.AddEnabled(() => Owner != null && Owner.blendShapeNormals, SetNormals, () => NormalsLocked, null, "Recalculates the normals of the listed blendshapes at build time.");
             BuildNormals(normalsBox.Body);
             root.Add(normalsBox.Root);
 
@@ -121,6 +122,7 @@ namespace VAP.Editor {
             VAPInspectorHeader.Attach(root, Title, null, new VAPInspectorHeader.Toggle {
                 Get = () => Owner != null && Owner.wrapped != null && Owner.wrapped.enabled,
                 Set = SetEnabled,
+                Tooltip = "Turns the renderer on or off.",
             }, target);
             return VAPPrefabLock.AddEditButton(root, this);
         }
@@ -131,7 +133,8 @@ namespace VAP.Editor {
             return field;
         }
 
-        VAPBox Box(string name, bool openByDefault, params string[] paths) => new VAPBox("VAP.SkinnedMeshRenderer." + name, name, true, openByDefault) {
+        VAPBox Box(string name, bool openByDefault, string description, params string[] paths) => new VAPBox("VAP.SkinnedMeshRenderer." + name, name, true, openByDefault) {
+            Description = description,
             Overrides = () => {
                 if (!Prepare()) {
                     return null;
@@ -634,6 +637,8 @@ namespace VAP.Editor {
                 string value = element.stringValue;
                 VAPUI.SetStatus(icon, string.IsNullOrEmpty(value) ? "Empty; type a name or pick one with the search button." : !available.Contains(value) ? "The mesh doesn't have this blendshape." : null);
             }, element => element.stringValue = "", RefreshNormals);
+            normals.Picker = button => MultiPick.Show(button, "Blendshapes", "No blendshapes on this mesh", MeshBlendshapes(), Added(),
+                picked => normals.Append(picked, (element, name) => element.stringValue = name));
             body.Add(normals.Root);
             copyButton = new Button(() => {
                 var list = NormalNames();

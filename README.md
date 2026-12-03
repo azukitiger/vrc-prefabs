@@ -7,7 +7,6 @@
   - [📦 Face Tracking Prefab](#-face-tracking-prefab)
   - [📦 GoGo Loco Simplified Prefab](#-gogo-loco-simplified-prefab)
   - [📦 Logarithmic Gestures Prefab](#-logarithmic-gestures-prefab)
-  - [📦 Pupil Dilation Prefab](#-pupil-dilation-prefab)
   - [📦 Pupil Focus System Prefab](#-pupil-focus-system-prefab)
   - [📦 Raycast Floor Physbone Collider Prefab](#-raycast-floor-physbone-collider-prefab)
   - [📦 Raycast Wall Physbone Collider Prefab](#-raycast-wall-physbone-collider-prefab)
@@ -233,42 +232,6 @@ Adds **smoothed gesture values** for blend trees.
 
 ---
 
-## 📦 Pupil Dilation Prefab
-
-Combines **pupil dilation** from three sources into one value per eye:
-- **User dilation** set per eye (ex. from the **Expression Menu**).
-- **Input dilation** (ex. from **gestures** or **face tracking**).
-- **Closed eye dilation** that builds up while an eye is closed.
-
-### Instructions
-1. Drag and drop the prefab into the avatar's hierarchy.
-2. Feed the input parameters below, and optionally the user dilation parameters, from the avatar's animator, menu or VRC Face Tracking Parameter Behaviors. The prefab doesn't set them.
-3. Use the **Output Animator Parameters** to drive animations.
-
-### Optional Expression Parameters
-
-| Property | Animator Type | Expression Type | Synced | Description |
-|-|-|-|-|-|
-| LeftDilationSet | Float | Float | Optional | Left eye user dilation; `0` is small, `0.25` is default and `1` is high |
-| RightDilationSet | Float | Float | Optional | Right eye user dilation; `0` is small, `0.25` is default and `1` is high |
-
-### Input Animated Animator Parameters
-
-| Property | Animator Type | Description |
-|-|-|-|
-| VAP/Pupil/DilationSmoothedInput | Float | Input dilation |
-| VAP/Pupil/LeftEyeClosedInput | Float | Left eye closed amount; above `0.9` adds closed eye dilation |
-| VAP/Pupil/RightEyeClosedInput | Float | Right eye closed amount; above `0.9` adds closed eye dilation |
-
-### Output Animator Parameters
-
-| Property | Animator Type | Description |
-|-|-|-|
-| VAP/Pupil/LeftDilation | Float | Combined left pupil dilation |
-| VAP/Pupil/RightDilation | Float | Combined right pupil dilation |
-
----
-
 ## 📦 Pupil Focus System Prefab
 
 Adds a **Face Proximity contact receiver** that constricts the pupils when something nears the face.
@@ -415,7 +378,7 @@ Adds extra settings for the avatar's own **VRC Avatar Descriptor**. Add it to th
 | Menu | Changes parameter defaults and removes menu items of the descriptor's **Expressions Menu** and **Expression Parameters**. The assets are never changed. A copy is edited at build time. Right-click a menu item to remove or restore it. A removed item keeps its default value, which can still be changed. Parameters used only by removed items are kept on the avatar but are no longer synced or saved, so everyone loads the default |
 | Frame Time | Adds the [Frame Time](#frame-time) parameters to the avatar |
 | Play Audio Clips | Sets the clips of every **VRC Animator Play Audio** behaviour in the descriptor's playable layers, without changing the controllers |
-| Eye Look Parameters | Needs a [VRC Eye Look](#-vrc-eye-look) on the avatar. The parameter the animators use for each Eye Look parameter. At build time it is renamed to the Eye Look name in those animators, the menu and the expression parameters |
+| Eye Look Parameters | Needs a [VRC Eye Look](#-vrc-eye-look) on the avatar. The parameter the animators use for each Eye Look parameter. At build time it is renamed to the Eye Look name in those animators, the menu and the expression parameters. The pupil dilation parameters are read directly instead: a left expression parameter left at `None` is added at build time, and a right one left at `None` uses the left one. All rows are always listed, and a box says when the avatar has no VRC Eye Look |
 
 **Convert to Full Controller** in the component menu replaces this component with a **VAP VRCFury Full Controller** that has the same settings. The descriptor's playable layer controllers, Expressions Menu and Expression Parameters move to the Full Controller, and those fields of the descriptor are emptied.
 
@@ -439,7 +402,7 @@ When a VRCFury Full Controller above the Contact Receiver or PhysBone uses its p
 
 ### Frame Time
 
-Added when any smoothing exists, or when **Frame Time** is turned on in a [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements) or [VRCFury Full Controller](#-vrcfury-full-controller). Animators can use these parameters, and each Full Controller gets the ones its animators use as globals.
+Added when any smoothing exists, when a [VRC Eye Look](#-vrc-eye-look) builds pupil dilation, or when **Frame Time** is turned on in a [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements) or [VRCFury Full Controller](#-vrcfury-full-controller). Animators can use these parameters, and each Full Controller gets the ones its animators use as globals.
 
 | Property | Animator Type | Description |
 |-|-|-|
@@ -454,6 +417,8 @@ Custom factors can be added in the **Frame Time** section, named after the param
 
 Handles the eye rotations and blinking, from both VRChat's simulated eye tracking and the user's own eye tracking. It also sets up the avatar descriptor's **Eye Look** and **Face Tracking** at build time. It creates 5 behavior parameters.
 
+It also gives a pupil dilation per eye in `VAP/Pupil/LeftDilation` and `VAP/Pupil/RightDilation`, from `0` (constricted) through `0.5` (neutral) to `1` (dilated), for the avatar's own animators to read. The dilation adds up an input from animations or face tracking, extra dilation while blinking and **Pupil Behavior**, kept between `0` and `1`. The user's own setting then moves where neutral lands while `0` and `1` stay in place, so with the setting at `0.75` a dilation of `0.75` becomes `0.875`. **Dilation Range** can narrow that span for each setting. Only the extra dilation while blinking is smoothed, with the `Touch` [Frame Time](#frame-time) factor. The input and **Pupil Behavior** are added as they are, so their parameters should already be smoothed. When no animator on the avatar uses either output, nothing is added for the pupils.
+
 ### Configuration
 
 Locked on prefab instances; use **Edit in Prefab** to change it. **Preview** still works.
@@ -464,8 +429,8 @@ The range the eyes turn, using the humanoid eye muscles. Starts with the eye lim
 
 | Setting | Description |
 |-|-|
-| Min & Max | Changing one changes the rig's eye limits to match at build time |
-| Preview | Shows a **VAP Eye Look** panel in the Scene view with a circle for each eye. Drag the dot to aim that eye, or double-click to center it |
+| Min & Max | Changing one changes the rig's eye limits to match at build time. Without a humanoid rig, values that weren't changed show `0` |
+| Preview | Shows a **VAP Eye Look** panel in the Scene view with a circle for each eye. Drag the dot to aim that eye, or double-click to center it. A slider under each circle tries the pupil dilation, starting at `0.5`, and the dot grows with it. It shows the blendshapes of the avatar's 1D blend trees that use a dilation output, and is greyed out when there are none. The link button moves both eyes together |
 
 #### Blendshapes
 
@@ -485,7 +450,7 @@ Some eye blendshapes look wrong when combined with eye look blendshapes. Add the
 | Slider | How much to fade |
 | Left Eye, Right Eye or Both Eyes | Which eyes it fades |
 | Vertical or All | **Vertical** (the default) fades only the up and down `EyeLook*` blendshapes, **All** fades all of them |
-| Eye button | Shown while **Preview** is on. Sets the blendshape to full and applies its fade, so it can be seen while aiming the eyes in the **VAP Eye Look** panel |
+| Eye button | Shown while **Preview** is on. Sets the blendshape to full and applies its fade, so it can be seen while aiming the eyes in the **VAP Eye Look** panel. One **Left Eye** and one **Right Eye** entry can be previewed together. A **Both Eyes** entry replaces them |
 
 #### Blink Behavior
 
@@ -495,8 +460,40 @@ List parameters in **Blink Behavior** to force shut the eyelids for VRC simulate
 |-|-|
 | Parameter | Any parameter name. The search button lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar |
 | Left Eye, Right Eye or Both Eyes | Which eyelids it shuts |
-| Blend or Additive | **Blend** (the default) uses the entry's own blink. **Additive** adds it to the entry above, so two touches at 0.3 shut the eyelid to 0.6, capped at fully shut |
-| Thresholds | Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between them. New entries start with 0 to 0 and 1 to 1 |
+| Mode | **Blend** (the default) uses the entry's own blink. **Blended Additive** adds it to the entry above, so two touches at 0.3 shut the eyelid to 0.6, capped at fully shut. **Linear Additive** entries are added on top of the **Blend** and **Blended Additive** result, capped at fully shut. **Eased Additive** entries are added after that and fade out within their own largest **Blink** of fully shut, or of normally open for a negative **Blink**, so the eyelid glides to the edge instead of stopping at it |
+| Thresholds | Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between them. **Linear Additive** and **Eased Additive** also take a negative **Blink** down to -1, which opens the eyelid back toward normally open but never past it. New entries start with 0 to 0 and 1 to 1 |
+
+#### Blink Dilation
+
+Blendshapes that close the eyes. At build time, every animation in the avatar's animators that moves one of them also dilates the pupil of that eye. Once the blendshape is above `0.9`, the dilation grows to `0.3` more at full.
+
+| Setting | Description |
+|-|-|
+| Use Eyelid Tracking | Off by default. Also dilates when `VAP/EyeLidLeft` or `VAP/EyeLidRight` is shut past the same point, whichever of the two is more shut |
+| Left Eye, Right Eye or Both Eyes | Which pupils it dilates |
+
+#### Pupil Behavior
+
+Works like **Blink Behavior**, but each entry adds its **Dilation** to the dilation of the eyes it is set for. Every entry is added, so two entries at `0.2` dilate by `0.4`. No parameter is added for it.
+
+| Setting | Description |
+|-|-|
+| Parameter | Any parameter name. The search button lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar |
+| Left Eye, Right Eye or Both Eyes | Which pupils it moves |
+| Mode | **Eased Additive** (the default) fades out within its own largest **Dilation** of fully constricted or fully dilated, following the current dilation, so it never stops abruptly at the edge. For example, `-0.25` gives `0.25` from `0.5`, `0.2` from `0.4` and `0.1` from `0.2`. **Linear Additive** always adds the full amount, capped between `0` and `1` |
+| Thresholds | Each **Threshold** is a parameter value with the **Dilation** it adds at that value, from `-1` (constricts) to `1` (dilates), and the dilation blends between them. New entries start with 0 to 0 and 1 to 1 |
+
+#### Dilation Range
+
+Limits how far the pupils can constrict or dilate, depending on the user's dilation setting. Fully constricted lands on **Min Constrict Value**, fully dilated on **Max Dilation Value**, and neutral lands on the setting itself, kept between the two. For example, with the setting at `1` and the default `0.25` to `1`, a dilation of `0` gives `0.25` and `0.5` gives `1`. No parameter is added for it.
+
+| Row | Description |
+|-|-|
+| Set Constricted | The values when the setting is at `0`. Defaults to `0` and `0.75` |
+| Set Neutral | The values when the setting is at `0.5`. Defaults to `0` and `1`, which changes nothing |
+| Set Dilated | The values when the setting is at `1`. Defaults to `0.25` and `1` |
+
+Settings in between blend between the rows.
 
 <details>
 <summary><b>Expression Parameters Inputs</b></summary>
@@ -506,6 +503,10 @@ List parameters in **Blink Behavior** to force shut the eyelids for VRC simulate
 | UserEyeTrackingSensitivity | Float | 0 to 1 | 0 moves the eyes as far as the tracking says, 1 doubles how far they move. Only used while the user's own eye tracking is on. |
 | EyeLook/Derp | Float | 0 to 1 | 0 is normal, 1 makes the eyes point apart, the left eye out to the left and the right eye out to the right. Values in between blend smoothly. |
 | EyeLook/Blinking | Bool | Off or On | On blinks whenever VRChat's simulated eye tracking blinks, Off keeps the eyelids open. On by default. Not used while the user's own eye tracking is on. |
+| EyeLook/LeftDilation | Float | 0 to 1 | The user's dilation of the left eye: where neutral lands, with `0` and `1` staying in place. Defaults to `0.5`, which changes nothing. Saved and synced. Added at build time when it doesn't exist. |
+| EyeLook/RightDilation | Float | 0 to 1 | Same for the right eye. When it is `None`, the right eye uses the left one. |
+
+The dilation parameters are only used when the pupil dilation is built. Existing ones can be picked in the **Eye Look Parameters** section of a [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements) or [VRCFury Full Controller](#-vrcfury-full-controller).
 
 </details>
 
@@ -522,6 +523,8 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 | VAP/EyeLook/RightFade | Float | 0 to 1 | Same for the right eye. |
 | VAP/EyeLook/LeftVerticalFade | Float | 0 to 1 | Fades only the up and down `EyeLook*` blendshapes of the left eye. **Eye Look Fade** sets it in animations at build time. |
 | VAP/EyeLook/RightVerticalFade | Float | 0 to 1 | Same for the right eye. |
+| VAP/Pupil/LeftDilationInput | Float | 0 to 1 | Moves the left eye's dilation, for example from face tracking or expressions. 0.5 changes nothing, 0 constricts and 1 dilates by the full range. Only used when an animator on the avatar has it. |
+| VAP/Pupil/RightDilationInput | Float | 0 to 1 | Same for the right eye. When it is `None`, the right eye uses the left one. |
 
 </details>
 
@@ -534,8 +537,10 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 | VAP/EyeLeftY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
 | VAP/EyeRightX | Float | -1 to 1 | -1 looks fully left, 0 looks straight ahead, 1 looks fully right. Left and right are from the avatar's point of view. |
 | VAP/EyeRightY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
-| VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Blink Behavior** without eye tracking. |
-| VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Blink Behavior** without eye tracking. |
+| VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Blink Behavior** without eye tracking. **Linear Additive** entries can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
+| VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Blink Behavior** without eye tracking. **Linear Additive** entries can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
+| VAP/Pupil/LeftDilation | Float | 0 to 1 | The left pupil's dilation. 0 is constricted, 0.5 is neutral, 1 is dilated. |
+| VAP/Pupil/RightDilation | Float | 0 to 1 | Same for the right pupil. |
 
 After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.
 
