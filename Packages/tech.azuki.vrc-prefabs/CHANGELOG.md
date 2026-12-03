@@ -1,5 +1,8 @@
+## Version 3.7.0
+- Replaced Pupil Dilation Prefab with VRC Eye Look.
+
 ## Version 3.6.0
-- Deprecate Transform section fo smoothing components.
+- Deprecate Transform section for smoothing components.
 - UI updates.
 - Added dialog box before converting VRC Avatar Descriptor Enhancements to VRCFury Full Controller.
 - Updated order of items for VRC Avatar Descriptor Enhancements & VRCFury Full Controller.
