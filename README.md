@@ -480,7 +480,7 @@ Works like **Blink Behavior**, but each entry adds its **Dilation** to the dilat
 |-|-|
 | Parameter | Any parameter name. The search button lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar |
 | Left Eye, Right Eye or Both Eyes | Which pupils it moves |
-| Mode | **Eased Additive** (the default) fades out within its own largest **Dilation** of fully constricted or fully dilated, following the current dilation, so it never stops abruptly at the edge. For example, `-0.25` gives `0.25` from `0.5`, `0.2` from `0.4` and `0.1` from `0.2`. **Linear Additive** always adds the full amount, capped between `0` and `1` |
+| Mode | **Eased Additive** (the default) fades out within its own largest **Dilation** of fully constricted or fully dilated, following the current dilation, so it never stops abruptly at the edge. For example, a `-0.25` entry subtracts the full `0.25` down to a dilation of `0.25`, so `0.5` gives `0.25` and `0.25` gives `0`. Halfway along its parameter it subtracts `0.125` from `0.5`, but only `0.0625` from `0.125`, so it glides to `0` instead of stopping there. **Linear Additive** always adds the full amount, capped between `0` and `1` |
 | Thresholds | Each **Threshold** is a parameter value with the **Dilation** it adds at that value, from `-1` (constricts) to `1` (dilates), and the dilation blends between them. New entries start with 0 to 0 and 1 to 1 |
 
 #### Dilation Range
