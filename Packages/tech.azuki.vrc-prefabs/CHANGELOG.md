@@ -1,3 +1,6 @@
+## Version 3.7.1
+- UI fixes.
+
 ## Version 3.7.0
 - Replaced Pupil Dilation Prefab with VRC Eye Look.
 

@@ -449,7 +449,7 @@ Some eye blendshapes look wrong when combined with eye look blendshapes. Add the
 |-|-|
 | Slider | How much to fade |
 | Left Eye, Right Eye or Both Eyes | Which eyes it fades |
-| Vertical or All | **Vertical** (the default) fades only the up and down `EyeLook*` blendshapes, **All** fades all of them |
+| Up & Down or Whole | **Up & Down** (the default) fades only the up and down `EyeLook*` blendshapes, **Whole** fades all of them |
 | Eye button | Shown while **Preview** is on. Sets the blendshape to full and applies its fade, so it can be seen while aiming the eyes in the **VAP Eye Look** panel. One **Left Eye** and one **Right Eye** entry can be previewed together. A **Both Eyes** entry replaces them |
 
 #### Blink Behavior

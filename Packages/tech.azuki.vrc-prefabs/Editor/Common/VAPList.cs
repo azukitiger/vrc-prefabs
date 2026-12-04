@@ -101,6 +101,15 @@ namespace VAP.Editor {
                 Sync(true);
                 changed?.Invoke();
             };
+            view.RegisterCallback<PointerDownEvent>(pointerDown => {
+                if (view.reorderable && view.enabledInHierarchy) {
+                    return;
+                }
+                if (pointerDown.target is VisualElement element && element.GetFirstOfType<Button>() is Button button && button.enabledInHierarchy) {
+                    return;
+                }
+                pointerDown.StopImmediatePropagation();
+            }, TrickleDown.TrickleDown);
             Root.Add(view);
             add = VAPUI.MiniButton("+", () => {
                 if (Picker != null) {
