@@ -54,14 +54,14 @@ namespace VAP.Editor {
                 return;
             }
 
-            for (int i = 0; i < menu.controls.Count; i++) {
-                var c = menu.controls[i];
-                var sub = c?.subMenu;
+            for (int index = 0; index < menu.controls.Count; index++) {
+                var control = menu.controls[index];
+                var sub = control?.subMenu;
                 if (sub == null || !seen.Add(sub)) {
                     continue;
                 }
 
-                string name = MenuSection.CleanName(c.name);
+                string name = MenuSection.CleanName(control.name);
                 if (name.Length == 0) {
                     name = sub.name;
                 }
@@ -69,7 +69,7 @@ namespace VAP.Editor {
                 var entry = new Entry {
                     menu = sub,
                     parent = menu,
-                    control = i,
+                    control = index,
                     steps = parent == null ? new List<string>() : new List<string>(parent.steps),
                 };
                 entry.steps.Add(name);
@@ -77,8 +77,8 @@ namespace VAP.Editor {
                     entry.removedLinks.AddRange(parent.removedLinks);
                 }
 
-                if (owner.IsRemoved(menu, i)) {
-                    entry.removedLinks.Add((menu, i));
+                if (owner.IsRemoved(menu, index)) {
+                    entry.removedLinks.Add((menu, index));
                 }
 
                 result.Add(entry);
@@ -86,11 +86,11 @@ namespace VAP.Editor {
             }
         }
 
-        Action Restore(Entry e) {
-            var links = e.removedLinks;
+        Action Restore(Entry entry) {
+            var links = entry.removedLinks;
             return () => {
-                foreach (var (m, i) in links) {
-                    ExpressionsOverrides.SetRemoved(owner, m, i, false);
+                foreach (var (menu, index) in links) {
+                    ExpressionsOverrides.SetRemoved(owner, menu, index, false);
                 }
             };
         }
@@ -110,7 +110,7 @@ namespace VAP.Editor {
 
         internal void Refresh() {
             var entries = Entries();
-            string next = string.Join(";", entries.Select(e => e.menu.GetInstanceID() + ":" + string.Join("/", e.steps) + ":" + e.Removed + ":" + (e.parent != null)));
+            string next = string.Join(";", entries.Select(entry => entry.menu.GetInstanceID() + ":" + string.Join("/", entry.steps) + ":" + entry.Removed + ":" + (entry.parent != null)));
             if (next != key) {
                 key = next;
                 Rebuild(entries);
@@ -130,9 +130,9 @@ namespace VAP.Editor {
                 updates.Add(single.Refresh);
                 return;
             }
-            foreach (var e in entries) {
-                var entry = e;
-                var menu = e.menu;
+            foreach (var currentEntry in entries) {
+                var entry = currentEntry;
+                var menu = currentEntry.menu;
                 var box = VAPUI.Box();
                 box.style.marginBottom = 2f;
                 string openKey = "VAP.SubMenu." + menu.GetInstanceID();
@@ -141,8 +141,8 @@ namespace VAP.Editor {
                 toggle.style.height = HeaderHeight;
                 toggle.style.marginLeft = 2f;
                 toggle.style.marginTop = toggle.style.marginBottom = 0f;
-                var steps = VAPMenuUI.Steps(e.steps, false);
-                steps.SetEnabled(!e.Removed);
+                var steps = VAPMenuUI.Steps(currentEntry.steps, false);
+                steps.SetEnabled(!currentEntry.Removed);
                 VAPUI.Grow(steps);
                 steps.style.justifyContent = Justify.FlexStart;
                 var input = toggle.Q(className: Toggle.inputUssClassName) ?? toggle;
@@ -151,7 +151,7 @@ namespace VAP.Editor {
                 input.Add(steps);
                 foldout.contentContainer.style.marginLeft = ChildIndent;
                 var section = Section(menu);
-                section.RestoreSection = e.Removed ? Restore(e) : null;
+                section.RestoreSection = currentEntry.Removed ? Restore(currentEntry) : null;
                 foldout.Add(section.Root);
                 foldout.RegisterValueChangedCallback(ev => {
                     if (ev.target == foldout) {
@@ -162,7 +162,7 @@ namespace VAP.Editor {
                     }
                 });
                 box.Add(foldout);
-                if (e.parent != null) {
+                if (currentEntry.parent != null) {
                     VAPUI.ContextMenu(toggle, context => {
                         if (entry.Removed && !owner.IsRemoved(entry.parent, entry.control)) {
                             context.AppendAction("Restore Sub Menu", _ => Restore(entry)());

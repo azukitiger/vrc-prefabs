@@ -46,7 +46,7 @@ namespace VAP.Editor {
             }
 
             bool added = Added(root);
-            var bar = editorElement.hierarchy.Children().FirstOrDefault(c => c.name == "vap-added-bar");
+            var bar = editorElement.hierarchy.Children().FirstOrDefault(element => element.name == "vap-added-bar");
             if (bar == null) {
                 if (!added) {
                     return;
@@ -84,18 +84,18 @@ namespace VAP.Editor {
         }
 
         static bool HandleEdit(Rect area, VisualElement root) {
-            var e = Event.current;
-            if (e.type != EventType.MouseDown || e.button != 0) {
+            var currentEvent = Event.current;
+            if (currentEvent.type != EventType.MouseDown || currentEvent.button != 0) {
                 return false;
             }
 
             var editor = EditFor(root);
-            if (editor == null || !EditRect(area).Contains(e.mousePosition)) {
+            if (editor == null || !EditRect(area).Contains(currentEvent.mousePosition)) {
                 return false;
             }
 
             var target = editor.targets.FirstOrDefault(VAPPrefabLock.IsFromPrefab);
-            e.Use();
+            currentEvent.Use();
             if (target != null) {
                 EditorApplication.delayCall += () => VAPPrefabLock.Open(target);
             }
@@ -111,14 +111,14 @@ namespace VAP.Editor {
         }
 
         static void RepaintOnHover(VisualElement root) {
-            root.RegisterCallback<MouseMoveEvent>(e => RepaintContainer(e.target), TrickleDown.TrickleDown);
-            root.RegisterCallback<MouseOutEvent>(e => RepaintContainer(e.target), TrickleDown.TrickleDown);
-            root.RegisterCallback<MouseLeaveEvent>(e => root.Query<IMGUIContainer>().ForEach(c => c.MarkDirtyRepaint()));
+            root.RegisterCallback<MouseMoveEvent>(mouseMove => RepaintContainer(mouseMove.target), TrickleDown.TrickleDown);
+            root.RegisterCallback<MouseOutEvent>(mouseOut => RepaintContainer(mouseOut.target), TrickleDown.TrickleDown);
+            root.RegisterCallback<MouseLeaveEvent>(mouseLeave => root.Query<IMGUIContainer>().ForEach(container => container.MarkDirtyRepaint()));
         }
 
         static void RepaintContainer(IEventHandler target) {
-            for (var v = target as VisualElement; v != null; v = v.parent) {
-                if (v is IMGUIContainer container) {
+            for (var element = target as VisualElement; element != null; element = element.parent) {
+                if (element is IMGUIContainer container) {
                     container.MarkDirtyRepaint();
                     return;
                 }
@@ -162,7 +162,7 @@ namespace VAP.Editor {
             var box = VAPUI.ErrorBox(VAPEditorGUI.NotInAvatar);
             var style = box.style;
             style.marginTop = 8f;
-            void Refresh() => style.display = editor.targets.Any(t => t is Component c && VAPAvatar.Descriptor(c) == null)
+            void Refresh() => style.display = editor.targets.Any(asset => asset is Component component && VAPAvatar.Descriptor(component) == null)
                 ? DisplayStyle.Flex : DisplayStyle.None;
             Refresh();
             VAPUI.Every(box, 500, Refresh);
@@ -177,8 +177,8 @@ namespace VAP.Editor {
 
             IMGUIContainer titlebar = null;
             foreach (var child in editorElement.Children()) {
-                if (child is IMGUIContainer c && c.name != null && c.name.EndsWith("Header")) {
-                    titlebar = c;
+                if (child is IMGUIContainer container && container.name != null && container.name.EndsWith("Header")) {
+                    titlebar = container;
                     break;
                 }
             }
@@ -196,8 +196,8 @@ namespace VAP.Editor {
 
             var original = titlebar.onGUIHandler;
             System.Action handler = () => {
-                var r = titlebar.contentRect;
-                var area = new Rect(18, 1, Mathf.Max(0, r.width - 18 - 64), Mathf.Max(0, r.height - 2));
+                var rect = titlebar.contentRect;
+                var area = new Rect(18, 1, Mathf.Max(0, rect.width - 18 - 64), Mathf.Max(0, rect.height - 2));
                 if (HandleToggle(area, toggle) || HandleEdit(area, root)) {
                     titlebar.MarkDirtyRepaint();
                     return;
@@ -245,18 +245,18 @@ namespace VAP.Editor {
         }
 
         static bool HandleToggle(Rect area, Toggle toggle) {
-            var e = Event.current;
-            if (toggle == null || e.type != EventType.MouseDown || e.button != 0 || !ToggleRect(area).Contains(e.mousePosition)) {
+            var currentEvent = Event.current;
+            if (toggle == null || currentEvent.type != EventType.MouseDown || currentEvent.button != 0 || !ToggleRect(area).Contains(currentEvent.mousePosition)) {
                 return false;
             }
 
             toggle.Set(!toggle.Get());
-            e.Use();
+            currentEvent.Use();
             return true;
         }
 
         static void Draw(Rect area, string title, Toggle toggle, VisualElement root) {
-            float h = area.height;
+            float height = area.height;
             var box = IconRect(area);
             var icon = Icon(root);
             if (icon != null) {
@@ -271,12 +271,12 @@ namespace VAP.Editor {
 
             float labelX = box.xMax + 6;
             if (toggle != null) {
-                var t = ToggleRect(area);
-                EditorStyles.toggle.Draw(t, GUIContent.none, false, false, toggle.Get(), false);
+                var rect = ToggleRect(area);
+                EditorStyles.toggle.Draw(rect, GUIContent.none, false, false, toggle.Get(), false);
                 if (!string.IsNullOrEmpty(toggle.Tooltip)) {
-                    GUI.Label(t, new GUIContent("", toggle.Tooltip), GUIStyle.none);
+                    GUI.Label(rect, new GUIContent("", toggle.Tooltip), GUIStyle.none);
                 }
-                labelX = t.xMax + 6;
+                labelX = rect.xMax + 6;
             }
             float labelEnd = area.xMax;
             if (EditFor(root) != null) {
@@ -284,7 +284,7 @@ namespace VAP.Editor {
                 EditorStyles.miniButton.Draw(edit, EditLabel, edit.Contains(Event.current.mousePosition), false, false, false);
                 labelEnd = edit.x - 4f;
             }
-            var labelRect = new Rect(labelX, area.y, Mathf.Max(0, labelEnd - labelX), h);
+            var labelRect = new Rect(labelX, area.y, Mathf.Max(0, labelEnd - labelX), height);
             GUI.Label(labelRect, title, new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleLeft });
         }
     }

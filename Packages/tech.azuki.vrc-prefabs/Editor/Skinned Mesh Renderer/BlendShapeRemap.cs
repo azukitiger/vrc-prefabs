@@ -13,9 +13,9 @@ namespace VAP.Editor {
 
         void OnPreprocessModel() {
             var names = new Dictionary<string, string[]>();
-            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(assetPath)) {
-                if (o is Mesh m && m.blendShapeCount > 0 && !names.ContainsKey(m.name)) {
-                    names[m.name] = Blendshapes.Names(m);
+            foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(assetPath)) {
+                if (asset is Mesh mesh && mesh.blendShapeCount > 0 && !names.ContainsKey(mesh.name)) {
+                    names[mesh.name] = Blendshapes.Names(mesh);
                 }
             }
 
@@ -45,23 +45,23 @@ namespace VAP.Editor {
 
             var prefabs = AssetDatabase.FindAssets("t:Prefab")
                 .Select(AssetDatabase.GUIDToAssetPath)
-                .Where(p => AssetDatabase.GetDependencies(p, true).Any(jobs.ContainsKey))
+                .Where(path => AssetDatabase.GetDependencies(path, true).Any(jobs.ContainsKey))
                 .ToList();
-            foreach (var p in prefabs) {
-                var root = AssetDatabase.LoadAssetAtPath<GameObject>(p);
+            foreach (var path in prefabs) {
+                var root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (root != null) {
                     root.GetComponentsInChildren<VAPSkinnedMeshRenderer>(true);
                 }
             }
 
             var targets = Resources.FindObjectsOfTypeAll<VAPSkinnedMeshRenderer>()
-                .Where(w => w != null && w.wrapped != null && w.wrapped.sharedMesh != null)
-                .OrderBy(w => Depth(w.wrapped))
+                .Where(skinnedMesh => skinnedMesh != null && skinnedMesh.wrapped != null && skinnedMesh.wrapped.sharedMesh != null)
+                .OrderBy(skinnedMesh => Depth(skinnedMesh.wrapped))
                 .ToList();
             var dirtyAssets = new HashSet<string>();
             int fixedCount = 0;
-            foreach (var w in targets) {
-                var smr = w.wrapped;
+            foreach (var skinnedMesh in targets) {
+                var smr = skinnedMesh.wrapped;
                 string path = AssetDatabase.GetAssetPath(smr.sharedMesh);
                 if (!jobs.TryGetValue(path, out var meshes) || !meshes.TryGetValue(smr.sharedMesh.name, out var old)) {
                     continue;
@@ -76,8 +76,8 @@ namespace VAP.Editor {
                     dirtyAssets.Add(AssetDatabase.GetAssetPath(smr));
                 }
             }
-            foreach (var p in dirtyAssets) {
-                AssetDatabase.SaveAssetIfDirty(AssetDatabase.GUIDFromAssetPath(p));
+            foreach (var path in dirtyAssets) {
+                AssetDatabase.SaveAssetIfDirty(AssetDatabase.GUIDFromAssetPath(path));
             }
 
             if (fixedCount > 0) {
@@ -86,8 +86,8 @@ namespace VAP.Editor {
         }
 
         static bool Changed(string path, Dictionary<string, string[]> old) {
-            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path)) {
-                if (o is Mesh m && old.TryGetValue(m.name, out var names) && !names.SequenceEqual(Blendshapes.Names(m))) {
+            foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path)) {
+                if (asset is Mesh mesh && old.TryGetValue(mesh.name, out var names) && !names.SequenceEqual(Blendshapes.Names(mesh))) {
                     return true;
                 }
             }
@@ -95,9 +95,9 @@ namespace VAP.Editor {
             return false;
         }
 
-        static int Depth(Object o) {
+        static int Depth(Object asset) {
             int depth = 0;
-            for (var s = PrefabUtility.GetCorrespondingObjectFromSource(o); s != null; s = PrefabUtility.GetCorrespondingObjectFromSource(s)) {
+            for (var source = PrefabUtility.GetCorrespondingObjectFromSource(asset); source != null; source = PrefabUtility.GetCorrespondingObjectFromSource(source)) {
                 depth++;
             }
 
@@ -111,9 +111,9 @@ namespace VAP.Editor {
             }
 
             var oldIndex = new Dictionary<string, int>();
-            for (int i = 0; i < old.Length; i++) {
-                if (!oldIndex.ContainsKey(old[i])) {
-                    oldIndex[old[i]] = i;
+            for (int index = 0; index < old.Length; index++) {
+                if (!oldIndex.ContainsKey(old[index])) {
+                    oldIndex[old[index]] = index;
                 }
             }
 
@@ -124,10 +124,10 @@ namespace VAP.Editor {
             int size = weights.arraySize;
             var values = new float[size];
             var overridden = new bool[size];
-            for (int i = 0; i < size; i++) {
-                var e = weights.GetArrayElementAtIndex(i);
-                values[i] = e.floatValue;
-                overridden[i] = instance && e.prefabOverride;
+            for (int index = 0; index < size; index++) {
+                var property = weights.GetArrayElementAtIndex(index);
+                values[index] = property.floatValue;
+                overridden[index] = instance && property.prefabOverride;
             }
 
             if (!EditorUtility.IsPersistent(smr)) {
@@ -136,17 +136,17 @@ namespace VAP.Editor {
 
             weights.arraySize = Mathf.Max(size, current.Length);
             var revert = new List<int>();
-            for (int j = 0; j < current.Length; j++) {
-                bool had = oldIndex.TryGetValue(current[j], out int i) && i < size;
-                if (instance && !(had && overridden[i])) {
-                    revert.Add(j);
+            for (int inner = 0; inner < current.Length; inner++) {
+                bool had = oldIndex.TryGetValue(current[inner], out int index) && index < size;
+                if (instance && !(had && overridden[index])) {
+                    revert.Add(inner);
                     continue;
                 }
-                weights.GetArrayElementAtIndex(j).floatValue = had ? values[i] : 0f;
+                weights.GetArrayElementAtIndex(inner).floatValue = had ? values[index] : 0f;
             }
             if (instance) {
-                for (int j = current.Length; j < weights.arraySize; j++) {
-                    revert.Add(j);
+                for (int inner = current.Length; inner < weights.arraySize; inner++) {
+                    revert.Add(inner);
                 }
             }
 
@@ -158,10 +158,10 @@ namespace VAP.Editor {
 
             if (instance) {
                 so.Update();
-                foreach (int j in revert) {
-                    var e = so.FindProperty(WeightsPath).GetArrayElementAtIndex(j);
-                    if (e.prefabOverride) {
-                        PrefabUtility.RevertPropertyOverride(e, InteractionMode.AutomatedAction);
+                foreach (int inner in revert) {
+                    var property = so.FindProperty(WeightsPath).GetArrayElementAtIndex(inner);
+                    if (property.prefabOverride) {
+                        PrefabUtility.RevertPropertyOverride(property, InteractionMode.AutomatedAction);
                     }
                 }
                 var sizeProp = so.FindProperty(SizePath);

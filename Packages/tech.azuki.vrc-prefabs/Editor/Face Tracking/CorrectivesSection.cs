@@ -36,7 +36,7 @@ namespace VAP.Editor {
         }
 
         internal int Count => preview.Value.made is List<(string shape, string expression)> made
-            ? made.Count(m => !Disabled(m.shape)) : 0;
+            ? made.Count(item => !Disabled(item.shape)) : 0;
 
         internal VisualElement Build() {
             var root = new VisualElement();
@@ -53,7 +53,7 @@ namespace VAP.Editor {
             picker.style.display = serializedObject.FindProperty(nameof(VAPParameterBehaviors.perBehaviorSet)).boolValue ? DisplayStyle.Flex : DisplayStyle.None;
             picker.SetEnabled(!locked);
             var (note, made, skipped) = preview.Value;
-            string next = note + "|" + (made == null ? "" : string.Join(";", made.Select(m => m.shape + "=" + m.expression + "=" + Disabled(m.shape)))) + "|" +
+            string next = note + "|" + (made == null ? "" : string.Join(";", made.Select(item => item.shape + "=" + item.expression + "=" + Disabled(item.shape)))) + "|" +
                           (skipped == null ? "" : string.Join(",", skipped)) + "|" + locked;
             if (next == key) {
                 return;
@@ -64,7 +64,7 @@ namespace VAP.Editor {
                 box.Add(Wrapped(note));
                 return;
             }
-            int on = made.Count(m => !Disabled(m.shape));
+            int on = made.Count(item => !Disabled(item.shape));
             var title = new Label($"Creates {on} behavior{(on == 1 ? "" : "s")} at build:") { tooltip = HeaderLabel.tooltip };
             title.style.fontSize = 10f;
             title.style.unityFontStyleAndWeight = FontStyle.Bold;
@@ -89,9 +89,9 @@ namespace VAP.Editor {
             header.style.alignItems = Align.Center;
             var check = new Toggle { value = enabled, tooltip = enabled ? "Uncheck to not create this corrective." : "Check to create this corrective." };
             check.style.marginRight = 4f;
-            check.RegisterValueChangedCallback(e => {
+            check.RegisterValueChangedCallback(change => {
                 serializedObject.Update();
-                SetDisabled(shape, !e.newValue);
+                SetDisabled(shape, !change.newValue);
                 serializedObject.ApplyModifiedProperties();
             });
             var mode = new PopupField<string>(new List<string> { "Apply to Blendshape" }, 0) { style = { width = 150f, marginLeft = 0f } };
@@ -119,8 +119,8 @@ namespace VAP.Editor {
         }
 
         (string note, List<(string shape, string expression)> made, List<string> skipped) MakePreview() {
-            var d = descriptor();
-            if (d == null) {
+            var avatarDescriptor = descriptor();
+            if (avatarDescriptor == null) {
                 return (VAPEditorGUI.NotInAvatar, null, null);
             }
 
@@ -134,7 +134,7 @@ namespace VAP.Editor {
                 return ($"No Blendshapes Set named \"{set}\" on this avatar.", null, null);
             }
 
-            if (!(ParameterBehaviorsBuild.FaceTrackingBlendshapes(d) is HashSet<string> shapes)) {
+            if (!(ParameterBehaviorsBuild.FaceTrackingBlendshapes(avatarDescriptor) is HashSet<string> shapes)) {
                 return ("The avatar descriptor has no Face Tracking Meshes.", null, null);
             }
 
@@ -144,18 +144,18 @@ namespace VAP.Editor {
                 return ($"No correctives found for \"{set}\" (blendshapes named like [A][B]Corrective or [A][B]Morph).", null, null);
             }
 
-            var applied = ParameterBehaviorsBuild.AppliedOnAvatar(d);
+            var applied = ParameterBehaviorsBuild.AppliedOnAvatar(avatarDescriptor);
             return (null,
-                found.Where(f => !applied.Contains(f.shape)).ToList(),
-                found.Select(f => f.shape).Where(applied.Contains).Distinct().ToList());
+                found.Where(field => !applied.Contains(field.shape)).ToList(),
+                found.Select(field => field.shape).Where(applied.Contains).Distinct().ToList());
         }
 
         SerializedProperty DisabledList => serializedObject.FindProperty(nameof(VAPParameterBehaviors.disabledCorrectives));
 
         bool Disabled(string shape) {
             var list = DisabledList;
-            for (int i = 0; i < list.arraySize; i++) {
-                if (list.GetArrayElementAtIndex(i).stringValue == shape) {
+            for (int index = 0; index < list.arraySize; index++) {
+                if (list.GetArrayElementAtIndex(index).stringValue == shape) {
                     return true;
                 }
             }
@@ -165,9 +165,9 @@ namespace VAP.Editor {
 
         void SetDisabled(string shape, bool disabled) {
             var list = DisabledList;
-            for (int i = list.arraySize - 1; i >= 0; i--) {
-                if (list.GetArrayElementAtIndex(i).stringValue == shape) {
-                    list.DeleteArrayElementAtIndex(i);
+            for (int index = list.arraySize - 1; index >= 0; index--) {
+                if (list.GetArrayElementAtIndex(index).stringValue == shape) {
+                    list.DeleteArrayElementAtIndex(index);
                 }
             }
 

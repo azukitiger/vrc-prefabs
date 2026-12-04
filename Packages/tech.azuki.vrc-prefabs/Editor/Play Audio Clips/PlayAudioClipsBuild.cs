@@ -36,8 +36,8 @@ namespace VAP.Editor {
 
             var layers = controller.layers;
             var seen = new HashSet<AnimatorStateMachine>();
-            for (int l = 0; l < layers.Length; l++) {
-                Walk(layers[l].stateMachine, l + "|", layers[l].name, result, seen);
+            for (int length = 0; length < layers.Length; length++) {
+                Walk(layers[length].stateMachine, length + "|", layers[length].name, result, seen);
             }
 
             return result;
@@ -63,10 +63,10 @@ namespace VAP.Editor {
         }
 
         static void Add(StateMachineBehaviour[] behaviours, string prefix, string path, List<Found> result) {
-            int n = 0;
-            foreach (var b in behaviours) {
-                if (b != null && b.GetType().Name == TypeName) {
-                    var found = new Found { key = prefix + path + "#" + n++, path = path, behaviour = b, siblings = behaviours };
+            int count = 0;
+            foreach (var behaviour in behaviours) {
+                if (behaviour != null && behaviour.GetType().Name == TypeName) {
+                    var found = new Found { key = prefix + path + "#" + count++, path = path, behaviour = behaviour, siblings = behaviours };
                     found.max = MaxClips(found);
                     result.Add(found);
                 }
@@ -78,8 +78,8 @@ namespace VAP.Editor {
             using var so = new SerializedObject(behaviour);
             var clips = so.FindProperty("Clips");
             if (clips != null && clips.isArray) {
-                for (int i = 0; i < clips.arraySize; i++) {
-                    list.Add(clips.GetArrayElementAtIndex(i).objectReferenceValue as AudioClip);
+                for (int index = 0; index < clips.arraySize; index++) {
+                    list.Add(clips.GetArrayElementAtIndex(index).objectReferenceValue as AudioClip);
                 }
             }
 
@@ -125,20 +125,20 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                for (int i = 0; i < parameters.arraySize; i++) {
-                    var p = parameters.GetArrayElementAtIndex(i);
-                    if (IsRangeCopy(p, parameter)) {
-                        max = Math.Min(max, Math.Max(1, Mathf.RoundToInt(p.FindPropertyRelative("sourceMax").floatValue - p.FindPropertyRelative("sourceMin").floatValue)));
+                for (int index = 0; index < parameters.arraySize; index++) {
+                    var property = parameters.GetArrayElementAtIndex(index);
+                    if (IsRangeCopy(property, parameter)) {
+                        max = Math.Min(max, Math.Max(1, Mathf.RoundToInt(property.FindPropertyRelative("sourceMax").floatValue - property.FindPropertyRelative("sourceMin").floatValue)));
                     }
                 }
             }
             return max;
         }
 
-        static bool IsRangeCopy(SerializedProperty p, string parameter) =>
-            p.FindPropertyRelative("type").intValue == 3   // Copy
-            && p.FindPropertyRelative("name").stringValue == parameter
-            && p.FindPropertyRelative("convertRange").boolValue;
+        static bool IsRangeCopy(SerializedProperty property, string parameter) =>
+            property.FindPropertyRelative("type").intValue == 3   // Copy
+            && property.FindPropertyRelative("name").stringValue == parameter
+            && property.FindPropertyRelative("convertRange").boolValue;
 
         static void SetRange(StateMachineBehaviour driver, string parameter, int count) {
             using var so = new SerializedObject(driver);
@@ -147,13 +147,13 @@ namespace VAP.Editor {
                 return;
             }
 
-            for (int i = 0; i < parameters.arraySize; i++) {
-                var p = parameters.GetArrayElementAtIndex(i);
-                if (!IsRangeCopy(p, parameter)) {
+            for (int index = 0; index < parameters.arraySize; index++) {
+                var property = parameters.GetArrayElementAtIndex(index);
+                if (!IsRangeCopy(property, parameter)) {
                     continue;
                 }
 
-                p.FindPropertyRelative("destMax").floatValue = p.FindPropertyRelative("destMin").floatValue + count;
+                property.FindPropertyRelative("destMax").floatValue = property.FindPropertyRelative("destMin").floatValue + count;
             }
             so.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -166,8 +166,8 @@ namespace VAP.Editor {
             }
 
             clips.arraySize = list.Count;
-            for (int i = 0; i < list.Count; i++) {
-                clips.GetArrayElementAtIndex(i).objectReferenceValue = list[i];
+            for (int index = 0; index < list.Count; index++) {
+                clips.GetArrayElementAtIndex(index).objectReferenceValue = list[index];
             }
 
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -175,44 +175,44 @@ namespace VAP.Editor {
 
         internal static void Process(GameObject avatarRoot, Action<Object> saveAsset) {
             var all = avatarRoot.GetComponentsInChildren<VAPPlayAudioClips>(true);
-            foreach (var c in all) {
-                if (c.controller == null) {
-                    Debug.LogWarning(Log + $"{c.name}: no animator controller selected; skipped.", c);
+            foreach (var player in all) {
+                if (player.controller == null) {
+                    Debug.LogWarning(Log + $"{player.name}: no animator controller selected; skipped.", player);
                     continue;
                 }
-                if (!(c.controller is AnimatorController controller)) {
-                    Debug.LogWarning(Log + $"{c.name}: \"{c.controller.name}\" isn't an Animator Controller; skipped.", c);
+                if (!(player.controller is AnimatorController controller)) {
+                    Debug.LogWarning(Log + $"{player.name}: \"{player.controller.name}\" isn't an Animator Controller; skipped.", player);
                     continue;
                 }
-                var copy = Apply(controller, c.entries, "", c, saveAsset);
-                if (ExpressionsBuild.Replace(avatarRoot, controller, copy, c) == 0) {
-                    Debug.LogWarning(Log + $"{c.name}: nothing on the avatar uses \"{controller.name}\", so its clips weren't changed.", c);
+                var copy = Apply(controller, player.entries, "", player, saveAsset);
+                if (ExpressionsBuild.Replace(avatarRoot, controller, copy, player) == 0) {
+                    Debug.LogWarning(Log + $"{player.name}: nothing on the avatar uses \"{controller.name}\", so its clips weren't changed.", player);
                 }
             }
-            foreach (var c in all) {
-                Object.DestroyImmediate(c);
+            foreach (var player in all) {
+                Object.DestroyImmediate(player);
             }
 
-            foreach (var f in avatarRoot.GetComponentsInChildren<VAPFullController>(true)) {
-                ApplyFullController(f, saveAsset);
+            foreach (var fullController in avatarRoot.GetComponentsInChildren<VAPFullController>(true)) {
+                ApplyFullController(fullController, saveAsset);
             }
 
-            foreach (var d in avatarRoot.GetComponentsInChildren<VAPDescriptorExpressions>(true)) {
-                if (d.Other() == null) {
-                    ApplyDescriptor(d, saveAsset);
+            foreach (var expressions in avatarRoot.GetComponentsInChildren<VAPDescriptorExpressions>(true)) {
+                if (expressions.Other() == null) {
+                    ApplyDescriptor(expressions, saveAsset);
                 }
             }
         }
 
-        static void ApplyDescriptor(VAPDescriptorExpressions d, Action<Object> saveAsset) {
-            if (d.audioClips.Count > 0) {
-                ControllerCopy.SwapDescriptor(d.Descriptor, controller => Patched(controller, d.audioClips, d, saveAsset));
+        static void ApplyDescriptor(VAPDescriptorExpressions expressions, Action<Object> saveAsset) {
+            if (expressions.audioClips.Count > 0) {
+                ControllerCopy.SwapDescriptor(expressions.Descriptor, controller => Patched(controller, expressions.audioClips, expressions, saveAsset));
             }
         }
 
-        static AnimatorController Patched(AnimatorController controller, List<VAPPlayAudioClips.Entry> entries, Component c, Action<Object> saveAsset) {
+        static AnimatorController Patched(AnimatorController controller, List<VAPPlayAudioClips.Entry> entries, Component component, Action<Object> saveAsset) {
             string prefix = Prefix(controller);
-            return entries.Any(e => e.key.StartsWith(prefix)) && Find(controller).Count > 0 ? Apply(controller, entries, prefix, c, saveAsset) : null;
+            return entries.Any(entry => entry.key.StartsWith(prefix)) && Find(controller).Count > 0 ? Apply(controller, entries, prefix, component, saveAsset) : null;
         }
 
         internal static string Prefix(AnimatorController controller) {
@@ -220,24 +220,24 @@ namespace VAP.Editor {
             return guid + "|";
         }
 
-        static void ApplyFullController(VAPFullController f, Action<Object> saveAsset) {
-            if (f.audioClips.Count > 0) {
-                ControllerCopy.SwapFullController(f.wrapped, controller => Patched(controller, f.audioClips, f, saveAsset));
+        static void ApplyFullController(VAPFullController fullController, Action<Object> saveAsset) {
+            if (fullController.audioClips.Count > 0) {
+                ControllerCopy.SwapFullController(fullController.wrapped, controller => Patched(controller, fullController.audioClips, fullController, saveAsset));
             }
         }
 
-        static AnimatorController Apply(AnimatorController controller, List<VAPPlayAudioClips.Entry> entries, string prefix, Component c, Action<Object> saveAsset) {
+        static AnimatorController Apply(AnimatorController controller, List<VAPPlayAudioClips.Entry> entries, string prefix, Component component, Action<Object> saveAsset) {
             var map = new Dictionary<Object, Object>();
             var copy = ControllerCopy.Clone(controller, map);
             foreach (var found in Find(controller)) {
-                var entry = entries.FirstOrDefault(e => e.key == prefix + found.key);
+                var entry = entries.FirstOrDefault(candidate => candidate.key == prefix + found.key);
                 if (entry == null || !map.TryGetValue(found.behaviour, out var target)) {
                     continue;
                 }
 
                 var clips = entry.clips.Take(found.max).ToList();
                 if (clips.Count < entry.clips.Count) {
-                    Debug.LogWarning(Log + $"{c.name}: {found.path} only has room for {clips.Count} clips; the rest were left out.", c);
+                    Debug.LogWarning(Log + $"{component.name}: {found.path} only has room for {clips.Count} clips; the rest were left out.", component);
                 }
 
                 SetClips((StateMachineBehaviour)target, clips);
@@ -252,8 +252,8 @@ namespace VAP.Editor {
                     }
                 }
             }
-            foreach (var o in map.Values) {
-                saveAsset?.Invoke(o);
+            foreach (var asset in map.Values) {
+                saveAsset?.Invoke(asset);
             }
 
             return copy;
@@ -270,7 +270,7 @@ namespace VAP.Editor {
                 .BeforePlugin("nadena.dev.modular-avatar")
                 .BeforePlugin("tech.azuki.vrc-prefabs.expressions")
                 .Run("Apply Play Audio clips", ctx =>
-                    PlayAudioClipsBuild.Process(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
+                    PlayAudioClipsBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
         }
     }
 #endif

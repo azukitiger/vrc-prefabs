@@ -94,9 +94,9 @@ namespace VAP.Editor {
 
             tabs = new Button[TabNames.Length];
             var tabRow = VAPUI.Row();
-            for (int i = 0; i < TabNames.Length; i++) {
-                int index = i;
-                tabs[i] = new Button(() => {
+            for (int position = 0; position < TabNames.Length; position++) {
+                int index = position;
+                tabs[position] = new Button(() => {
                     Tab = index;
                     if (reorderable != null) {
                         reorderable.index = -1;
@@ -105,10 +105,10 @@ namespace VAP.Editor {
                         trackingList.index = -1;
                     }
                     Refresh();
-                }) { tooltip = TabTips[i] };
-                VAPUI.Grow(tabs[i]);
-                tabs[i].style.marginLeft = tabs[i].style.marginRight = 0f;
-                tabRow.Add(tabs[i]);
+                }) { tooltip = TabTips[position] };
+                VAPUI.Grow(tabs[position]);
+                tabs[position].style.marginLeft = tabs[position].style.marginRight = 0f;
+                tabRow.Add(tabs[position]);
             }
             single.Add(tabRow);
             note = new HelpBox("Some entries have a problem. Hover the warning icon in the field for details.", HelpBoxMessageType.Warning);
@@ -153,23 +153,23 @@ namespace VAP.Editor {
             var list = serializedObject.FindProperty("parameterBehaviors");
             var keyList = serializedObject.FindProperty("trackingKeyBehaviors");
             var counts = new int[TabNames.Length];
-            for (int i = 0; i < list.arraySize; i++) {
-                counts[TabOfMode(ModeOf(list.GetArrayElementAtIndex(i)))]++;
+            for (int index = 0; index < list.arraySize; index++) {
+                counts[TabOfMode(ModeOf(list.GetArrayElementAtIndex(index)))]++;
             }
             counts[TabTrackingKey] = keyList?.arraySize ?? 0;
             bool generate = serializedObject.FindProperty(nameof(VAPParameterBehaviors.generateCorrectives)).boolValue;
             if (generate) {
                 counts[TabBlendshape] += correctives.Count;
             }
-            for (int i = 0; i < tabs.Length; i++) {
-                tabs[i].text = $"{TabNames[i]} ({counts[i]})";
-                VAPUI.Toggled(tabs[i], i == Tab);
+            for (int index = 0; index < tabs.Length; index++) {
+                tabs[index].text = $"{TabNames[index]} ({counts[index]})";
+                VAPUI.Toggled(tabs[index], index == Tab);
             }
             shown.Clear();
             if (Tab != TabTrackingKey) {
-                for (int i = 0; i < list.arraySize; i++) {
-                    if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(i))) == Tab) {
-                        shown.Add(i);
+                for (int index = 0; index < list.arraySize; index++) {
+                    if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(index))) == Tab) {
+                        shown.Add(index);
                     }
                 }
             }
@@ -194,9 +194,9 @@ namespace VAP.Editor {
                     GetTrackingList(keyList).DoLayoutList();
                 } else {
                     shown.Clear();
-                    for (int i = 0; i < list.arraySize; i++) {
-                        if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(i))) == Tab) {
-                            shown.Add(i);
+                    for (int index = 0; index < list.arraySize; index++) {
+                        if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(index))) == Tab) {
+                            shown.Add(index);
                         }
                     }
                     shownSnapshot = shown.ToArray();
@@ -215,29 +215,29 @@ namespace VAP.Editor {
             listArray = list;
             reorderable = new ReorderableList(shown, typeof(int), true, true, true, true) {
                 drawHeaderCallback = rect => EditorGUI.LabelField(rect, ListLabels[Tab] ?? ListLabel),
-                elementHeightCallback = i => {
-                    if (i >= shownSnapshot.Length) {
+                elementHeightCallback = index => {
+                    if (index >= shownSnapshot.Length) {
                         return EditorGUIUtility.singleLineHeight;
                     }
 
-                    var element = listArray.GetArrayElementAtIndex(shownSnapshot[i]);
+                    var element = listArray.GetArrayElementAtIndex(shownSnapshot[index]);
                     element.isExpanded = true;
                     return ElementHeight(element, 0f) + 4f;
                 },
-                drawElementCallback = (rect, i, active, focused) => {
-                    if (i >= shownSnapshot.Length) {
+                drawElementCallback = (rect, index, active, focused) => {
+                    if (index >= shownSnapshot.Length) {
                         return;
                     }
 
                     rect.y += 2f;
                     rect.height -= 4f;
-                    if (ContextMenu(rect, reorderable, i, listArray, shownSnapshot[i], true)) {
+                    if (ContextMenu(rect, reorderable, index, listArray, shownSnapshot[index], true)) {
                         return;
                     }
 
-                    DrawBehavior(rect, listArray.GetArrayElementAtIndex(shownSnapshot[i]), listArray);
+                    DrawBehavior(rect, listArray.GetArrayElementAtIndex(shownSnapshot[index]), listArray);
                 },
-                onAddCallback = l => {
+                onAddCallback = reorderable => {
                     listArray.arraySize++;
                     var element = listArray.GetArrayElementAtIndex(listArray.arraySize - 1);
                     element.boxedValue = new VRCAvatarDescriptor.FaceTrackingParameterBehavior();
@@ -247,17 +247,17 @@ namespace VAP.Editor {
                     listArray.serializedObject.ApplyModifiedProperties();
                     GUIUtility.ExitGUI();
                 },
-                onRemoveCallback = l => {
-                    if (l.index < 0 || l.index >= shownSnapshot.Length) {
+                onRemoveCallback = reorderable => {
+                    if (reorderable.index < 0 || reorderable.index >= shownSnapshot.Length) {
                         return;
                     }
 
-                    listArray.DeleteArrayElementAtIndex(shownSnapshot[l.index]);
-                    l.index = -1;
+                    listArray.DeleteArrayElementAtIndex(shownSnapshot[reorderable.index]);
+                    reorderable.index = -1;
                     listArray.serializedObject.ApplyModifiedProperties();
                     GUIUtility.ExitGUI();
                 },
-                onReorderCallbackWithDetails = (l, from, to) => {
+                onReorderCallbackWithDetails = (reorderable, from, to) => {
                     if (from < 0 || to < 0 || from >= shownSnapshot.Length || to >= shownSnapshot.Length) {
                         return;
                     }
@@ -274,19 +274,19 @@ namespace VAP.Editor {
 
         void DrawBehavior(Rect rect, SerializedProperty element, SerializedProperty array) {
             float headerWidth = rect.width + 25f;
-            var g = HeaderGeometry(rect, headerWidth, 25f);
+            var header = HeaderGeometry(rect, headerWidth, 25f);
             int tab = TabOfMode(ModeOf(element));
-            float stripEnd = g.targetXMax;
+            float stripEnd = header.targetXMax;
             if (!element.isExpanded) {
                 element.isExpanded = true;
             }
 
-            DrawSdk(rect, element, rect.width, headerWidth, g.row.x, stripEnd, 0f, null, array, () => DrawBehaviorStrip(g, element, tab, stripEnd));
+            DrawSdk(rect, element, rect.width, headerWidth, header.row.x, stripEnd, 0f, null, array, () => DrawBehaviorStrip(header, element, tab, stripEnd));
         }
 
         VRCAvatarDescriptor.FaceTrackingParameterBehavior BuildCopy(int index) {
-            var c = (VAPParameterBehaviors)target;
-            return ParameterBehaviorsBuild.WithSharedSet(ParameterBehaviorsBuild.Copy(c.parameterBehaviors[index]), c);
+            var behaviors = (VAPParameterBehaviors)target;
+            return ParameterBehaviorsBuild.WithSharedSet(ParameterBehaviorsBuild.Copy(behaviors.parameterBehaviors[index]), behaviors);
         }
 
         internal static void SearchButton(Rect search, GUIContent content, VRCAvatarDescriptor descriptor, SerializedProperty prop) {
@@ -349,10 +349,10 @@ namespace VAP.Editor {
         }
 
         bool HasProblem(SerializedProperty list) {
-            foreach (int i in shown) {
-                var e = list.GetArrayElementAtIndex(i);
-                if (Tab == TabBlendshape ? BlendshapeProblem(e.FindPropertyRelative("targetBlendshapeName").stringValue) != null
-                    : Tab == TabBlendSet && SetProblem(e.FindPropertyRelative("targetBlendSetName").stringValue) != null) {
+            foreach (int index in shown) {
+                var property = list.GetArrayElementAtIndex(index);
+                if (Tab == TabBlendshape ? BlendshapeProblem(property.FindPropertyRelative("targetBlendshapeName").stringValue) != null
+                    : Tab == TabBlendSet && SetProblem(property.FindPropertyRelative("targetBlendSetName").stringValue) != null) {
                     return true;
                 }
             }
@@ -365,7 +365,7 @@ namespace VAP.Editor {
 
         void OnEnable() {
             ftShapes = new Cached<HashSet<string>>(1.0, () =>
-                Descriptor is VRCAvatarDescriptor d ? ParameterBehaviorsBuild.FaceTrackingBlendshapes(d) : null);
+                Descriptor is VRCAvatarDescriptor descriptor ? ParameterBehaviorsBuild.FaceTrackingBlendshapes(descriptor) : null);
             sets = new Cached<Dictionary<string, string[]>>(1.0, () => VAPEditorGUI.AvatarSets(Descriptor));
             correctives = new CorrectivesSection(serializedObject, () => Descriptor, sets);
         }
@@ -390,9 +390,9 @@ namespace VAP.Editor {
             }
             menu.AddItem(DeleteContent, false, () => {
                 so.Update();
-                var a = so.FindProperty(path);
-                if (arrayIndex < a.arraySize) {
-                    a.DeleteArrayElementAtIndex(arrayIndex);
+                var property = so.FindProperty(path);
+                if (arrayIndex < property.arraySize) {
+                    property.DeleteArrayElementAtIndex(arrayIndex);
                 }
 
                 so.ApplyModifiedProperties();
@@ -414,48 +414,48 @@ namespace VAP.Editor {
             new GUIContent("Blend Set Behaviors", "Apply Blend Set Weight behaviors, added to the avatar descriptor at build time."),
         };
 
-        void DrawBehaviorStrip(Header g, SerializedProperty element, int tab, float stripEnd) {
-            float itemX = g.row.x - EditorStyles.helpBox.padding.left;
+        void DrawBehaviorStrip(Header header, SerializedProperty element, int tab, float stripEnd) {
+            float itemX = header.row.x - EditorStyles.helpBox.padding.left;
             float fieldX = itemX + ItemLabelWidth;
             if (tab == TabAnimator || tab == TabBlendSet) {
-                EditorGUI.LabelField(new Rect(itemX + 15f, g.mode.y, fieldX - itemX - 15f, Line),
+                EditorGUI.LabelField(new Rect(itemX + 15f, header.mode.y, fieldX - itemX - 15f, Line),
                     tab == TabAnimator ? ParameterLabel : BlendSetLabel);
             }
 
             if (tab == TabAnimator) {
                 var name = element.FindPropertyRelative("outputParameterName");
-                var r = new Rect(fieldX, g.mode.y, stripEnd - fieldX, Line);
+                var rect = new Rect(fieldX, header.mode.y, stripEnd - fieldX, Line);
                 EditorGUI.BeginChangeCheck();
-                string value = EditorGUI.TextField(r, name.stringValue);
+                string value = EditorGUI.TextField(rect, name.stringValue);
                 if (EditorGUI.EndChangeCheck()) {
                     value = value.Replace(" ", "_");
                     name.stringValue = value.Length > 64 ? value.Substring(0, 64) : value;
                 }
             } else if (tab == TabBlendSet) {
-                var r = new Rect(fieldX, g.mode.y, stripEnd - fieldX, Line);
+                var rect = new Rect(fieldX, header.mode.y, stripEnd - fieldX, Line);
                 var setName = element.FindPropertyRelative("targetBlendSetName");
-                VAPEditorGUI.StringField(r, setName);
+                VAPEditorGUI.StringField(rect, setName);
                 if (SetProblem(setName.stringValue) is string problem) {
-                    VAPEditorGUI.WarningIcon(r, problem);
+                    VAPEditorGUI.WarningIcon(rect, problem);
                 }
             } else {
                 var mode = element.FindPropertyRelative("targetMode");
                 int at = System.Array.IndexOf(BlendshapeModes, mode.intValue);
-                var r = new Rect(g.row.x, g.mode.y, g.mode.xMax - g.row.x, Line);
-                int next = EditorGUI.Popup(r, Mathf.Max(0, at), BlendshapeModeNames);
+                var rect = new Rect(header.row.x, header.mode.y, header.mode.xMax - header.row.x, Line);
+                int next = EditorGUI.Popup(rect, Mathf.Max(0, at), BlendshapeModeNames);
                 if (next != at) {
                     mode.intValue = BlendshapeModes[next];
                 }
 
                 const float searchWidth = 22f;
                 var nameProp = element.FindPropertyRelative("targetBlendshapeName");
-                var field = new Rect(g.mode.xMax + 4f, g.mode.y, stripEnd - g.mode.xMax - 6f - searchWidth, Line);
+                var field = new Rect(header.mode.xMax + 4f, header.mode.y, stripEnd - header.mode.xMax - 6f - searchWidth, Line);
                 VAPEditorGUI.StringField(field, nameProp);
                 if (BlendshapeProblem(nameProp.stringValue) is string problem) {
                     VAPEditorGUI.WarningIcon(field, problem);
                 }
 
-                SearchButton(new Rect(field.xMax + 2f, g.mode.y, searchWidth, Line), SearchContent, Descriptor, nameProp);
+                SearchButton(new Rect(field.xMax + 2f, header.mode.y, searchWidth, Line), SearchContent, Descriptor, nameProp);
             }
         }
 
@@ -490,25 +490,25 @@ namespace VAP.Editor {
             }
             trackingList = new ReorderableList(serializedObject, list, true, true, true, true) {
                 drawHeaderCallback = rect => EditorGUI.LabelField(rect, TrackingListLabel),
-                elementHeightCallback = i => {
-                    var behavior = trackingList.serializedProperty.GetArrayElementAtIndex(i).FindPropertyRelative("behavior");
+                elementHeightCallback = index => {
+                    var behavior = trackingList.serializedProperty.GetArrayElementAtIndex(index).FindPropertyRelative("behavior");
                     behavior.isExpanded = true;
-                    var entry = trackingList.serializedProperty.GetArrayElementAtIndex(i);
+                    var entry = trackingList.serializedProperty.GetArrayElementAtIndex(index);
                     return ElementHeight(behavior, InsertHeightFor(entry)) + 4f;
                 },
-                drawElementCallback = (rect, i, active, focused) => {
+                drawElementCallback = (rect, index, active, focused) => {
                     rect.y += 2f;
                     rect.height -= 4f;
-                    if (ContextMenu(rect, trackingList, i, trackingList.serializedProperty, i, false)) {
+                    if (ContextMenu(rect, trackingList, index, trackingList.serializedProperty, index, false)) {
                         return;
                     }
 
-                    DrawTrackingEntry(rect, trackingList.serializedProperty, i);
+                    DrawTrackingEntry(rect, trackingList.serializedProperty, index);
                 },
-                onAddCallback = l => {
-                    var p = l.serializedProperty;
-                    p.arraySize++;
-                    var element = p.GetArrayElementAtIndex(p.arraySize - 1);
+                onAddCallback = reorderable => {
+                    var property = reorderable.serializedProperty;
+                    property.arraySize++;
+                    var element = property.GetArrayElementAtIndex(property.arraySize - 1);
                     element.boxedValue = new VAPParameterBehaviors.TrackingKeyBehavior();
                     var found = sets.Value;
                     if (SharedSet == null && found.Count == 1) {
@@ -542,8 +542,8 @@ namespace VAP.Editor {
             var setProp = entry.FindPropertyRelative("blendshapesSet");
 
             float sdkWidth = rect.width;
-            var g = HeaderGeometry(rect, sdkWidth, 0f);
-            var full = g;
+            var header = HeaderGeometry(rect, sdkWidth, 0f);
+            var full = header;
 
             if (!behavior.isExpanded) {
                 behavior.isExpanded = true;
@@ -551,25 +551,25 @@ namespace VAP.Editor {
 
             float insertH = InsertHeightFor(entry);
             var insert = new Rect(rect.x, rect.y + HeaderHeight, sdkWidth, insertH);
-            DrawSdk(rect, behavior, sdkWidth, sdkWidth, g.row.x, g.targetXMax, insertH, insert, null, () =>
-                DrawTrackingControls(rect, array, index, g, full, insert, keyProp, modeProp, setProp));
+            DrawSdk(rect, behavior, sdkWidth, sdkWidth, header.row.x, header.targetXMax, insertH, insert, null, () =>
+                DrawTrackingControls(rect, array, index, header, full, insert, keyProp, modeProp, setProp));
         }
 
-        void DrawTrackingControls(Rect rect, SerializedProperty array, int index, Header g, Header full, Rect insert,
+        void DrawTrackingControls(Rect rect, SerializedProperty array, int index, Header header, Header full, Rect insert,
             SerializedProperty keyProp, SerializedProperty modeProp, SerializedProperty setProp) {
-            var modeRect = new Rect(g.row.x, g.mode.y, g.mode.xMax - g.row.x, Line);
+            var modeRect = new Rect(header.row.x, header.mode.y, header.mode.xMax - header.row.x, Line);
             int limit = modeProp.intValue == ModeLimitMin ? 1 : 0;
             int pickedLimit = EditorGUI.Popup(modeRect, limit, LimitModeNames);
             if (pickedLimit != limit) {
                 modeProp.intValue = pickedLimit == 1 ? ModeLimitMin : ModeLimitMax;
             }
 
-            var keyRect = new Rect(modeRect.xMax + 4f, modeRect.y, g.targetXMax - modeRect.xMax - 4f, Line);
+            var keyRect = new Rect(modeRect.xMax + 4f, modeRect.y, header.targetXMax - modeRect.xMax - 4f, Line);
             var keys = TrackingKeyGroups.Resolve(keyProp.stringValue);
             string itemSet = ItemSet(setProp);
             var keyLabel = string.IsNullOrEmpty(keyProp.stringValue) ? KeyPrompt
                 : new GUIContent(keys != null && keys.Length > 1 ? $"{keyProp.stringValue}  ({keys.Length} keys)" : keyProp.stringValue,
-                    keys == null ? "Unknown tracking key." : string.Join("\n", keys.Select(k => TrackingKeyGroups.Keys[k])));
+                    keys == null ? "Unknown tracking key." : string.Join("\n", keys.Select(keyIndex => TrackingKeyGroups.Keys[keyIndex])));
             if (EditorGUI.DropdownButton(keyRect, keyLabel, FocusType.Keyboard)) {
                 TrackingKeyGroups.ShowMenu(keyRect, keyProp.stringValue, VAPEditorGUI.Setter(keyProp));
             }
@@ -614,10 +614,10 @@ namespace VAP.Editor {
         static readonly GUIContent WeightSetLabel = new GUIContent("Blendshapes Set",
             "This Blendshapes Set's weight controls how strongly to apply. Leave empty to always fully apply.");
 
-        static Rect DrawSetRow(float x, float y, float width, GUIContent label, SerializedProperty prop) {
+        static Rect DrawSetRow(float horizontal, float vertical, float width, GUIContent label, SerializedProperty prop) {
             float labelWidth = ItemLabelWidth;
-            EditorGUI.LabelField(new Rect(x + 15f, y, labelWidth - 15f, Line), label);
-            var field = new Rect(x + labelWidth, y, (width - labelWidth) * 0.5f, Line);
+            EditorGUI.LabelField(new Rect(horizontal + 15f, vertical, labelWidth - 15f, Line), label);
+            var field = new Rect(horizontal + labelWidth, vertical, (width - labelWidth) * 0.5f, Line);
             VAPEditorGUI.StringField(field, prop);
             return field;
         }
@@ -659,8 +659,8 @@ namespace VAP.Editor {
 
             var stripBox = new Rect(strip0, rect.y, strip1 - strip0, headerH);
             var rightBox = new Rect(rightEnd, rect.y, rect.xMax - rightEnd, headerH);
-            var e = Event.current;
-            if (e.type == EventType.Repaint) {
+            var currentEvent = Event.current;
+            if (currentEvent.type == EventType.Repaint) {
                 BoxPiece(stripBox, rect, headerH);
                 BoxPiece(rightBox, rect, headerH);
             }
@@ -679,9 +679,9 @@ namespace VAP.Editor {
             float targetH = sdk.isExpanded ? Mathf.Max(0f, warnTop - headerH) : 0f;
             bool hideWeight = sdk.isExpanded && blendshapeMode && !PerBehavior;
             float hiddenH = hideWeight ? Step : 0f;
-            float Shift(float y) => y - (targetH > 0f && y >= warnTop ? targetH : 0f)
-                                      - (warnH > 0f && y >= warnTop + warnH ? warnH : 0f)
-                                      - (hideWeight && y >= inputsTop ? hiddenH : 0f);
+            float Shift(float vertical) => vertical - (targetH > 0f && vertical >= warnTop ? targetH : 0f)
+                                      - (warnH > 0f && vertical >= warnTop + warnH ? warnH : 0f)
+                                      - (hideWeight && vertical >= inputsTop ? hiddenH : 0f);
             var warnRow = new Rect(rect.x, rect.y + insertH + sdkH - 5f + extra - targetH - hiddenH - warnH,
                 sdkWidth, warnH - EditorGUIUtility.standardVerticalSpacing);
             lastWidth = sdkWidth;
@@ -719,9 +719,9 @@ namespace VAP.Editor {
                 owned.Add(warnRow);
             }
 
-            if ((e.type == EventType.MouseDown || e.type == EventType.MouseUp || e.type == EventType.ContextClick)
-                && owned.Any(r => r.Contains(e.mousePosition))) {
-                e.Use();
+            if ((currentEvent.type == EventType.MouseDown || currentEvent.type == EventType.MouseUp || currentEvent.type == EventType.ContextClick)
+                && owned.Any(ownedRect => ownedRect.Contains(currentEvent.mousePosition))) {
+                currentEvent.Use();
             }
 
             int size = array?.arraySize ?? -1;
@@ -747,7 +747,7 @@ namespace VAP.Editor {
 
             if (sdk.isExpanded && bodyEnd > headerH) {
                 float top = rect.y + insertH;
-                var cuts = new List<(float a, float b)>();
+                var cuts = new List<(float start, float end)>();
                 if (weightTop > headerH) {
                     cuts.Add((weightTop, weightTop + Step));
                 }
@@ -760,11 +760,11 @@ namespace VAP.Editor {
                     cuts.Add((headerH, warnTop));
                 }
 
-                cuts.Sort((x, y) => x.a.CompareTo(y.a));
+                cuts.Sort((first, second) => first.start.CompareTo(second.start));
                 float from = headerH;
                 cuts.Add((bodyEnd, bodyEnd));
                 foreach (var cut in cuts) {
-                    float to = Mathf.Min(cut.a, bodyEnd);
+                    float to = Mathf.Min(cut.start, bodyEnd);
                     if (to > from) {
                         float shift = Shift(from) - from;
                         Piece(new Rect(rect.x, top + from + shift, sdkWidth, to - from),
@@ -773,9 +773,9 @@ namespace VAP.Editor {
                             return;
                         }
                     }
-                    from = Mathf.Max(from, cut.b);
+                    from = Mathf.Max(from, cut.end);
                 }
-                if (warnH > 0f && e.type == EventType.Repaint) {
+                if (warnH > 0f && currentEvent.type == EventType.Repaint) {
                     EditorGUI.HelpBox(warnRow, warnText, MessageType.Warning);
                 }
             }
@@ -786,18 +786,18 @@ namespace VAP.Editor {
                 return;
             }
 
-            var e = Event.current;
-            bool mouse = e.isMouse || e.type == EventType.ContextClick;
-            var saved = e.mousePosition;
+            var currentEvent = Event.current;
+            bool mouse = currentEvent.isMouse || currentEvent.type == EventType.ContextClick;
+            var saved = currentEvent.mousePosition;
             if (mouse && !clip.Contains(saved)) {
-                e.mousePosition = new Vector2(-100000f, -100000f);
+                currentEvent.mousePosition = new Vector2(-100000f, -100000f);
             }
 
             GUI.BeginClip(clip);
             EditorGUI.PropertyField(new Rect(origin.x - clip.x, origin.y - clip.y, width, height), sdk, GUIContent.none, true);
             GUI.EndClip();
             if (mouse) {
-                e.mousePosition = saved;
+                currentEvent.mousePosition = saved;
             }
         }
 
@@ -808,7 +808,7 @@ namespace VAP.Editor {
             if (!inputWarningLooked) {
                 inputWarningLooked = true;
                 var type = typeof(FaceTrackingClipboard).Assembly.GetTypes()
-                    .FirstOrDefault(t => t.Name == "FaceTrackingMappingValidator");
+                    .FirstOrDefault(candidate => candidate.Name == "FaceTrackingMappingValidator");
                 inputWarningMethod = type?.GetMethod("GetParameterBehaviorInputWarning",
                     System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic,
                     null, new[] { typeof(bool), typeof(string), typeof(int) }, null);
@@ -896,11 +896,11 @@ namespace VAP.Editor {
             EditorGUI.LabelField(labelRect, ExpressionLabel);
 
             string controlName = "VAP.Expression." + expression.propertyPath;
-            var e = Event.current;
-            if (e.type == EventType.KeyDown && GUI.GetNameOfFocusedControl() == controlName
-                && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.character == '\n' || e.character == '\r')) {
-                e.Use();
-                if (e.keyCode != KeyCode.None) {
+            var currentEvent = Event.current;
+            if (currentEvent.type == EventType.KeyDown && GUI.GetNameOfFocusedControl() == controlName
+                && (currentEvent.keyCode == KeyCode.Return || currentEvent.keyCode == KeyCode.KeypadEnter || currentEvent.character == '\n' || currentEvent.character == '\r')) {
+                currentEvent.Use();
+                if (currentEvent.keyCode != KeyCode.None) {
                     GUI.FocusControl(null);
                 }
             }
@@ -921,9 +921,9 @@ namespace VAP.Editor {
             }
             int first = list.arraySize;
             list.arraySize += parsed.Count;
-            for (int i = 0; i < parsed.Count; i++) {
-                var element = list.GetArrayElementAtIndex(first + i);
-                element.boxedValue = parsed[i];
+            for (int index = 0; index < parsed.Count; index++) {
+                var element = list.GetArrayElementAtIndex(first + index);
+                element.boxedValue = parsed[index];
                 element.isExpanded = true;
             }
             list.isExpanded = true;

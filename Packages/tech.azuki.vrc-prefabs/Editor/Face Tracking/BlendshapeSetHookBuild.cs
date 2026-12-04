@@ -54,10 +54,10 @@ namespace VAP.Editor {
             using var descriptorSo = new SerializedObject(descriptor);
             var sets = descriptorSo.FindProperty("faceTrackingBlendshapesSetList");
             SerializedProperty targetSet = null;
-            for (int i = 0; sets != null && i < sets.arraySize; i++) {
-                var s = sets.GetArrayElementAtIndex(i);
-                if (s.FindPropertyRelative("setName").stringValue == target) {
-                    targetSet = s;
+            for (int index = 0; sets != null && index < sets.arraySize; index++) {
+                var property = sets.GetArrayElementAtIndex(index);
+                if (property.FindPropertyRelative("setName").stringValue == target) {
+                    targetSet = property;
                     break;
                 }
             }
@@ -89,10 +89,10 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                int n = Math.Min(from.arraySize, to.arraySize);
-                for (int i = 0; i < n; i++) {
-                    string src = from.GetArrayElementAtIndex(i).stringValue;
-                    var toName = to.GetArrayElementAtIndex(i);
+                int count = Math.Min(from.arraySize, to.arraySize);
+                for (int index = 0; index < count; index++) {
+                    string src = from.GetArrayElementAtIndex(index).stringValue;
+                    var toName = to.GetArrayElementAtIndex(index);
                     string dst = toName.stringValue;
                     if (string.IsNullOrEmpty(src)) {
                         continue;
@@ -158,7 +158,7 @@ namespace VAP.Editor {
         }
 
         internal static List<SkinnedMeshRenderer> HookMeshes(VAPBlendshapeSetHook hook) =>
-            (hook.meshes ?? new SkinnedMeshRenderer[0]).Where(m => m != null && m.sharedMesh != null).Distinct().ToList();
+            (hook.meshes ?? new SkinnedMeshRenderer[0]).Where(renderer => renderer != null && renderer.sharedMesh != null).Distinct().ToList();
 
         internal static string StripFormat(string format, string name) {
             if (string.IsNullOrEmpty(format) || !FaceTrackingDebugSetFiller.Matches(format, name)) {
@@ -182,8 +182,8 @@ namespace VAP.Editor {
             int shapeCount = names.Length;
 
             var groups = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-            for (int i = 0; i < shapeCount; i++) {
-                if (!renames.TryGetValue(names[i], out var dst)) {
+            for (int index = 0; index < shapeCount; index++) {
+                if (!renames.TryGetValue(names[index], out var dst)) {
                     continue;
                 }
 
@@ -191,12 +191,12 @@ namespace VAP.Editor {
                     groups[dst] = list = new List<int>();
                 }
 
-                list.Add(i);
+                list.Add(index);
             }
             var kept = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < shapeCount; i++) {
-                if (!renames.ContainsKey(names[i])) {
-                    kept.Add(names[i]);
+            for (int index = 0; index < shapeCount; index++) {
+                if (!renames.ContainsKey(names[index])) {
+                    kept.Add(names[index]);
                 }
             }
 
@@ -206,7 +206,7 @@ namespace VAP.Editor {
                 }
 
                 warnings.Add($"{smr.name} already has a blendshape named {dst}, so " +
-                             string.Join(", ", groups[dst].Select(i => names[i])) + " kept their names");
+                             string.Join(", ", groups[dst].Select(index => names[index])) + " kept their names");
                 groups.Remove(dst);
             }
             if (groups.Count == 0) {
@@ -214,9 +214,9 @@ namespace VAP.Editor {
             }
 
             var groupOf = new Dictionary<int, string>();
-            foreach (var g in groups) {
-                foreach (int i in g.Value) {
-                    groupOf[i] = g.Key;
+            foreach (var pair in groups) {
+                foreach (int index in pair.Value) {
+                    groupOf[index] = pair.Key;
                 }
             }
 
@@ -228,36 +228,36 @@ namespace VAP.Editor {
             var dn = new Vector3[vertexCount];
             var dt = new Vector3[vertexCount];
             var oldWeights = new float[shapeCount];
-            for (int i = 0; i < shapeCount; i++) {
-                oldWeights[i] = smr.GetBlendShapeWeight(i);
+            for (int index = 0; index < shapeCount; index++) {
+                oldWeights[index] = smr.GetBlendShapeWeight(index);
             }
 
             var newWeights = new List<float>();
             int count = 0;
-            for (int i = 0; i < shapeCount; i++) {
-                if (!groupOf.TryGetValue(i, out var dst)) {
-                    CopyFrames(mesh, i, copy, names[i], dv, dn, dt);
-                    newWeights.Add(oldWeights[i]);
+            for (int index = 0; index < shapeCount; index++) {
+                if (!groupOf.TryGetValue(index, out var dst)) {
+                    CopyFrames(mesh, index, copy, names[index], dv, dn, dt);
+                    newWeights.Add(oldWeights[index]);
                     continue;
                 }
                 var members = groups[dst];
-                if (members[0] != i) {
+                if (members[0] != index) {
                     continue;
                 }
 
                 if (members.Count == 1) {
-                    CopyFrames(mesh, i, copy, dst, dv, dn, dt);
+                    CopyFrames(mesh, index, copy, dst, dv, dn, dt);
                 } else {
                     MergeFrames(mesh, members, copy, dst);
                 }
 
-                newWeights.Add(members.Max(m => oldWeights[m]));
+                newWeights.Add(members.Max(middle => oldWeights[middle]));
                 count += members.Count;
             }
             saveAsset?.Invoke(copy);
             smr.sharedMesh = copy;
-            for (int i = 0; i < newWeights.Count; i++) {
-                smr.SetBlendShapeWeight(i, newWeights[i]);
+            for (int index = 0; index < newWeights.Count; index++) {
+                smr.SetBlendShapeWeight(index, newWeights[index]);
             }
 
             return count;
@@ -265,36 +265,36 @@ namespace VAP.Editor {
 
         static void CopyFrames(Mesh mesh, int shape, Mesh copy, string name, Vector3[] dv, Vector3[] dn, Vector3[] dt) {
             int frames = mesh.GetBlendShapeFrameCount(shape);
-            for (int f = 0; f < frames; f++) {
-                mesh.GetBlendShapeFrameVertices(shape, f, dv, dn, dt);
-                copy.AddBlendShapeFrame(name, mesh.GetBlendShapeFrameWeight(shape, f), dv, dn, dt);
+            for (int frame = 0; frame < frames; frame++) {
+                mesh.GetBlendShapeFrameVertices(shape, frame, dv, dn, dt);
+                copy.AddBlendShapeFrame(name, mesh.GetBlendShapeFrameWeight(shape, frame), dv, dn, dt);
             }
         }
 
         static void MergeFrames(Mesh mesh, List<int> shapes, Mesh copy, string name) {
-            int n = mesh.vertexCount;
-            var dv = new Vector3[n];
-            var dn = new Vector3[n];
-            var dt = new Vector3[n];
+            int count = mesh.vertexCount;
+            var dv = new Vector3[count];
+            var dn = new Vector3[count];
+            var dt = new Vector3[count];
             int frames = mesh.GetBlendShapeFrameCount(shapes[0]);
-            bool sameFrames = shapes.All(s => mesh.GetBlendShapeFrameCount(s) == frames) &&
-                              Enumerable.Range(0, frames).All(f => shapes.All(s =>
-                                  Mathf.Approximately(mesh.GetBlendShapeFrameWeight(s, f), mesh.GetBlendShapeFrameWeight(shapes[0], f))));
+            bool sameFrames = shapes.All(step => mesh.GetBlendShapeFrameCount(step) == frames) &&
+                              Enumerable.Range(0, frames).All(frame => shapes.All(step =>
+                                  Mathf.Approximately(mesh.GetBlendShapeFrameWeight(step, frame), mesh.GetBlendShapeFrameWeight(shapes[0], frame))));
             int outFrames = sameFrames ? frames : 1;
-            for (int f = 0; f < outFrames; f++) {
-                var sv = new Vector3[n];
-                var sn = new Vector3[n];
-                var st = new Vector3[n];
-                foreach (int s in shapes) {
-                    int frame = sameFrames ? f : mesh.GetBlendShapeFrameCount(s) - 1;
-                    mesh.GetBlendShapeFrameVertices(s, frame, dv, dn, dt);
-                    for (int v = 0; v < n; v++) {
-                        sv[v] += dv[v];
-                        sn[v] += dn[v];
-                        st[v] += dt[v];
+            for (int frameIndex = 0; frameIndex < outFrames; frameIndex++) {
+                var sv = new Vector3[count];
+                var sn = new Vector3[count];
+                var st = new Vector3[count];
+                foreach (int step in shapes) {
+                    int frame = sameFrames ? frameIndex : mesh.GetBlendShapeFrameCount(step) - 1;
+                    mesh.GetBlendShapeFrameVertices(step, frame, dv, dn, dt);
+                    for (int value = 0; value < count; value++) {
+                        sv[value] += dv[value];
+                        sn[value] += dn[value];
+                        st[value] += dt[value];
                     }
                 }
-                float weight = sameFrames ? mesh.GetBlendShapeFrameWeight(shapes[0], f) : 100f;
+                float weight = sameFrames ? mesh.GetBlendShapeFrameWeight(shapes[0], frameIndex) : 100f;
                 copy.AddBlendShapeFrame(name, weight, sv, sn, st);
             }
         }
@@ -306,8 +306,8 @@ namespace VAP.Editor {
             }
 
             var present = new HashSet<Object>();
-            for (int i = 0; i < list.arraySize; i++) {
-                present.Add(list.GetArrayElementAtIndex(i).objectReferenceValue);
+            for (int index = 0; index < list.arraySize; index++) {
+                present.Add(list.GetArrayElementAtIndex(index).objectReferenceValue);
             }
 
             foreach (var smr in add) {
@@ -335,7 +335,7 @@ namespace VAP.Editor {
             InPhase(BuildPhase.Transforming)
                 .AfterPlugin("tech.azuki.vrc-prefabs.face-tracking-debug")
                 .Run("Hook blendshapes onto Blendshapes Sets",
-                    ctx => BlendshapeSetHookBuild.Process(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
+                    ctx => BlendshapeSetHookBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
         }
     }
 #endif

@@ -26,13 +26,13 @@ namespace VAP {
             set => wrapped = value;
         }
 
-        public override List<VRCExpressionsMenu> RootMenus() => menus.Where(m => m != null).Distinct().ToList();
+        public override List<VRCExpressionsMenu> RootMenus() => menus.Where(menu => menu != null).Distinct().ToList();
 
-        public override List<VRCExpressionParameters> ParameterAssets() => parameterFiles.Where(p => p != null).Distinct().ToList();
+        public override List<VRCExpressionParameters> ParameterAssets() => parameterFiles.Where(parameters => parameters != null).Distinct().ToList();
 
         public override string RootPath(VRCExpressionsMenu root) {
-            int i = menus.IndexOf(root);
-            string prefix = i >= 0 && i < menuPrefixes.Count ? menuPrefixes[i] : null;
+            int index = menus.IndexOf(root);
+            string prefix = index >= 0 && index < menuPrefixes.Count ? menuPrefixes[index] : null;
             if (string.IsNullOrWhiteSpace(prefix)) {
                 return null;
             }

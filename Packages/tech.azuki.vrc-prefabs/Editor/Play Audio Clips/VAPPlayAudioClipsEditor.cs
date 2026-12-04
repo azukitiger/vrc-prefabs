@@ -23,8 +23,8 @@ namespace VAP.Editor {
             root.Add(new HelpBox("Play Audio Clips is now a section of the VRC Avatar Descriptor Enhancements and VRCFury Full Controller components. Move these clips there.", HelpBoxMessageType.Warning));
             var controller = new ObjectField(ControllerLabel.text) { bindingPath = nameof(VAPPlayAudioClips.controller), objectType = typeof(RuntimeAnimatorController), allowSceneObjects = false, tooltip = ControllerLabel.tooltip };
             controller.AddToClassList(ObjectField.alignedFieldUssClassName);
-            controller.RegisterValueChangedCallback(e => {
-                if (e.previousValue == e.newValue || e.target != controller) {
+            controller.RegisterValueChangedCallback(change => {
+                if (change.previousValue == change.newValue || change.target != controller) {
                     return;
                 }
                 serializedObject.Update();

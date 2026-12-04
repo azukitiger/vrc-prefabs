@@ -14,7 +14,7 @@ namespace VAP.Editor {
 
         internal static Component AddFullController(GameObject owner, Type vfType, Type feature, IEnumerable<string> globals,
             params (RuntimeAnimatorController controller, VRCAvatarDescriptor.AnimLayerType type)[] controllers) {
-            var list = controllers.Where(x => x.controller != null).ToList();
+            var list = controllers.Where(item => item.controller != null).ToList();
             var names = globals.ToList();
             var vf = owner.AddComponent(vfType);
             using var so = new SerializedObject(vf);
@@ -24,15 +24,15 @@ namespace VAP.Editor {
             var content = so.FindProperty("content");
             var array = content.FindPropertyRelative("controllers");
             array.arraySize = list.Count;
-            for (int i = 0; i < list.Count; i++) {
-                var entry = array.GetArrayElementAtIndex(i);
-                entry.FindPropertyRelative("controller.objRef").objectReferenceValue = list[i].controller;
-                entry.FindPropertyRelative("type").intValue = (int)list[i].type;
+            for (int index = 0; index < list.Count; index++) {
+                var entry = array.GetArrayElementAtIndex(index);
+                entry.FindPropertyRelative("controller.objRef").objectReferenceValue = list[index].controller;
+                entry.FindPropertyRelative("type").intValue = (int)list[index].type;
             }
             var globalParams = content.FindPropertyRelative("globalParams");
             globalParams.arraySize = names.Count;
-            for (int i = 0; i < names.Count; i++) {
-                globalParams.GetArrayElementAtIndex(i).stringValue = names[i];
+            for (int index = 0; index < names.Count; index++) {
+                globalParams.GetArrayElementAtIndex(index).stringValue = names[index];
             }
             so.ApplyModifiedPropertiesWithoutUndo();
             return vf;
@@ -46,31 +46,31 @@ namespace VAP.Editor {
             }
             bool changed = false;
             var prms = content.FindPropertyRelative("prms");
-            for (int i = 0; prms != null && i < prms.arraySize; i++) {
-                var objRef = prms.GetArrayElementAtIndex(i).FindPropertyRelative("parameters.objRef");
+            for (int index = 0; prms != null && index < prms.arraySize; index++) {
+                var objRef = prms.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.objRef");
                 if (!(objRef?.objectReferenceValue is VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters asset) || asset.parameters == null ||
-                    !asset.parameters.Any(p => p != null && names.ContainsKey(p.name))) {
+                    !asset.parameters.Any(parameter => parameter != null && names.ContainsKey(parameter.name))) {
                     continue;
                 }
                 var copy = Object.Instantiate(asset);
                 copy.name = asset.name;
-                foreach (var p in copy.parameters.Where(p => p != null && names.ContainsKey(p.name))) {
-                    p.name = names[p.name];
+                foreach (var parameter in copy.parameters.Where(expressionParameter => expressionParameter != null && names.ContainsKey(expressionParameter.name))) {
+                    parameter.name = names[parameter.name];
                 }
                 saveAsset?.Invoke(copy);
                 objRef.objectReferenceValue = copy;
-                ClearId(prms.GetArrayElementAtIndex(i).FindPropertyRelative("parameters.id"));
+                ClearId(prms.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.id"));
                 changed = true;
             }
             var menus = content.FindPropertyRelative("menus");
             var done = new Dictionary<VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu, VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu>();
-            for (int i = 0; menus != null && i < menus.arraySize; i++) {
-                var objRef = menus.GetArrayElementAtIndex(i).FindPropertyRelative("menu.objRef");
+            for (int index = 0; menus != null && index < menus.arraySize; index++) {
+                var objRef = menus.GetArrayElementAtIndex(index).FindPropertyRelative("menu.objRef");
                 if (!(objRef?.objectReferenceValue is VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu menu) || !Uses(menu, names, new HashSet<Object>())) {
                     continue;
                 }
                 objRef.objectReferenceValue = RenameMenu(menu, names, done, saveAsset);
-                ClearId(menus.GetArrayElementAtIndex(i).FindPropertyRelative("menu.id"));
+                ClearId(menus.GetArrayElementAtIndex(index).FindPropertyRelative("menu.id"));
                 changed = true;
             }
             if (changed) {
@@ -88,9 +88,9 @@ namespace VAP.Editor {
             if (menu == null || !seen.Add(menu) || menu.controls == null) {
                 return false;
             }
-            return menu.controls.Any(c => c != null && (names.ContainsKey(c.parameter?.name ?? "") ||
-                (c.subParameters ?? Array.Empty<VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control.Parameter>()).Any(p => names.ContainsKey(p?.name ?? "")) ||
-                Uses(c.subMenu, names, seen)));
+            return menu.controls.Any(control => control != null && (names.ContainsKey(control.parameter?.name ?? "") ||
+                (control.subParameters ?? Array.Empty<VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control.Parameter>()).Any(parameter => names.ContainsKey(parameter?.name ?? "")) ||
+                Uses(control.subMenu, names, seen)));
         }
 
         static VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu RenameMenu(VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu menu, IReadOnlyDictionary<string, string> names,
@@ -104,15 +104,15 @@ namespace VAP.Editor {
             var copy = Object.Instantiate(menu);
             copy.name = menu.name;
             done[menu] = copy;
-            foreach (var c in copy.controls.Where(c => c != null)) {
-                if (c.parameter != null && names.TryGetValue(c.parameter.name ?? "", out string to)) {
-                    c.parameter = new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control.Parameter { name = to };
+            foreach (var control in copy.controls.Where(menuControl => menuControl != null)) {
+                if (control.parameter != null && names.TryGetValue(control.parameter.name ?? "", out string to)) {
+                    control.parameter = new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control.Parameter { name = to };
                 }
-                if (c.subParameters != null) {
-                    c.subParameters = c.subParameters.Select(p => p != null && names.TryGetValue(p.name ?? "", out string sub)
-                        ? new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control.Parameter { name = sub } : p).ToArray();
+                if (control.subParameters != null) {
+                    control.subParameters = control.subParameters.Select(parameter => parameter != null && names.TryGetValue(parameter.name ?? "", out string sub)
+                        ? new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control.Parameter { name = sub } : parameter).ToArray();
                 }
-                c.subMenu = RenameMenu(c.subMenu, names, done, saveAsset);
+                control.subMenu = RenameMenu(control.subMenu, names, done, saveAsset);
             }
             saveAsset?.Invoke(copy);
             return copy;
@@ -126,8 +126,8 @@ namespace VAP.Editor {
             }
 
             var existing = new HashSet<string>();
-            for (int i = 0; i < globals.arraySize; i++) {
-                existing.Add(globals.GetArrayElementAtIndex(i).stringValue);
+            for (int index = 0; index < globals.arraySize; index++) {
+                existing.Add(globals.GetArrayElementAtIndex(index).stringValue);
             }
 
             if (existing.Contains("*")) {
@@ -185,13 +185,13 @@ namespace VAP.Editor {
             }
         }
 
-        internal static void SwapMotions(Object o, Func<Motion, Motion> swap) {
-            if (o is AnimatorState state) {
+        internal static void SwapMotions(Object asset, Func<Motion, Motion> swap) {
+            if (asset is AnimatorState state) {
                 state.motion = swap(state.motion);
-            } else if (o is BlendTree tree) {
-                tree.children = tree.children.Select(c => {
-                    c.motion = swap(c.motion);
-                    return c;
+            } else if (asset is BlendTree tree) {
+                tree.children = tree.children.Select(child => {
+                    child.motion = swap(child.motion);
+                    return child;
                 }).ToArray();
             }
         }
@@ -202,9 +202,9 @@ namespace VAP.Editor {
 
             using var so = new SerializedObject(vf);
             var controllers = so.FindProperty("content.controllers");
-            for (int i = 0; i < (controllers?.arraySize ?? 0); i++) {
-                if (controllers.GetArrayElementAtIndex(i).FindPropertyRelative("controller.objRef")?.objectReferenceValue is AnimatorController c) {
-                    yield return c;
+            for (int index = 0; index < (controllers?.arraySize ?? 0); index++) {
+                if (controllers.GetArrayElementAtIndex(index).FindPropertyRelative("controller.objRef")?.objectReferenceValue is AnimatorController controller) {
+                    yield return controller;
                 }
             }
         }
@@ -216,9 +216,9 @@ namespace VAP.Editor {
 
             return (descriptor.baseAnimationLayers ?? Array.Empty<VRCAvatarDescriptor.CustomAnimLayer>())
                 .Concat(descriptor.specialAnimationLayers ?? Array.Empty<VRCAvatarDescriptor.CustomAnimLayer>())
-                .Where(l => !l.isDefault)
-                .Select(l => l.animatorController as AnimatorController)
-                .Where(c => c != null)
+                .Where(layer => !layer.isDefault)
+                .Select(layer => layer.animatorController as AnimatorController)
+                .Where(controller => controller != null)
                 .Distinct();
         }
 
@@ -234,8 +234,8 @@ namespace VAP.Editor {
             }
 
             bool changed = false;
-            for (int i = 0; i < controllers.arraySize; i++) {
-                var wrapper = controllers.GetArrayElementAtIndex(i).FindPropertyRelative("controller");
+            for (int index = 0; index < controllers.arraySize; index++) {
+                var wrapper = controllers.GetArrayElementAtIndex(index).FindPropertyRelative("controller");
                 var objRef = wrapper?.FindPropertyRelative("objRef");
                 if (!(objRef?.objectReferenceValue is AnimatorController controller) || !(swap(controller) is AnimatorController copy)) {
                     continue;
@@ -265,8 +265,8 @@ namespace VAP.Editor {
                     return null;
                 }
 
-                for (int i = 0; i < layers.Length; i++) {
-                    if (layers[i].isDefault || !(layers[i].animatorController is AnimatorController controller)) {
+                for (int index = 0; index < layers.Length; index++) {
+                    if (layers[index].isDefault || !(layers[index].animatorController is AnimatorController controller)) {
                         continue;
                     }
 
@@ -275,7 +275,7 @@ namespace VAP.Editor {
                     }
 
                     if (copy != null) {
-                        layers[i].animatorController = copy;
+                        layers[index].animatorController = copy;
                     }
                 }
                 return layers;
@@ -285,30 +285,30 @@ namespace VAP.Editor {
         }
 
         internal static AnimatorController Rename(AnimatorController source, IReadOnlyDictionary<string, string> names, Action<Object> saveAsset) {
-            if (source == null || names.Count == 0 || !source.parameters.Any(p => names.ContainsKey(p.name))) {
+            if (source == null || names.Count == 0 || !source.parameters.Any(parameter => names.ContainsKey(parameter.name))) {
                 return null;
             }
 
             var map = new Dictionary<Object, Object>();
             var copy = Clone(source, map);
             var parameters = copy.parameters;
-            foreach (var p in parameters) {
-                if (names.TryGetValue(p.name, out string to)) {
-                    p.name = to;
+            foreach (var parameter in parameters) {
+                if (names.TryGetValue(parameter.name, out string to)) {
+                    parameter.name = to;
                 }
             }
 
-            copy.parameters = parameters.GroupBy(p => p.name).Select(g => g.First()).ToArray();
-            foreach (var o in map.Values.ToList()) {
-                if (o is AnimatorController) {
+            copy.parameters = parameters.GroupBy(parameter => parameter.name).Select(group => group.First()).ToArray();
+            foreach (var asset in map.Values.ToList()) {
+                if (asset is AnimatorController) {
                     continue;
                 }
 
-                RenameStrings(o, names);
-                SwapMotions(o, m => RenameClip(m, names, map));
+                RenameStrings(asset, names);
+                SwapMotions(asset, motion => RenameClip(motion, names, map));
             }
-            foreach (var o in map.Values) {
-                saveAsset?.Invoke(o);
+            foreach (var asset in map.Values) {
+                saveAsset?.Invoke(asset);
             }
 
             return copy;
@@ -316,8 +316,8 @@ namespace VAP.Editor {
 
         static readonly HashSet<string> KeepStrings = new HashSet<string> { "m_Name", "m_Tag" };
 
-        static void RenameStrings(Object o, IReadOnlyDictionary<string, string> names) {
-            using var so = new SerializedObject(o);
+        static void RenameStrings(Object asset, IReadOnlyDictionary<string, string> names) {
+            using var so = new SerializedObject(asset);
             var it = so.GetIterator();
             bool changed = false;
             bool enter = true;
@@ -343,17 +343,17 @@ namespace VAP.Editor {
             }
 
             var bindings = AnimationUtility.GetCurveBindings(clip)
-                .Where(b => b.type == typeof(Animator) && b.path == "" && names.ContainsKey(b.propertyName)).ToList();
+                .Where(binding => binding.type == typeof(Animator) && binding.path == "" && names.ContainsKey(binding.propertyName)).ToList();
             if (bindings.Count == 0) {
                 return clip;
             }
 
             var copy = Object.Instantiate(clip);
             copy.name = clip.name;
-            foreach (var b in bindings) {
-                var curve = AnimationUtility.GetEditorCurve(copy, b);
-                AnimationUtility.SetEditorCurve(copy, b, null);
-                AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), names[b.propertyName]), curve);
+            foreach (var binding in bindings) {
+                var curve = AnimationUtility.GetEditorCurve(copy, binding);
+                AnimationUtility.SetEditorCurve(copy, binding, null);
+                AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), names[binding.propertyName]), curve);
             }
             map[clip] = copy;
             return copy;
@@ -372,16 +372,16 @@ namespace VAP.Editor {
 
             foreach (var pair in map.ToList()) {
                 if (pair.Value is AnimatorState state) {
-                    state.transitions = ((AnimatorState)pair.Key).transitions.Select(t => CloneTransition(t, map)).ToArray();
+                    state.transitions = ((AnimatorState)pair.Key).transitions.Select(transition => CloneTransition(transition, map)).ToArray();
                 } else if (pair.Value is AnimatorStateMachine machine) {
                     var original = (AnimatorStateMachine)pair.Key;
                     machine.defaultState = Mapped(original.defaultState, map);
-                    machine.entryTransitions = original.entryTransitions.Select(t => CloneTransition(t, map)).ToArray();
-                    machine.anyStateTransitions = original.anyStateTransitions.Select(t => CloneTransition(t, map)).ToArray();
+                    machine.entryTransitions = original.entryTransitions.Select(transition => CloneTransition(transition, map)).ToArray();
+                    machine.anyStateTransitions = original.anyStateTransitions.Select(transition => CloneTransition(transition, map)).ToArray();
                     foreach (var child in original.stateMachines) {
                         if (child.stateMachine != null) {
                             machine.SetStateMachineTransitions(Mapped(child.stateMachine, map),
-                                original.GetStateMachineTransitions(child.stateMachine).Select(t => CloneTransition(t, map)).ToArray());
+                                original.GetStateMachineTransitions(child.stateMachine).Select(transition => CloneTransition(transition, map)).ToArray());
                         }
                     }
                 }
@@ -401,8 +401,8 @@ namespace VAP.Editor {
             var copy = Object.Instantiate(source);
             copy.name = source.name;
             map[source] = copy;
-            copy.states = source.states.Select(s => new ChildAnimatorState { position = s.position, state = CloneState(s.state, map) }).ToArray();
-            copy.stateMachines = source.stateMachines.Select(s => new ChildAnimatorStateMachine { position = s.position, stateMachine = CloneMachine(s.stateMachine, map) }).ToArray();
+            copy.states = source.states.Select(child => new ChildAnimatorState { position = child.position, state = CloneState(child.state, map) }).ToArray();
+            copy.stateMachines = source.stateMachines.Select(child => new ChildAnimatorStateMachine { position = child.position, stateMachine = CloneMachine(child.stateMachine, map) }).ToArray();
             copy.behaviours = CloneBehaviours(source.behaviours, map);
             return copy;
         }
@@ -436,18 +436,18 @@ namespace VAP.Editor {
             var copy = Object.Instantiate(source);
             copy.name = source.name;
             map[source] = copy;
-            copy.children = source.children.Select(c => {
-                c.motion = CloneTree(c.motion, map);
-                return c;
+            copy.children = source.children.Select(child => {
+                child.motion = CloneTree(child.motion, map);
+                return child;
             }).ToArray();
             return copy;
         }
 
         static StateMachineBehaviour[] CloneBehaviours(StateMachineBehaviour[] source, Dictionary<Object, Object> map) {
-            return source.Where(b => b != null).Select(b => {
-                var copy = Object.Instantiate(b);
-                copy.name = b.name;
-                map[b] = copy;
+            return source.Where(behaviour => behaviour != null).Select(behaviour => {
+                var copy = Object.Instantiate(behaviour);
+                copy.name = behaviour.name;
+                map[behaviour] = copy;
                 return copy;
             }).ToArray();
         }

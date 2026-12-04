@@ -113,8 +113,8 @@ namespace VAP.Editor {
 
         string Conflict() {
             conflict ??= new Cached<string>(1.0, () => {
-                var c = (VAPFaceTrackingDebug)target;
-                return BlendshapeSetNameCheck.Conflict(c, VAPAvatar.Descriptor(c));
+                var debug = (VAPFaceTrackingDebug)target;
+                return BlendshapeSetNameCheck.Conflict(debug, VAPAvatar.Descriptor(debug));
             });
             return conflict.Value is string text ? text + " Use a different name. The avatar won't build until this is fixed." : null;
         }
@@ -151,12 +151,12 @@ namespace VAP.Editor {
                 lastError = null;
             } catch (ExitGUIException) {
                 throw;
-            } catch (System.Exception e) {
-                if (lastError != e.Message) {
-                    Debug.LogException(e, target);
+            } catch (System.Exception exception) {
+                if (lastError != exception.Message) {
+                    Debug.LogException(exception, target);
                 }
 
-                lastError = e.Message;
+                lastError = exception.Message;
             }
         }
 
@@ -225,8 +225,8 @@ namespace VAP.Editor {
         }
 
         void HandleScrollWheel(Rect clip) {
-            var e = Event.current;
-            if (e.type != EventType.ScrollWheel) {
+            var currentEvent = Event.current;
+            if (currentEvent.type != EventType.ScrollWheel) {
                 return;
             }
 
@@ -236,14 +236,14 @@ namespace VAP.Editor {
             }
 
             var viewport = new Rect(clip.x, clip.y + Step * 4f, clip.width, view);
-            if (!viewport.Contains(e.mousePosition)) {
+            if (!viewport.Contains(currentEvent.mousePosition)) {
                 return;
             }
 
             var scroll = (Vector2)scrollField.GetValue(state);
-            scroll.y = Mathf.Clamp(scroll.y + e.delta.y * 20f, 0f, content - view);
+            scroll.y = Mathf.Clamp(scroll.y + currentEvent.delta.y * 20f, 0f, content - view);
             scrollField.SetValue(state, scroll);
-            e.Use();
+            currentEvent.Use();
         }
 
         static bool Scrollable(object state, out System.Reflection.FieldInfo scrollField, out float content, out float view) {
@@ -258,7 +258,7 @@ namespace VAP.Editor {
             var list = new List<SkinnedMeshRenderer>();
             var descriptor = VAPAvatar.Descriptor(component);
             if (descriptor != null && descriptor.faceTrackingMeshes != null) {
-                list.AddRange(descriptor.faceTrackingMeshes.Where(m => m != null));
+                list.AddRange(descriptor.faceTrackingMeshes.Where(renderer => renderer != null));
             }
 
             string format = FaceTrackingDebugSetFiller.Normalize(component.nameFormat);

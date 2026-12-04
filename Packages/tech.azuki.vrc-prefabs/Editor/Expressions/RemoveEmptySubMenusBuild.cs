@@ -27,8 +27,8 @@ namespace VAP.Editor {
                 Debug.LogWarning(Log + "More than one on the avatar; only one is used.", avatarRoot);
             }
 
-            foreach (var c in all) {
-                Object.DestroyImmediate(c);
+            foreach (var remover in all) {
+                Object.DestroyImmediate(remover);
             }
 
             var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
@@ -40,24 +40,24 @@ namespace VAP.Editor {
             var root = descriptor.expressionsMenu;
             var menus = Reachable(root);
             var full = Full(menus);
-            if (!menus.Exists(m => m.controls.Exists(c => IsSubMenu(c) && !Leads(c, full)))) {
+            if (!menus.Exists(menu => menu.controls.Exists(control => IsSubMenu(control) && !Leads(control, full)))) {
                 Debug.Log(Log + $"Checked {menus.Count} menu(s), none empty.", avatarRoot);
                 return;
             }
 
             var copies = new Dictionary<VRCExpressionsMenu, VRCExpressionsMenu>();
-            foreach (var m in menus) {
-                var copy = Object.Instantiate(m);
-                copy.name = m.name;
-                copies[m] = copy;
+            foreach (var menu in menus) {
+                var copy = Object.Instantiate(menu);
+                copy.name = menu.name;
+                copies[menu] = copy;
                 saveAsset(copy);
             }
             int removed = 0;
             foreach (var copy in copies.Values) {
-                removed += copy.controls.RemoveAll(c => IsSubMenu(c) && !Leads(c, full));
-                foreach (var c in copy.controls) {
-                    if (IsSubMenu(c)) {
-                        c.subMenu = copies[c.subMenu];
+                removed += copy.controls.RemoveAll(control => IsSubMenu(control) && !Leads(control, full));
+                foreach (var control in copy.controls) {
+                    if (IsSubMenu(control)) {
+                        control.subMenu = copies[control.subMenu];
                     }
                 }
             }
@@ -65,19 +65,19 @@ namespace VAP.Editor {
             Debug.Log(Log + $"Checked {menus.Count} menu(s), removed {removed} empty sub menu item(s).", avatarRoot);
         }
 
-        static bool IsSubMenu(VRCExpressionsMenu.Control c) =>
-            c != null && c.type == VRCExpressionsMenu.Control.ControlType.SubMenu;
+        static bool IsSubMenu(VRCExpressionsMenu.Control control) =>
+            control != null && control.type == VRCExpressionsMenu.Control.ControlType.SubMenu;
 
-        static bool Leads(VRCExpressionsMenu.Control c, HashSet<VRCExpressionsMenu> full) =>
-            c.subMenu != null && full.Contains(c.subMenu);
+        static bool Leads(VRCExpressionsMenu.Control control, HashSet<VRCExpressionsMenu> full) =>
+            control.subMenu != null && full.Contains(control.subMenu);
 
         static List<VRCExpressionsMenu> Reachable(VRCExpressionsMenu root) {
             var seen = new HashSet<VRCExpressionsMenu> { root };
             var list = new List<VRCExpressionsMenu> { root };
-            for (int i = 0; i < list.Count; i++) {
-                foreach (var c in list[i].controls) {
-                    if (IsSubMenu(c) && c.subMenu != null && seen.Add(c.subMenu)) {
-                        list.Add(c.subMenu);
+            for (int index = 0; index < list.Count; index++) {
+                foreach (var control in list[index].controls) {
+                    if (IsSubMenu(control) && control.subMenu != null && seen.Add(control.subMenu)) {
+                        list.Add(control.subMenu);
                     }
                 }
             }
@@ -90,13 +90,13 @@ namespace VAP.Editor {
             bool changed = true;
             while (changed) {
                 changed = false;
-                foreach (var m in menus) {
-                    if (full.Contains(m)) {
+                foreach (var menu in menus) {
+                    if (full.Contains(menu)) {
                         continue;
                     }
 
-                    if (m.controls.Exists(c => c != null && (!IsSubMenu(c) || Leads(c, full)))) {
-                        full.Add(m);
+                    if (menu.controls.Exists(control => control != null && (!IsSubMenu(control) || Leads(control, full)))) {
+                        full.Add(menu);
                         changed = true;
                     }
                 }
@@ -113,7 +113,7 @@ namespace VAP.Editor {
         protected override void Configure() {
             InPhase(BuildPhase.Optimizing)
                 .Run("Remove empty sub menus", ctx =>
-                    RemoveEmptySubMenusBuild.Process(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
+                    RemoveEmptySubMenusBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
         }
     }
 #endif

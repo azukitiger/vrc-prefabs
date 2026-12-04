@@ -23,7 +23,7 @@ namespace VAP.Editor {
         PlayAudioClipsGUI Clips => clips ??= new PlayAudioClipsGUI(Serialized, nameof(VAPExpressions.audioClips));
 
         List<AnimatorController> AudioControllers() =>
-            (controllers() ?? Enumerable.Empty<AnimatorController>()).Where(c => c != null).Distinct().Where(c => Clips.Found(c).Count > 0).ToList();
+            (controllers() ?? Enumerable.Empty<AnimatorController>()).Where(controller => controller != null).Distinct().Where(controller => Clips.Found(controller).Count > 0).ToList();
 
         internal VisualElement Build(Func<bool> visible = null) {
             var root = new VisualElement();
@@ -39,7 +39,7 @@ namespace VAP.Editor {
             var audio = new VAPBox(key + ".Audio", "Play Audio Clips", false) { Description = "Sets the clips of every VRC Animator Play Audio behaviour in these animators, without changing the controllers." };
             audio.Body.Add(Clips.Build(() => {
                 var list = AudioControllers();
-                return list.Select(c => (c, list.Count > 1));
+                return list.Select(controller => (controller, list.Count > 1));
             }));
             void Refresh() {
                 bool show = Owner != null && (visible == null || visible());
@@ -55,8 +55,8 @@ namespace VAP.Editor {
                 enabled();
                 frame.SetHeader("Frame Time", null, VRCFuryWrap.Changed(frameTime) || VRCFuryWrap.Changed(Serialized.FindProperty(nameof(VAPExpressions.frameTimeFactors))));
                 factors.Refresh(Owner.frameTimeFactors, Locked);
-                int count = list.Sum(c => Clips.Found(c).Count);
-                audio.SetHeader("Play Audio Clips", count + (count == 1 ? " Play Audio" : " Play Audios"), list.Any(c => Clips.AnyChanged(c, PlayAudioClipsBuild.Prefix(c))));
+                int count = list.Sum(controller => Clips.Found(controller).Count);
+                audio.SetHeader("Play Audio Clips", count + (count == 1 ? " Play Audio" : " Play Audios"), list.Any(controller => Clips.AnyChanged(controller, PlayAudioClipsBuild.Prefix(controller))));
             }
             Refresh();
             VAPUI.Every(root, 500, Refresh);

@@ -13,9 +13,9 @@ namespace VAP.Editor {
             var counted = new HashSet<string>();
             foreach (var asset in component.ParameterAssets()) {
                 if (asset.parameters != null) {
-                    foreach (var p in asset.parameters) {
-                        if (p != null && p.networkSynced && !unsynced.Contains(p.name) && counted.Add(p.name)) {
-                            cost += VAPExpressions.SyncedBits(p);
+                    foreach (var parameter in asset.parameters) {
+                        if (parameter != null && parameter.networkSynced && !unsynced.Contains(parameter.name) && counted.Add(parameter.name)) {
+                            cost += VAPExpressions.SyncedBits(parameter);
                         }
                     }
                 }
@@ -50,21 +50,21 @@ namespace VAP.Editor {
             root.Add(bitsOnly);
             string headerKey = null;
             void Refresh() {
-                var c = component();
-                if (c == null) {
+                var expressions = component();
+                if (expressions == null) {
                     root.style.display = DisplayStyle.None;
                     return;
                 }
                 root.style.display = DisplayStyle.Flex;
-                if (c != current) {
-                    current = c;
-                    section = new SubMenusSection(c);
+                if (expressions != current) {
+                    current = expressions;
+                    section = new SubMenusSection(expressions);
                     body.Clear();
                     body.Add(section.Root);
                     headerKey = null;
                 }
-                string bits = c.ParameterAssets().Count > 0 ? SyncedBits(c, c.UnsyncedParameters()) : null;
-                bool hasMenu = c.RootMenus().Count > 0;
+                string bits = expressions.ParameterAssets().Count > 0 ? SyncedBits(expressions, expressions.UnsyncedParameters()) : null;
+                bool hasMenu = expressions.RootMenus().Count > 0;
                 box.Root.style.display = hasMenu ? DisplayStyle.Flex : DisplayStyle.None;
                 bitsOnly.style.display = !hasMenu && bits != null ? DisplayStyle.Flex : DisplayStyle.None;
                 bitsOnly.text = bits ?? "";

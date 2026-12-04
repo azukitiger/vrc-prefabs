@@ -5,7 +5,7 @@ using System.Text;
 namespace VAP {
     public static class MenuPaths {
         public static string[] Split(string path) =>
-            (path ?? "").Split('/').Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
+            (path ?? "").Split('/').Select(text => text.Trim()).Where(text => text.Length > 0).ToArray();
 
         public static string ValidChars(string path) {
             var text = new StringBuilder();
@@ -32,12 +32,12 @@ namespace VAP {
                 if (common == null) {
                     common = parts.ToList();
                 } else {
-                    int n = 0;
-                    while (n < common.Count && n < parts.Length && common[n] == parts[n]) {
-                        n++;
+                    int count = 0;
+                    while (count < common.Count && count < parts.Length && common[count] == parts[count]) {
+                        count++;
                     }
 
-                    common.RemoveRange(n, common.Count - n);
+                    common.RemoveRange(count, common.Count - count);
                 }
                 if (common.Count == 0) {
                     return "";
@@ -63,12 +63,12 @@ namespace VAP {
             }
 
             var parts = Split(path);
-            int n = Split(common).Length;
-            if (parts.Length < n || !parts.Take(n).SequenceEqual(Split(common))) {
+            int count = Split(common).Length;
+            if (parts.Length < count || !parts.Take(count).SequenceEqual(Split(common))) {
                 return path;
             }
 
-            return string.Join("/", Split(replacement).Concat(parts.Skip(n)));
+            return string.Join("/", Split(replacement).Concat(parts.Skip(count)));
         }
     }
 }

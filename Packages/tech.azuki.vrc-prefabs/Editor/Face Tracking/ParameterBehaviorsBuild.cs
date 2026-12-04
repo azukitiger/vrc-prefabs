@@ -45,18 +45,18 @@ namespace VAP.Editor {
                     added++;
                 }
 
-                var own = new List<(VAPParameterBehaviors c, List<VRCAvatarDescriptor.FaceTrackingParameterBehavior> behaviors)>();
-                foreach (var c in components) {
-                    var behaviors = Behaviors(c, sets, true);
-                    own.Add((c, behaviors));
+                var own = new List<(VAPParameterBehaviors component, List<VRCAvatarDescriptor.FaceTrackingParameterBehavior> behaviors)>();
+                foreach (var component in components) {
+                    var behaviors = Behaviors(component, sets, true);
+                    own.Add((component, behaviors));
                     foreach (var behavior in behaviors) {
                         Add(behavior);
                     }
                 }
 
                 var applied = AppliedBlendshapes(target);
-                foreach (var (c, behaviors) in own.Where(o => o.Item1.generateCorrectives)) {
-                    foreach (var behavior in Correctives(c, sets, ftShapes, applied, Limits(behaviors))) {
+                foreach (var (component, behaviors) in own.Where(owner => owner.component.generateCorrectives)) {
+                    foreach (var behavior in Correctives(component, sets, ftShapes, applied, Limits(behaviors))) {
                         Add(behavior);
                         fromCorrectives++;
                     }
@@ -72,8 +72,8 @@ namespace VAP.Editor {
                 }
             }
 
-            foreach (var c in components) {
-                Object.DestroyImmediate(c);
+            foreach (var behaviors in components) {
+                Object.DestroyImmediate(behaviors);
             }
         }
 
@@ -95,8 +95,8 @@ namespace VAP.Editor {
                     return null;
                 }
 
-                for (int i = 0; i < meshes.arraySize; i++) {
-                    var mesh = (meshes.GetArrayElementAtIndex(i).objectReferenceValue as SkinnedMeshRenderer)?.sharedMesh;
+                for (int index = 0; index < meshes.arraySize; index++) {
+                    var mesh = (meshes.GetArrayElementAtIndex(index).objectReferenceValue as SkinnedMeshRenderer)?.sharedMesh;
                     if (mesh == null) {
                         continue;
                     }
@@ -117,8 +117,8 @@ namespace VAP.Editor {
 
             var keysOf = new Dictionary<string, List<int>>();
             var order = new List<string>();
-            for (int k = 0; k < setNames.Length && k < TrackingKeyGroups.Keys.Length; k++) {
-                string name = setNames[k];
+            for (int index = 0; index < setNames.Length && index < TrackingKeyGroups.Keys.Length; index++) {
+                string name = setNames[index];
                 if (string.IsNullOrEmpty(name)) {
                     continue;
                 }
@@ -127,24 +127,24 @@ namespace VAP.Editor {
                     keysOf[name] = keys = new List<int>();
                     order.Add(name);
                 }
-                keys.Add(k);
+                keys.Add(index);
             }
             var found = new HashSet<string>();
-            foreach (string a in order) {
-                foreach (string b in order) {
-                    if (a == b) {
+            foreach (string first in order) {
+                foreach (string second in order) {
+                    if (first == second) {
                         continue;
                     }
 
-                    string corrective = CorrectiveNames(a, b).FirstOrDefault(shapes.Contains);
+                    string corrective = CorrectiveNames(first, second).FirstOrDefault(shapes.Contains);
                     if (corrective == null || !found.Add(corrective)) {
                         continue;
                     }
 
                     var products = new List<string>();
-                    foreach (int ka in keysOf[a]) {
-                        foreach (int kb in keysOf[b]) {
-                            products.Add($"{Limited(TrackingKeyGroups.Keys[ka], a, limits)} * {Limited(TrackingKeyGroups.Keys[kb], b, limits)}");
+                    foreach (int ka in keysOf[first]) {
+                        foreach (int kb in keysOf[second]) {
+                            products.Add($"{Limited(TrackingKeyGroups.Keys[ka], first, limits)} * {Limited(TrackingKeyGroups.Keys[kb], second, limits)}");
                         }
                     }
 
@@ -155,20 +155,20 @@ namespace VAP.Editor {
             return result;
         }
 
-        static IEnumerable<string> CorrectiveNames(string a, string b) {
-            yield return a + b + "Corrective";
-            yield return a + b + "Morph";
-            int n = 0;
-            while (n < a.Length && n < b.Length && a[n] == b[n]) {
-                n++;
+        static IEnumerable<string> CorrectiveNames(string first, string second) {
+            yield return first + second + "Corrective";
+            yield return first + second + "Morph";
+            int count = 0;
+            while (count < first.Length && count < second.Length && first[count] == second[count]) {
+                count++;
             }
 
-            while (n > 0 && !(n < b.Length && char.IsUpper(b[n]))) {
-                n--;
+            while (count > 0 && !(count < second.Length && char.IsUpper(second[count]))) {
+                count--;
             }
 
-            if (n > 0) {
-                yield return a + b.Substring(n) + "Morph";
+            if (count > 0) {
+                yield return first + second.Substring(count) + "Morph";
             }
         }
 
@@ -187,12 +187,12 @@ namespace VAP.Editor {
         internal static Dictionary<string, List<(bool max, string expression)>> Limits(
             IEnumerable<VRCAvatarDescriptor.FaceTrackingParameterBehavior> behaviors) {
             var result = new Dictionary<string, List<(bool, string)>>();
-            foreach (var b in behaviors) {
-                if (b == null) {
+            foreach (var behavior in behaviors) {
+                if (behavior == null) {
                     continue;
                 }
 
-                var probe = JsonUtility.FromJson<TargetProbe>(JsonUtility.ToJson(b));
+                var probe = JsonUtility.FromJson<TargetProbe>(JsonUtility.ToJson(behavior));
                 bool max = probe.targetMode == (int)VRCAvatarDescriptor.ParameterBehaviorTargetMode.LimitBlendshapeMax;
                 if (!max && probe.targetMode != (int)VRCAvatarDescriptor.ParameterBehaviorTargetMode.LimitBlendshapeMin) {
                     continue;
@@ -213,40 +213,40 @@ namespace VAP.Editor {
         }
 
         internal static List<VRCAvatarDescriptor.FaceTrackingParameterBehavior> Behaviors(
-            VAPParameterBehaviors c, Dictionary<string, string[]> sets, bool log) {
+            VAPParameterBehaviors behaviors, Dictionary<string, string[]> sets, bool log) {
             var result = new List<VRCAvatarDescriptor.FaceTrackingParameterBehavior>();
-            if (c.parameterBehaviors != null) {
-                foreach (var behavior in c.parameterBehaviors) {
+            if (behaviors.parameterBehaviors != null) {
+                foreach (var behavior in behaviors.parameterBehaviors) {
                     if (behavior != null) {
-                        result.Add(WithSharedSet(Copy(behavior), c));
+                        result.Add(WithSharedSet(Copy(behavior), behaviors));
                     }
                 }
             }
 
-            if (c.trackingKeyBehaviors != null) {
-                foreach (var entry in c.trackingKeyBehaviors) {
-                    result.AddRange(Expand(entry, sets, c, log));
+            if (behaviors.trackingKeyBehaviors != null) {
+                foreach (var entry in behaviors.trackingKeyBehaviors) {
+                    result.AddRange(Expand(entry, sets, behaviors, log));
                 }
             }
 
             return result;
         }
 
-        static string InputExpression(TargetProbe b) {
-            var mode = (VRCAvatarDescriptor.ParameterBehaviorCombineMode)b.combineMode;
+        static string InputExpression(TargetProbe probe) {
+            var mode = (VRCAvatarDescriptor.ParameterBehaviorCombineMode)probe.combineMode;
             if (mode == VRCAvatarDescriptor.ParameterBehaviorCombineMode.Custom) {
-                return b.customExpression;
+                return probe.customExpression;
             }
 
             var inputs = new List<string>();
-            if (b.inputTrackingKeyNames != null) {
-                for (int i = 0; i < b.inputTrackingKeyNames.Length; i++) {
-                    string key = b.inputTrackingKeyNames[i];
+            if (probe.inputTrackingKeyNames != null) {
+                for (int index = 0; index < probe.inputTrackingKeyNames.Length; index++) {
+                    string key = probe.inputTrackingKeyNames[index];
                     if (string.IsNullOrEmpty(key)) {
                         continue;
                     }
 
-                    bool inverted = b.inputInverted != null && i < b.inputInverted.Length && b.inputInverted[i];
+                    bool inverted = probe.inputInverted != null && index < probe.inputInverted.Length && probe.inputInverted[index];
                     inputs.Add(inverted ? $"(1 - {key})" : key);
                 }
             }
@@ -263,8 +263,8 @@ namespace VAP.Editor {
                 default:
                     string fn = mode == VRCAvatarDescriptor.ParameterBehaviorCombineMode.Min ? "min" : "max";
                     string expression = inputs[0];
-                    for (int i = 1; i < inputs.Count; i++) {
-                        expression = $"{fn}({expression}, {inputs[i]})";
+                    for (int index = 1; index < inputs.Count; index++) {
+                        expression = $"{fn}({expression}, {inputs[index]})";
                     }
 
                     return expression;
@@ -273,8 +273,8 @@ namespace VAP.Editor {
 
         static string MaxOf(List<string> terms) {
             string expression = terms[0];
-            for (int i = 1; i < terms.Count; i++) {
-                expression = $"max({expression}, {terms[i]})";
+            for (int index = 1; index < terms.Count; index++) {
+                expression = $"max({expression}, {terms[index]})";
             }
 
             return expression;
@@ -282,8 +282,8 @@ namespace VAP.Editor {
 
         internal static HashSet<string> AppliedOnAvatar(VRCAvatarDescriptor descriptor) {
             var result = AppliedBlendshapes(descriptor.faceTrackingParameterBehaviors);
-            foreach (var c in descriptor.GetComponentsInChildren<VAPParameterBehaviors>(true)) {
-                result.UnionWith(AppliedBlendshapes(c.parameterBehaviors));
+            foreach (var behaviors in descriptor.GetComponentsInChildren<VAPParameterBehaviors>(true)) {
+                result.UnionWith(AppliedBlendshapes(behaviors.parameterBehaviors));
             }
 
             return result;
@@ -292,12 +292,12 @@ namespace VAP.Editor {
         internal static HashSet<string> AppliedBlendshapes(IEnumerable<VRCAvatarDescriptor.FaceTrackingParameterBehavior> behaviors) {
             var result = new HashSet<string>();
             if (behaviors != null) {
-                foreach (var b in behaviors) {
-                    if (b == null) {
+                foreach (var behavior in behaviors) {
+                    if (behavior == null) {
                         continue;
                     }
 
-                    var probe = JsonUtility.FromJson<TargetProbe>(JsonUtility.ToJson(b));
+                    var probe = JsonUtility.FromJson<TargetProbe>(JsonUtility.ToJson(behavior));
                     if (probe.targetMode == 2 && !string.IsNullOrEmpty(probe.targetBlendshapeName)) {
                         result.Add(probe.targetBlendshapeName);
                     }
@@ -327,14 +327,14 @@ namespace VAP.Editor {
         }
 
         static IEnumerable<VRCAvatarDescriptor.FaceTrackingParameterBehavior> Correctives(
-            VAPParameterBehaviors c, Dictionary<string, string[]> sets, HashSet<string> shapes, HashSet<string> applied,
+            VAPParameterBehaviors behaviors, Dictionary<string, string[]> sets, HashSet<string> shapes, HashSet<string> applied,
             Dictionary<string, List<(bool max, string expression)>> limits) {
-            string set = c.CorrectivesSet;
+            string set = behaviors.CorrectivesSet;
             if (string.IsNullOrEmpty(set)) {
                 yield break;
             }
             if (!sets.TryGetValue(set, out var setNames)) {
-                Debug.LogWarning(Log + $"{c.name}: Auto Correctives: the avatar has no Blendshapes Set named \"{set}\"; skipped.", c);
+                Debug.LogWarning(Log + $"{behaviors.name}: Auto Correctives: the avatar has no Blendshapes Set named \"{set}\"; skipped.", behaviors);
                 yield break;
             }
             foreach (var (shape, expression) in FindCorrectives(setNames, shapes, limits)) {
@@ -342,42 +342,42 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                if (c.disabledCorrectives != null && c.disabledCorrectives.Contains(shape)) {
+                if (behaviors.disabledCorrectives != null && behaviors.disabledCorrectives.Contains(shape)) {
                     continue;
                 }
 
                 applied.Add(shape);
-                var b = new VRCAvatarDescriptor.FaceTrackingParameterBehavior();
+                var behavior = new VRCAvatarDescriptor.FaceTrackingParameterBehavior();
                 JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(new CorrectivePatch {
                     targetBlendshapeName = shape,
                     weightBlendSetName = set,
                     customExpression = expression,
-                }), b);
-                yield return b;
+                }), behavior);
+                yield return behavior;
             }
         }
 
         internal static VRCAvatarDescriptor.FaceTrackingParameterBehavior WithSharedSet(
-            VRCAvatarDescriptor.FaceTrackingParameterBehavior b, VAPParameterBehaviors c) {
-            int mode = JsonUtility.FromJson<ModeProbe>(JsonUtility.ToJson(b)).targetMode;
+            VRCAvatarDescriptor.FaceTrackingParameterBehavior behavior, VAPParameterBehaviors behaviors) {
+            int mode = JsonUtility.FromJson<ModeProbe>(JsonUtility.ToJson(behavior)).targetMode;
             bool blendshapeMode = mode >= 2 && mode <= 4;
-            if (blendshapeMode && !c.perBehaviorSet && !string.IsNullOrEmpty(c.blendshapesSet)) {
-                JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(new WeightPatch { weightBlendSetName = c.blendshapesSet }), b);
+            if (blendshapeMode && !behaviors.perBehaviorSet && !string.IsNullOrEmpty(behaviors.blendshapesSet)) {
+                JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(new WeightPatch { weightBlendSetName = behaviors.blendshapesSet }), behavior);
             }
 
-            return b;
+            return behavior;
         }
 
-        internal static VRCAvatarDescriptor.FaceTrackingParameterBehavior Copy(VRCAvatarDescriptor.FaceTrackingParameterBehavior b) =>
-            JsonUtility.FromJson<VRCAvatarDescriptor.FaceTrackingParameterBehavior>(JsonUtility.ToJson(b));
+        internal static VRCAvatarDescriptor.FaceTrackingParameterBehavior Copy(VRCAvatarDescriptor.FaceTrackingParameterBehavior behavior) =>
+            JsonUtility.FromJson<VRCAvatarDescriptor.FaceTrackingParameterBehavior>(JsonUtility.ToJson(behavior));
 
         internal static Dictionary<string, string[]> ReadSets(VRCAvatarDescriptor descriptor) {
             var result = new Dictionary<string, string[]>();
             using (var so = new SerializedObject(descriptor)) {
                 var list = so.FindProperty("faceTrackingBlendshapesSetList");
                 if (list != null) {
-                    for (int i = 0; i < list.arraySize; i++) {
-                        AddSet(result, list.GetArrayElementAtIndex(i));
+                    for (int index = 0; index < list.arraySize; index++) {
+                        AddSet(result, list.GetArrayElementAtIndex(index));
                     }
                 }
             }
@@ -392,8 +392,8 @@ namespace VAP.Editor {
             }
 
             var array = new string[names.arraySize];
-            for (int k = 0; k < array.Length; k++) {
-                array[k] = names.GetArrayElementAtIndex(k).stringValue;
+            for (int index = 0; index < array.Length; index++) {
+                array[index] = names.GetArrayElementAtIndex(index).stringValue;
             }
 
             sets[name] = array;
@@ -401,8 +401,8 @@ namespace VAP.Editor {
 
         internal static List<string> BlendshapesFor(string[] setNames, int[] keys) {
             var result = new List<string>();
-            foreach (int k in keys) {
-                string shape = k < setNames.Length ? setNames[k] : null;
+            foreach (int index in keys) {
+                string shape = index < setNames.Length ? setNames[index] : null;
                 if (!string.IsNullOrEmpty(shape) && !result.Contains(shape)) {
                     result.Add(shape);
                 }
@@ -450,13 +450,13 @@ namespace VAP.Editor {
                 ? VRCAvatarDescriptor.ParameterBehaviorTargetMode.LimitBlendshapeMin
                 : VRCAvatarDescriptor.ParameterBehaviorTargetMode.LimitBlendshapeMax;
             foreach (string shape in shapes) {
-                var b = Copy(entry.behavior);
+                var behavior = Copy(entry.behavior);
                 JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(new TargetPatch {
                     targetMode = (int)mode,
                     targetBlendshapeName = shape,
                     weightBlendSetName = setName,
-                }), b);
-                yield return b;
+                }), behavior);
+                yield return behavior;
             }
         }
     }

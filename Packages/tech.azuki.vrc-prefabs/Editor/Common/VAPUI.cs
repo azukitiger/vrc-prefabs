@@ -102,15 +102,15 @@ namespace VAP.Editor {
             if (shaded) {
                 row.style.backgroundColor = Shade;
             }
-            for (int i = 0; i < cells.Length; i++) {
-                var cell = Grow(Row(), widths[i]);
+            for (int index = 0; index < cells.Length; index++) {
+                var cell = Grow(Row(), widths[index]);
                 cell.style.marginRight = 4f;
                 cell.style.overflow = Overflow.Hidden;
-                if (i == 0 && renamed) {
+                if (index == 0 && renamed) {
                     cell.Add(new Image { image = EditorGUIUtility.IconContent("console.warnicon.sml").image, style = { width = 16f, height = 16f, flexShrink = 0f, marginRight = 2f } });
                 }
-                if (i == 0 && selectable && !header) {
-                    var field = new TextField { value = cells[i], isReadOnly = true };
+                if (index == 0 && selectable && !header) {
+                    var field = new TextField { value = cells[index], isReadOnly = true };
                     field.style.flexGrow = 1f;
                     field.style.marginLeft = field.style.marginRight = 0f;
                     var input = field.Q(className: TextField.inputUssClassName);
@@ -121,7 +121,7 @@ namespace VAP.Editor {
                     }
                     cell.Add(field);
                 } else {
-                    var label = Text(cells[i], header);
+                    var label = Text(cells[index], header);
                     if (header) {
                         label.style.fontSize = 10f;
                     }
@@ -136,9 +136,9 @@ namespace VAP.Editor {
             var box = Box();
             box.Add(TableRow(headers, widths, true, false, false, false));
             box.Add(new VisualElement { style = { height = 1f, backgroundColor = Separator, marginBottom = 1f } });
-            int i = 0;
+            int index = 0;
             foreach (var (cells, renamed) in rows) {
-                box.Add(TableRow(cells, widths, false, i++ % 2 == 1, selectable, renamed));
+                box.Add(TableRow(cells, widths, false, index++ % 2 == 1, selectable, renamed));
             }
             return box;
         }
@@ -166,39 +166,39 @@ namespace VAP.Editor {
             var icon = new VisualElement { name = "link-icon", pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, left = 0f, top = 0f, right = 0f, bottom = 0f } };
             icon.generateVisualContent += DrawLink;
             button.Add(icon);
-            button.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
-            button.RegisterCallback<MouseDownEvent>(e => e.StopPropagation());
+            button.RegisterCallback<PointerDownEvent>(pointerDown => pointerDown.StopPropagation());
+            button.RegisterCallback<MouseDownEvent>(mouseDown => mouseDown.StopPropagation());
             return button;
         }
 
         static void DrawLink(MeshGenerationContext context) {
             var icon = context.visualElement;
-            bool linked = !(icon.userData is bool b) || b;
+            bool linked = !(icon.userData is bool value) || value;
             var rect = icon.contentRect;
             float cx = Mathf.Round(rect.width / 2f), cy = Mathf.Round(rect.height / 2f);
-            var p = context.painter2D;
-            p.strokeColor = linked ? LinkColor : new Color(0.6f, 0.6f, 0.6f);
-            p.lineWidth = 1.5f;
-            p.lineJoin = LineJoin.Round;
-            p.lineCap = LineCap.Round;
+            var painter = context.painter2D;
+            painter.strokeColor = linked ? LinkColor : new Color(0.6f, 0.6f, 0.6f);
+            painter.lineWidth = 1.5f;
+            painter.lineJoin = LineJoin.Round;
+            painter.lineCap = LineCap.Round;
             void Loop(float x0, float x1) {
-                const float r = 3f;
-                p.BeginPath();
-                p.MoveTo(new Vector2(x0 + r, cy - r));
-                p.LineTo(new Vector2(x1 - r, cy - r));
-                p.Arc(new Vector2(x1 - r, cy), r, Angle.Degrees(-90f), Angle.Degrees(90f));
-                p.LineTo(new Vector2(x0 + r, cy + r));
-                p.Arc(new Vector2(x0 + r, cy), r, Angle.Degrees(90f), Angle.Degrees(270f));
-                p.ClosePath();
-                p.Stroke();
+                const float cornerRadius = 3f;
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(x0 + cornerRadius, cy - cornerRadius));
+                painter.LineTo(new Vector2(x1 - cornerRadius, cy - cornerRadius));
+                painter.Arc(new Vector2(x1 - cornerRadius, cy), cornerRadius, Angle.Degrees(-90f), Angle.Degrees(90f));
+                painter.LineTo(new Vector2(x0 + cornerRadius, cy + cornerRadius));
+                painter.Arc(new Vector2(x0 + cornerRadius, cy), cornerRadius, Angle.Degrees(90f), Angle.Degrees(270f));
+                painter.ClosePath();
+                painter.Stroke();
             }
             Loop(cx - 6.5f, cx + 1f);
             Loop(cx - 1f, cx + 6.5f);
             if (!linked) {
-                p.BeginPath();
-                p.MoveTo(new Vector2(cx - 4f, cy + 5f));
-                p.LineTo(new Vector2(cx + 4f, cy - 5f));
-                p.Stroke();
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(cx - 4f, cy + 5f));
+                painter.LineTo(new Vector2(cx + 4f, cy - 5f));
+                painter.Stroke();
             }
         }
 
@@ -295,7 +295,7 @@ namespace VAP.Editor {
 
         internal static void MarkOverride(VisualElement field, bool on) {
             SetOverride(field, on);
-            var bar = field.hierarchy.Children().FirstOrDefault(c => c.name == "vap-margin-bar");
+            var bar = field.hierarchy.Children().FirstOrDefault(element => element.name == "vap-margin-bar");
             if (bar == null) {
                 if (!on) {
                     return;
@@ -309,13 +309,13 @@ namespace VAP.Editor {
                 field.hierarchy.Add(bar);
                 void Place() {
                     VisualElement margin = null;
-                    for (var e = field.parent; e != null; e = e.parent) {
-                        if (e is ScrollView scroll) {
+                    for (var element = field.parent; element != null; element = element.parent) {
+                        if (element is ScrollView scroll) {
                             margin = margin ?? scroll.contentContainer;
                             break;
                         }
-                        if (e.GetType().Name == "InspectorElement") {
-                            margin = e;
+                        if (element.GetType().Name == "InspectorElement") {
+                            margin = element;
                         }
                     }
                     bar.style.left = margin != null ? margin.worldBound.x - field.worldBound.x : -2f;
@@ -327,7 +327,7 @@ namespace VAP.Editor {
         }
 
         internal static void SetBar(VisualElement element, bool on) {
-            var bar = element.hierarchy.Children().FirstOrDefault(c => c.name == "vap-bar");
+            var bar = element.hierarchy.Children().FirstOrDefault(candidate => candidate.name == "vap-bar");
             if (bar == null) {
                 if (!on) {
                     return;
@@ -350,27 +350,27 @@ namespace VAP.Editor {
 
         internal static void ContextMenu(VisualElement element, Action<DropdownMenu> populate, bool first = true) {
             element.AddManipulator(new ContextualMenuManipulator(null));
-            element.RegisterCallback<ContextualMenuPopulateEvent>(e => {
-                e.menu.ClearItems();
-                populate(e.menu);
-                e.StopImmediatePropagation();
+            element.RegisterCallback<ContextualMenuPopulateEvent>(menuEvent => {
+                menuEvent.menu.ClearItems();
+                populate(menuEvent.menu);
+                menuEvent.StopImmediatePropagation();
             }, first ? TrickleDown.TrickleDown : TrickleDown.NoTrickleDown);
         }
 
         internal static void KeepScroll(Action action) {
-            var windows = Resources.FindObjectsOfTypeAll<EditorWindow>().Where(w => w.GetType().Name == "InspectorWindow").ToList();
-            var saved = windows.Select(w => (w, offset: w.rootVisualElement.Q<ScrollView>()?.scrollOffset)).Where(x => x.offset.HasValue).ToList();
+            var windows = Resources.FindObjectsOfTypeAll<EditorWindow>().Where(window => window.GetType().Name == "InspectorWindow").ToList();
+            var saved = windows.Select(window => (window, offset: window.rootVisualElement.Q<ScrollView>()?.scrollOffset)).Where(item => item.offset.HasValue).ToList();
             action();
             void Restore() {
-                foreach (var (w, offset) in saved) {
-                    var scroll = w != null ? w.rootVisualElement.Q<ScrollView>() : null;
+                foreach (var (window, offset) in saved) {
+                    var scroll = window != null ? window.rootVisualElement.Q<ScrollView>() : null;
                     if (scroll != null) {
                         scroll.scrollOffset = offset.Value;
                     }
                 }
             }
-            foreach (var (w, _) in saved) {
-                w.rootVisualElement.schedule.Execute(Restore).Every(16).ForDuration(400);
+            foreach (var (openWindow, _) in saved) {
+                openWindow.rootVisualElement.schedule.Execute(Restore).Every(16).ForDuration(400);
             }
             EditorApplication.delayCall += Restore;
         }
@@ -382,14 +382,14 @@ namespace VAP.Editor {
                     after?.Invoke();
                 }));
             }
-            var changed = props.Where(p => p != null && p.prefabOverride).ToList();
+            var changed = props.Where(property => property != null && property.prefabOverride).ToList();
             if (!canRevert) {
                 return;
             }
             menu.AppendAction("Revert", _ => KeepScroll(() => {
-                foreach (var p in changed) {
-                    p.serializedObject.Update();
-                    var current = p.serializedObject.FindProperty(p.propertyPath);
+                foreach (var property in changed) {
+                    property.serializedObject.Update();
+                    var current = property.serializedObject.FindProperty(property.propertyPath);
                     if (current != null && current.prefabOverride) {
                         PrefabUtility.RevertPropertyOverride(current, InteractionMode.UserAction);
                     }
@@ -403,7 +403,7 @@ namespace VAP.Editor {
 
         internal static void HideNonPrefabOverrides(VisualElement root, Func<UnityEngine.Object[]> targets) {
             Every(root, 50, () => {
-                bool prefab = targets().Any(t => t is Component c && PrefabUtility.IsPartOfPrefabInstance(c));
+                bool prefab = targets().Any(asset => asset is Component component && PrefabUtility.IsPartOfPrefabInstance(component));
                 var inspector = root.GetFirstAncestorOfType<UnityEditor.UIElements.InspectorElement>();
                 var bars = inspector?.Q("unity-prefab-override-bars-container");
                 if (bars != null) {
@@ -412,7 +412,7 @@ namespace VAP.Editor {
                 if (prefab) {
                     return;
                 }
-                root.Query(className: UnityEditor.UIElements.BindingExtensions.prefabOverrideUssClassName).ForEach(e => e.RemoveFromClassList(UnityEditor.UIElements.BindingExtensions.prefabOverrideUssClassName));
+                root.Query(className: UnityEditor.UIElements.BindingExtensions.prefabOverrideUssClassName).ForEach(element => element.RemoveFromClassList(UnityEditor.UIElements.BindingExtensions.prefabOverrideUssClassName));
             });
         }
 
@@ -428,13 +428,13 @@ namespace VAP.Editor {
             if (element.panel == null) {
                 return true;
             }
-            for (var e = element; e != null; e = e.parent) {
-                if (e is UnityEditor.UIElements.InspectorElement inspector) {
+            for (var currentElement = element; currentElement != null; currentElement = currentElement.parent) {
+                if (currentElement is UnityEditor.UIElements.InspectorElement inspector) {
                     if (InspectorEditor == null) {
                         return false;
                     }
                     var editor = InspectorEditor.GetValue(inspector) as UnityEditor.Editor;
-                    return editor == null || editor.targets.Any(t => t == null);
+                    return editor == null || editor.targets.Any(asset => asset == null);
                 }
             }
             return false;
@@ -442,8 +442,8 @@ namespace VAP.Editor {
 
         internal static bool Focused(VisualElement element) {
             var focused = element.panel?.focusController?.focusedElement as VisualElement;
-            for (var e = focused; e != null; e = e.parent) {
-                if (e == element) {
+            for (var currentElement = focused; currentElement != null; currentElement = currentElement.parent) {
+                if (currentElement == element) {
                     return true;
                 }
             }
@@ -462,7 +462,7 @@ namespace VAP.Editor {
             Grow(field);
             field.style.marginRight = 0f;
             var pick = SearchButton("Pick a Blendshapes Set from this avatar.", "Blendshapes Set", empty, () => {
-                var list = names().OrderBy(n => n).ToArray();
+                var list = names().OrderBy(name => name).ToArray();
                 return list.Length > 0 ? new List<(string, string[])> { ("Blendshapes Set", list) } : new List<(string, string[])>();
             }, value => {
                 var serialized = so();
@@ -493,7 +493,7 @@ namespace VAP.Editor {
 
         internal static Action Placeholder(TextField field, Func<string> text) {
             var label = new Label { pickingMode = PickingMode.Ignore };
-            label.RegisterCallback<ChangeEvent<string>>(e => e.StopImmediatePropagation());
+            label.RegisterCallback<ChangeEvent<string>>(change => change.StopImmediatePropagation());
             label.style.position = Position.Absolute;
             label.style.left = 3f;
             label.style.top = 0f;
@@ -528,7 +528,7 @@ namespace VAP.Editor {
             field.style.width = StyleKeyword.Auto;
             field.style.marginLeft = 0f;
             field.style.marginRight = 4f;
-            field.RegisterValueChangedCallback(e => changed(e.newValue ?? ""));
+            field.RegisterValueChangedCallback(change => changed(change.newValue ?? ""));
             return field;
         }
 
@@ -544,24 +544,24 @@ namespace VAP.Editor {
                     grip.style.backgroundColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
                 }
             });
-            handle.RegisterCallback<PointerDownEvent>(e => {
-                if (e.button != 0) {
+            handle.RegisterCallback<PointerDownEvent>(pointerDown => {
+                if (pointerDown.button != 0) {
                     return;
                 }
                 dragging = true;
-                start = e.position.y;
+                start = pointerDown.position.y;
                 height = get();
-                handle.CapturePointer(e.pointerId);
-                e.StopPropagation();
+                handle.CapturePointer(pointerDown.pointerId);
+                pointerDown.StopPropagation();
             });
-            handle.RegisterCallback<PointerMoveEvent>(e => {
+            handle.RegisterCallback<PointerMoveEvent>(pointerMove => {
                 if (dragging) {
-                    set(height + e.position.y - start);
+                    set(height + pointerMove.position.y - start);
                 }
             });
-            handle.RegisterCallback<PointerUpEvent>(e => {
+            handle.RegisterCallback<PointerUpEvent>(pointerUp => {
                 dragging = false;
-                handle.ReleasePointer(e.pointerId);
+                handle.ReleasePointer(pointerUp.pointerId);
                 grip.style.backgroundColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
             });
             return handle;
@@ -649,19 +649,19 @@ namespace VAP.Editor {
             right = new Label { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f, flexShrink = 1f, minWidth = 0f, overflow = Overflow.Hidden, whiteSpace = WhiteSpace.NoWrap, textOverflow = TextOverflow.Ellipsis } };
             rightBox.Add(right);
             input.Add(rightBox);
-            foldout.RegisterValueChangedCallback(e => {
-                if (e.target != foldout) {
+            foldout.RegisterValueChangedCallback(change => {
+                if (change.target != foldout) {
                     return;
                 }
                 if (!collapsible) {
-                    foldout.SetValueWithoutNotify(e.previousValue);
+                    foldout.SetValueWithoutNotify(change.previousValue);
                     return;
                 }
-                if (!allowed && e.newValue) {
+                if (!allowed && change.newValue) {
                     foldout.SetValueWithoutNotify(false);
                     return;
                 }
-                SetOpen(e.newValue);
+                SetOpen(change.newValue);
             });
             VAPUI.ContextMenu(toggle, menu => {
                 if (Overrides != null) {
@@ -686,9 +686,9 @@ namespace VAP.Editor {
         }
 
         internal void AddRight(VisualElement element) {
-            element.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
-            element.RegisterCallback<PointerUpEvent>(e => e.StopPropagation());
-            element.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+            element.RegisterCallback<PointerDownEvent>(pointerDown => pointerDown.StopPropagation());
+            element.RegisterCallback<PointerUpEvent>(pointerUp => pointerUp.StopPropagation());
+            element.RegisterCallback<ClickEvent>(click => click.StopPropagation());
             element.style.marginLeft = 4f;
             rightBox.Add(element);
         }
@@ -708,9 +708,9 @@ namespace VAP.Editor {
             var label = new Label { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f } };
             var check = new Toggle();
             check.style.marginLeft = check.style.marginRight = 0f;
-            check.RegisterValueChangedCallback(e => {
-                if (e.target == check) {
-                    set(e.newValue);
+            check.RegisterValueChangedCallback(change => {
+                if (change.target == check) {
+                    set(change.newValue);
                 }
             });
             AddRight(label);

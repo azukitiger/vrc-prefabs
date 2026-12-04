@@ -67,15 +67,15 @@ namespace VAP.Editor {
             pupilLid = new Toggle("Use Eyelid Tracking") { tooltip = "Also dilates the pupils when the tracked eyelids are nearly shut." };
             pupilLid.style.marginLeft = pupilLid.style.marginRight = 0f;
             pupilLid.style.marginTop = 4f;
-            pupilLid.RegisterValueChangedCallback(e => {
+            pupilLid.RegisterValueChangedCallback(change => {
                 serializedObject.Update();
-                serializedObject.FindProperty(PupilLidName).boolValue = e.newValue;
+                serializedObject.FindProperty(PupilLidName).boolValue = change.newValue;
                 serializedObject.ApplyModifiedProperties();
                 Refresh();
             });
             VAPUI.ContextMenu(pupilLid, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(PupilLidName) }, Rehide));
             pupilBlinkBox.Body.Add(pupilLid);
-            pupilBlinks = new VAPList(serializedObject, PupilBlinksName, () => MakePupilEye(PupilBlinksName), (r, p, a) => BindPupilEye((PupilRow)r, p, a), AddPupilEye, Refresh) { AfterRevert = Rehide };
+            pupilBlinks = new VAPList(serializedObject, PupilBlinksName, () => MakePupilEye(PupilBlinksName), (row, property, added) => BindPupilEye((PupilRow)row, property, added), AddPupilEye, Refresh) { AfterRevert = Rehide };
             pupilBlinks.Picker = button => PickPupilEyes(button, pupilBlinks, PupilBlinksName);
             pupilBlinkBox.Body.Add(UIDefaults(pupilBlinks.Root));
             root.Add(pupilBlinkBox.Root);
@@ -85,7 +85,7 @@ namespace VAP.Editor {
                 Overrides = () => new[] { Prop(PupilBehaviorsName) },
                 AfterRevert = Rehide,
             };
-            pupilBehaviors = new VAPList(serializedObject, PupilBehaviorsName, MakePupilBehavior, (r, p, a) => BindBehavior((EntryRow)r, p, a), AddPupilBehavior, Refresh) {
+            pupilBehaviors = new VAPList(serializedObject, PupilBehaviorsName, MakePupilBehavior, (row, property, added) => BindBehavior((EntryRow)row, property, added), AddPupilBehavior, Refresh) {
                 AfterRevert = Rehide,
             };
             pupilBehaviorBox.Body.Add(UIDefaults(pupilBehaviors.Root));
@@ -93,7 +93,7 @@ namespace VAP.Editor {
 
             pupilRangeBox = new VAPBox("VAP.EyeLook.PupilRange", "Dilation Range") {
                 Description = "Limits how far the pupils can constrict or dilate, depending on the user's Dilation Set. Values in between blend.",
-                Overrides = () => PupilRanges.Select(r => Prop(r.field)).ToArray(),
+                Overrides = () => PupilRanges.Select(row => Prop(row.field)).ToArray(),
                 AfterRevert = Rehide,
             };
             pupilRangeFields.Clear();
@@ -103,17 +103,17 @@ namespace VAP.Editor {
             header[2].tooltip = "How far the pupils can dilate at that Dilation Set.";
             table.Add(header);
             table.Add(new VisualElement { style = { height = 1f, backgroundColor = VAPUI.Separator, marginBottom = 1f } });
-            for (int i = 0; i < PupilRanges.Length; i++) {
-                var (field, label, at) = PupilRanges[i];
-                var row = VAPUI.TableRow(new[] { label, "", "" }, RangeColumns, false, i % 2 == 1, false, false);
+            for (int index = 0; index < PupilRanges.Length; index++) {
+                var (field, label, at) = PupilRanges[index];
+                var row = VAPUI.TableRow(new[] { label, "", "" }, RangeColumns, false, index % 2 == 1, false, false);
                 row[0].tooltip = "The range when Dilation Set is at " + at + ".";
                 FloatField Cell(int column, string part, string tip) {
                     var value = new FloatField { isDelayed = true, tooltip = tip };
                     VAPUI.Grow(value);
                     value.style.marginLeft = value.style.marginRight = 0f;
-                    value.RegisterValueChangedCallback(e => {
+                    value.RegisterValueChangedCallback(change => {
                         serializedObject.Update();
-                        serializedObject.FindProperty(field).FindPropertyRelative(part).floatValue = Mathf.Clamp01(e.newValue);
+                        serializedObject.FindProperty(field).FindPropertyRelative(part).floatValue = Mathf.Clamp01(change.newValue);
                         serializedObject.ApplyModifiedProperties();
                         Refresh();
                         ApplyPreview();
@@ -131,7 +131,7 @@ namespace VAP.Editor {
             root.Add(pupilRangeBox.Root);
         }
 
-        void RefreshPupil(VAPEyeLook c) {
+        void RefreshPupil(VAPEyeLook eyeLook) {
             var lid = serializedObject.FindProperty(PupilLidName);
             VAPUI.Set(pupilLid, lid.boolValue);
             VAPUI.SetOverride(pupilLid, lid.prefabOverride);
@@ -142,14 +142,14 @@ namespace VAP.Editor {
             pupilBehaviorBox.SetHeader("Pupil Behavior", behaviorList.arraySize + (behaviorList.arraySize == 1 ? " Parameter" : " Parameters"), VRCFuryWrap.Changed(behaviorList));
             pupilBehaviors.Refresh(!Locked, !Locked);
             bool rangeChanged = false;
-            for (int i = 0; i < PupilRanges.Length; i++) {
-                var range = serializedObject.FindProperty(PupilRanges[i].field);
+            for (int index = 0; index < PupilRanges.Length; index++) {
+                var range = serializedObject.FindProperty(PupilRanges[index].field);
                 var min = range.FindPropertyRelative(nameof(VAPEyeLook.DilationRange.min));
                 var max = range.FindPropertyRelative(nameof(VAPEyeLook.DilationRange.max));
-                VAPUI.Set(pupilRangeFields[i].min, min.floatValue);
-                VAPUI.Set(pupilRangeFields[i].max, max.floatValue);
-                VAPUI.SetOverride(pupilRangeFields[i].min, min.prefabOverride);
-                VAPUI.SetOverride(pupilRangeFields[i].max, max.prefabOverride);
+                VAPUI.Set(pupilRangeFields[index].min, min.floatValue);
+                VAPUI.Set(pupilRangeFields[index].max, max.floatValue);
+                VAPUI.SetOverride(pupilRangeFields[index].min, min.prefabOverride);
+                VAPUI.SetOverride(pupilRangeFields[index].max, max.prefabOverride);
                 rangeChanged |= VRCFuryWrap.Changed(range);
             }
             pupilRangeBox.SetHeader("Dilation Range", null, rangeChanged);
@@ -178,17 +178,17 @@ namespace VAP.Editor {
             row.Side.style.width = 90f;
             row.Side.style.marginLeft = 0f;
             row.Side.style.marginRight = 4f;
-            row.Side.RegisterValueChangedCallback(e => Sides(array, row.Index, Mathf.Max(0, SideNames.IndexOf(e.newValue))));
+            row.Side.RegisterValueChangedCallback(change => Sides(array, row.Index, Mathf.Max(0, SideNames.IndexOf(change.newValue))));
             row.Name = new TextField();
             VAPUI.Grow(row.Name);
             row.Name.style.marginLeft = row.Name.style.marginRight = 0f;
-            row.Name.RegisterValueChangedCallback(e => Write(array, row.Index, p => p.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.blendshape)).stringValue = e.newValue));
+            row.Name.RegisterValueChangedCallback(change => Write(array, row.Index, property => property.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.blendshape)).stringValue = change.newValue));
             row.Warning = VAPUI.FieldStatus(row.Name);
             row.First.Add(row.Side);
             row.First.Add(row.Name);
             row.First.Add(VAPUI.SearchButton("Pick a blendshape from the avatar", "Blendshape", "No blendshapes on this avatar",
                 () => VAPParameterBehaviorsEditor.AvatarBlendshapes(VAPAvatar.Descriptor(Target)),
-                value => Write(array, row.Index, p => p.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.blendshape)).stringValue = value)));
+                value => Write(array, row.Index, property => property.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.blendshape)).stringValue = value)));
             return row;
         }
 
@@ -197,13 +197,13 @@ namespace VAP.Editor {
             VAPUI.Set(row.Name, shape.stringValue);
             VAPUI.SetOverride(row.Name, !plain && shape.prefabOverride);
             VAPUI.SetStatus(row.Warning, BlendshapeProblem(shape.stringValue));
-            var l = entry.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.useLeft));
-            var r = entry.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.useRight));
-            int side = l.boolValue && !r.boolValue ? 0 : r.boolValue && !l.boolValue ? 1 : 2;
+            var property = entry.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.useLeft));
+            var useRight = entry.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.useRight));
+            int side = property.boolValue && !useRight.boolValue ? 0 : useRight.boolValue && !property.boolValue ? 1 : 2;
             if (row.Side.index != side) {
                 row.Side.SetValueWithoutNotify(SideNames[side]);
             }
-            VAPUI.SetOverride(row.Side, !plain && (l.prefabOverride || r.prefabOverride));
+            VAPUI.SetOverride(row.Side, !plain && (property.prefabOverride || useRight.prefabOverride));
         }
 
         string BlendshapeProblem(string shape) =>
@@ -213,7 +213,7 @@ namespace VAP.Editor {
         void PickPupilEyes(Button button, VAPList list, string array) {
             serializedObject.Update();
             var items = serializedObject.FindProperty(array);
-            var existing = Enumerable.Range(0, items.arraySize).Select(i => items.GetArrayElementAtIndex(i).FindPropertyRelative(nameof(VAPEyeLook.EyeShape.blendshape)).stringValue).ToList();
+            var existing = Enumerable.Range(0, items.arraySize).Select(index => items.GetArrayElementAtIndex(index).FindPropertyRelative(nameof(VAPEyeLook.EyeShape.blendshape)).stringValue).ToList();
             MultiPick.Show(button, "Blendshapes", "No blendshapes on this avatar", VAPParameterBehaviorsEditor.AvatarBlendshapes(VAPAvatar.Descriptor(Target)), existing, picked => list.Append(picked, (entry, name) => {
                 int side = MultiPick.Side(name);
                 entry.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.blendshape)).stringValue = name;

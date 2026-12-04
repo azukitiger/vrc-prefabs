@@ -16,22 +16,22 @@ namespace VAP.Editor {
     internal static class BlendshapeNormalsBuild {
         internal static void Process(GameObject avatarRoot, Action<Object> saveAsset) {
             var wrappers = avatarRoot.GetComponentsInChildren<VAPSkinnedMeshRenderer>(true)
-                .Where(w => w.blendShapeNormals && w.wrapped != null && w.wrapped.sharedMesh != null)
+                .Where(skinnedMesh => skinnedMesh.blendShapeNormals && skinnedMesh.wrapped != null && skinnedMesh.wrapped.sharedMesh != null)
                 .ToList();
             if (wrappers.Count == 0) {
                 return;
             }
 
             var wanted = new Dictionary<SkinnedMeshRenderer, HashSet<string>>();
-            foreach (var w in wrappers) {
-                var has = new HashSet<string>(Blendshapes.Names(w.wrapped.sharedMesh));
-                var found = w.normalBlendShapes.Where(n => !string.IsNullOrEmpty(n) && has.Contains(n)).ToList();
+            foreach (var skinnedMesh in wrappers) {
+                var has = new HashSet<string>(Blendshapes.Names(skinnedMesh.wrapped.sharedMesh));
+                var found = skinnedMesh.normalBlendShapes.Where(name => !string.IsNullOrEmpty(name) && has.Contains(name)).ToList();
                 if (found.Count == 0) {
                     continue;
                 }
 
-                if (!wanted.TryGetValue(w.wrapped, out var set)) {
-                    wanted[w.wrapped] = set = new HashSet<string>();
+                if (!wanted.TryGetValue(skinnedMesh.wrapped, out var set)) {
+                    wanted[skinnedMesh.wrapped] = set = new HashSet<string>();
                 }
 
                 set.UnionWith(found);
@@ -40,7 +40,7 @@ namespace VAP.Editor {
             var done = new Dictionary<(Mesh, string), Mesh>();
             foreach (var pair in wanted) {
                 var smr = pair.Key;
-                var key = (smr.sharedMesh, string.Join("\n", pair.Value.OrderBy(n => n)));
+                var key = (smr.sharedMesh, string.Join("\n", pair.Value.OrderBy(name => name)));
                 if (!done.TryGetValue(key, out var mesh)) {
                     mesh = Recalculate(smr.sharedMesh, pair.Value);
                     saveAsset?.Invoke(mesh);
@@ -72,30 +72,30 @@ namespace VAP.Editor {
             var dn = new Vector3[count];
             var dt = new Vector3[count];
             var shaped = new Vector3[count];
-            for (int s = 0; s < source.blendShapeCount; s++) {
-                string name = source.GetBlendShapeName(s);
+            for (int step = 0; step < source.blendShapeCount; step++) {
+                string name = source.GetBlendShapeName(step);
                 bool redo = names.Contains(name);
-                for (int f = 0; f < source.GetBlendShapeFrameCount(s); f++) {
-                    source.GetBlendShapeFrameVertices(s, f, dv, dn, dt);
+                for (int frame = 0; frame < source.GetBlendShapeFrameCount(step); frame++) {
+                    source.GetBlendShapeFrameVertices(step, frame, dv, dn, dt);
                     if (redo) {
-                        for (int i = 0; i < count; i++) {
-                            shaped[i] = positions[i] + dv[i];
+                        for (int index = 0; index < count; index++) {
+                            shaped[index] = positions[index] + dv[index];
                         }
 
-                        var n = Shade(shaped, triangles, group, groupCount);
-                        for (int i = 0; i < count; i++) {
-                            dn[i] = n[i] - baseNormals[i];
-                            finalNormals[i] = (normals[i] + dn[i]).normalized;
+                        var vectors = Shade(shaped, triangles, group, groupCount);
+                        for (int index = 0; index < count; index++) {
+                            dn[index] = vectors[index] - baseNormals[index];
+                            finalNormals[index] = (normals[index] + dn[index]).normalized;
                         }
                         temp.vertices = shaped;
                         temp.normals = finalNormals;
                         temp.RecalculateTangents();
-                        var t = temp.tangents;
-                        for (int i = 0; i < count; i++) {
-                            dt[i] = (Vector3)(t[i] - baseTangents[i]);
+                        var tangentValues = temp.tangents;
+                        for (int index = 0; index < count; index++) {
+                            dt[index] = (Vector3)(tangentValues[index] - baseTangents[index]);
                         }
                     }
-                    mesh.AddBlendShapeFrame(name, source.GetBlendShapeFrameWeight(s, f), dv, dn, dt);
+                    mesh.AddBlendShapeFrame(name, source.GetBlendShapeFrameWeight(step, frame), dv, dn, dt);
                 }
             }
             Object.DestroyImmediate(temp);
@@ -108,15 +108,15 @@ namespace VAP.Editor {
             var byPosition = new Dictionary<Vector3, List<(Vector3, int)>>();
             bool hasNormals = normals != null && normals.Length == positions.Length;
             groupCount = 0;
-            for (int i = 0; i < positions.Length; i++) {
-                var n = hasNormals ? normals[i] : Vector3.zero;
-                if (!byPosition.TryGetValue(positions[i], out var found)) {
-                    byPosition[positions[i]] = found = new List<(Vector3, int)>();
+            for (int index = 0; index < positions.Length; index++) {
+                var vector = hasNormals ? normals[index] : Vector3.zero;
+                if (!byPosition.TryGetValue(positions[index], out var found)) {
+                    byPosition[positions[index]] = found = new List<(Vector3, int)>();
                 }
 
                 int id = -1;
                 foreach (var (other, otherId) in found) {
-                    if (!hasNormals || Vector3.Dot(n, other) >= sameNormal) {
+                    if (!hasNormals || Vector3.Dot(vector, other) >= sameNormal) {
                         id = otherId;
                         break;
                     }
@@ -124,18 +124,18 @@ namespace VAP.Editor {
 
                 if (id < 0) {
                     id = groupCount++;
-                    found.Add((n, id));
+                    found.Add((vector, id));
                 }
-                group[i] = id;
+                group[index] = id;
             }
             return group;
         }
 
         static Vector3[] Shade(Vector3[] positions, int[] triangles, int[] group, int groupCount) {
             var sum = new Vector3[groupCount];
-            for (int t = 0; t < triangles.Length; t += 3) {
-                int a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
-                Vector3 pa = positions[a], pb = positions[b], pc = positions[c];
+            for (int step = 0; step < triangles.Length; step += 3) {
+                int first = triangles[step], bit = triangles[step + 1], count = triangles[step + 2];
+                Vector3 pa = positions[first], pb = positions[bit], pc = positions[count];
                 var face = Vector3.Cross(pb - pa, pc - pa);
                 float area = face.magnitude;
                 if (area < 1e-12f) {
@@ -143,19 +143,19 @@ namespace VAP.Editor {
                 }
 
                 face /= area;
-                sum[group[a]] += face * Corner(pb - pa, pc - pa);
-                sum[group[b]] += face * Corner(pc - pb, pa - pb);
-                sum[group[c]] += face * Corner(pa - pc, pb - pc);
+                sum[group[first]] += face * Corner(pb - pa, pc - pa);
+                sum[group[bit]] += face * Corner(pc - pb, pa - pb);
+                sum[group[count]] += face * Corner(pa - pc, pb - pc);
             }
             var result = new Vector3[positions.Length];
-            for (int i = 0; i < result.Length; i++) {
-                result[i] = sum[group[i]].normalized;
+            for (int index = 0; index < result.Length; index++) {
+                result[index] = sum[group[index]].normalized;
             }
 
             return result;
         }
 
-        static float Corner(Vector3 u, Vector3 v) => Vector3.Angle(u, v) * Mathf.Deg2Rad;
+        static float Corner(Vector3 first, Vector3 second) => Vector3.Angle(first, second) * Mathf.Deg2Rad;
     }
 
 #if VAP_NDMF
@@ -165,7 +165,7 @@ namespace VAP.Editor {
 
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
-                .Run("Recalculate blendshape normals", ctx => BlendshapeNormalsBuild.Process(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
+                .Run("Recalculate blendshape normals", ctx => BlendshapeNormalsBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
         }
     }
 #endif

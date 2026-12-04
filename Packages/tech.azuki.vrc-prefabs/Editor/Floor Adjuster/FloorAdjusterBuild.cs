@@ -25,9 +25,9 @@ namespace VAP.Editor {
             }
 
             var used = VAPAvatar.First<VAPFloorAdjuster>(all[0], false);
-            foreach (var c in avatarRoot.GetComponentsInChildren<VAPFloorAdjuster>(false)) {
-                if (c != used) {
-                    Debug.LogWarning(Log + $"{c.name}: does nothing because \"{used.name}\" game object already has a Rig Floor Adjuster.", c);
+            foreach (var adjuster in avatarRoot.GetComponentsInChildren<VAPFloorAdjuster>(false)) {
+                if (adjuster != used) {
+                    Debug.LogWarning(Log + $"{adjuster.name}: does nothing because \"{used.name}\" game object already has a Rig Floor Adjuster.", adjuster);
                 }
             }
 
@@ -35,8 +35,8 @@ namespace VAP.Editor {
                 Apply(avatarRoot, used, saveAsset);
             }
 
-            foreach (var c in all) {
-                Object.DestroyImmediate(c);
+            foreach (var adjuster in all) {
+                Object.DestroyImmediate(adjuster);
             }
         }
 
@@ -73,9 +73,9 @@ namespace VAP.Editor {
             var skeleton = human.skeleton;
             if (skeleton != null && skeleton.Length > 0) {
                 skeleton[0].name = avatarRoot.name;
-                for (int i = 0; i < skeleton.Length; i++) {
-                    if (skeleton[i].name == armature.name) {
-                        skeleton[i].position = armature.localPosition;
+                for (int index = 0; index < skeleton.Length; index++) {
+                    if (skeleton[index].name == armature.name) {
+                        skeleton[index].position = armature.localPosition;
                     }
                 }
                 human.skeleton = skeleton;
@@ -118,15 +118,15 @@ namespace VAP.Editor {
                 copy.transform.localScale = armature.localScale;
 
                 var names = new System.Collections.Generic.HashSet<string> { temp.name };
-                foreach (var t in temp.GetComponentsInChildren<Transform>(true)) {
-                    names.Add(t.name);
+                foreach (var transform in temp.GetComponentsInChildren<Transform>(true)) {
+                    names.Add(transform.name);
                 }
 
                 var skeleton = new System.Collections.Generic.List<SkeletonBone>();
                 string rootName = human.skeleton.Length > 0 ? human.skeleton[0].name : null;
-                for (int i = 0; i < human.skeleton.Length; i++) {
-                    var bone = human.skeleton[i];
-                    if (i == 0) {
+                for (int index = 0; index < human.skeleton.Length; index++) {
+                    var bone = human.skeleton[index];
+                    if (index == 0) {
                         bone.name = temp.name;
                     } else if (ParentName != null && (bone.name == armature.name || (string)ParentName.GetValue(bone) == rootName)) {
                         object boxed = bone;
@@ -140,7 +140,7 @@ namespace VAP.Editor {
                 }
                 human.skeleton = skeleton.ToArray();
 
-                var missing = System.Linq.Enumerable.FirstOrDefault(human.human, h => !names.Contains(h.boneName));
+                var missing = System.Linq.Enumerable.FirstOrDefault(human.human, bone => !names.Contains(bone.boneName));
                 if (!string.IsNullOrEmpty(missing.boneName)) {
                     problem = $"bone \"{missing.boneName}\" ({missing.humanName}) isn't under the armature";
                     return null;
@@ -164,7 +164,7 @@ namespace VAP.Editor {
 
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
-                .Run("Adjust floor height", ctx => FloorAdjusterBuild.Process(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
+                .Run("Adjust floor height", ctx => FloorAdjusterBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
         }
     }
 #endif

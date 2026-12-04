@@ -11,7 +11,7 @@ using VRC.SDK3.Avatars.Components;
 namespace VAP.Editor {
     internal static class TrackingKeyGroups {
         internal static readonly string[] Keys = Enumerable.Range(0, (int)VRCAvatarDescriptor.FaceTrackingKey.Max)
-            .Select(i => ((VRCAvatarDescriptor.FaceTrackingKey)i).ToString()).ToArray();
+            .Select(index => ((VRCAvatarDescriptor.FaceTrackingKey)index).ToString()).ToArray();
 
         static readonly (string group, string[] keys)[] CustomGroups =
         {
@@ -35,8 +35,8 @@ namespace VAP.Editor {
             }
 
             members = new Dictionary<string, int[]>();
-            for (int i = 0; i < Keys.Length; i++) {
-                members[Keys[i]] = new[] { i };
+            for (int index = 0; index < Keys.Length; index++) {
+                members[Keys[index]] = new[] { index };
             }
 
             var groups = new Dictionary<string, List<int>>();
@@ -47,66 +47,66 @@ namespace VAP.Editor {
 
                 list.Add(key);
             }
-            for (int i = 0; i < Keys.Length; i++) {
-                var w = Words(Keys[i]);
-                int n = w.Length;
-                for (int k = 2; k < n; k++)                     // LipFunnel, LipFunnelUpper
+            for (int index = 0; index < Keys.Length; index++) {
+                var names = Words(Keys[index]);
+                int count = names.Length;
+                for (int keyIndex = 2; keyIndex < count; keyIndex++)                     // LipFunnel, LipFunnelUpper
 {
-                    Add(string.Concat(w.Take(k)), i);
+                    Add(string.Concat(names.Take(keyIndex)), index);
                 }
 
-                string side = w[n - 1];
+                string side = names[count - 1];
                 if (side == "Left" || side == "Right") {
-                    for (int k = 2; k < n - 1; k++)             // LipFunnelLeft
+                    for (int keyIndex = 2; keyIndex < count - 1; keyIndex++)             // LipFunnelLeft
 {
-                        Add(string.Concat(w.Take(k)) + side, i);
+                        Add(string.Concat(names.Take(keyIndex)) + side, index);
                     }
                 }
             }
 
             var seen = new HashSet<string>();
-            foreach (var g in groups.OrderByDescending(g => g.Key.Length)) {
-                if (g.Value.Count < 2 || members.ContainsKey(g.Key)) {
+            foreach (var pair in groups.OrderByDescending(entry => entry.Key.Length)) {
+                if (pair.Value.Count < 2 || members.ContainsKey(pair.Key)) {
                     continue;
                 }
 
-                bool sideOnly = g.Value.Any(i => Keys[i] == g.Key + "Left" || Keys[i] == g.Key + "Right");
-                bool longer = g.Value.Any(i => Keys[i] != g.Key + "Left" && Keys[i] != g.Key + "Right");
+                bool sideOnly = pair.Value.Any(index => Keys[index] == pair.Key + "Left" || Keys[index] == pair.Key + "Right");
+                bool longer = pair.Value.Any(index => Keys[index] != pair.Key + "Left" && Keys[index] != pair.Key + "Right");
                 if (sideOnly && longer) {
                     continue;
                 }
 
-                if (!seen.Add(string.Join(",", g.Value))) {
+                if (!seen.Add(string.Join(",", pair.Value))) {
                     continue;
                 }
 
-                members[g.Key] = g.Value.ToArray();
+                members[pair.Key] = pair.Value.ToArray();
             }
 
             foreach (var (customName, customKeys) in CustomGroups) {
-                var indices = customKeys.Select(k => Array.IndexOf(Keys, k)).Where(i => i >= 0).ToArray();
+                var indices = customKeys.Select(key => Array.IndexOf(Keys, key)).Where(index => index >= 0).ToArray();
                 if (indices.Length > 1 && !members.ContainsKey(customName)) {
                     members[customName] = indices;
                 }
             }
 
-            var items = members.Select(m => (name: m.Key, keys: m.Value, group: m.Value.Length > 1)).ToList();
-            var bucketSize = items.GroupBy(m => Bucket(m.name)).ToDictionary(g => g.Key, g => g.Count());
+            var items = members.Select(pair => (name: pair.Key, keys: pair.Value, group: pair.Value.Length > 1)).ToList();
+            var bucketSize = items.GroupBy(item => Bucket(item.name)).ToDictionary(group => group.Key, group => group.Count());
             string Folder(string name) {
-                var w = Words(name);
-                return bucketSize[Bucket(name)] > 1 ? w[0] + "/" + Bucket(name) : w[0];
+                var names = Words(name);
+                return bucketSize[Bucket(name)] > 1 ? names[0] + "/" + Bucket(name) : names[0];
             }
             var folderStart = new Dictionary<string, int>();
-            foreach (var m in items) {
-                string f = Folder(m.name);
-                folderStart[f] = Math.Min(folderStart.TryGetValue(f, out int s) ? s : int.MaxValue, m.keys.Min());
+            foreach (var item in items) {
+                string folder = Folder(item.name);
+                folderStart[folder] = Math.Min(folderStart.TryGetValue(folder, out int step) ? step : int.MaxValue, item.keys.Min());
             }
             menu = items
-                .OrderBy(m => folderStart[Folder(m.name)])
-                .ThenBy(m => m.group ? 0 : 1)
-                .ThenBy(m => m.group ? -m.keys.Length : 0)
-                .ThenBy(m => m.keys.Min())
-                .Select(m => (Folder(m.name) + "/" + (m.group ? $"{m.name}  ({m.keys.Length} keys)" : m.name), m.name, m.group))
+                .OrderBy(item => folderStart[Folder(item.name)])
+                .ThenBy(item => item.group ? 0 : 1)
+                .ThenBy(item => item.group ? -item.keys.Length : 0)
+                .ThenBy(item => item.keys.Min())
+                .Select(item => (Folder(item.name) + "/" + (item.group ? $"{item.name}  ({item.keys.Length} keys)" : item.name), item.name, item.group))
                 .ToList();
         }
 
@@ -142,10 +142,10 @@ namespace VAP.Editor {
                     var parts = path.Split('/');
                     var parent = root;
                     string folderPath = "";
-                    for (int i = 0; i < parts.Length - 1; i++) {
-                        folderPath += "/" + parts[i];
+                    for (int index = 0; index < parts.Length - 1; index++) {
+                        folderPath += "/" + parts[index];
                         if (!folders.TryGetValue(folderPath, out var folder)) {
-                            folder = new AdvancedDropdownItem(parts[i]) { id = id++ };
+                            folder = new AdvancedDropdownItem(parts[index]) { id = id++ };
                             parent.AddChild(folder);
                             folders[folderPath] = folder;
                         }

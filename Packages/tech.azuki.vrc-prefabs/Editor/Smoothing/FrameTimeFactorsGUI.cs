@@ -35,8 +35,8 @@ namespace VAP.Editor {
             kind.style.width = KindWidth;
             kind.style.marginRight = 4f;
             value.style.width = ValueWidth;
-            foreach (var e in new[] { name, kind, value }) {
-                e.style.marginLeft = 0f;
+            foreach (var element in new[] { name, kind, value }) {
+                element.style.marginLeft = 0f;
             }
             value.style.marginRight = 0f;
             var row = VAPUI.Row(name, kind, value);
@@ -47,8 +47,8 @@ namespace VAP.Editor {
         internal VisualElement Build() {
             var root = new VisualElement();
             var defaults = VAPUI.Section(root, DefaultsLabel.text, DefaultsLabel.tooltip);
-            foreach (var d in ContactSmoothingBuild.Defaults()) {
-                var row = Line(new TextField { value = d.parameter }, new EnumField(d.kind), new TextField { value = d.value.ToString(CultureInfo.InvariantCulture) });
+            foreach (var factor in ContactSmoothingBuild.Defaults()) {
+                var row = Line(new TextField { value = factor.parameter }, new EnumField(factor.kind), new TextField { value = factor.value.ToString(CultureInfo.InvariantCulture) });
                 row.SetEnabled(false);
                 defaults.Add(row);
             }
@@ -58,26 +58,26 @@ namespace VAP.Editor {
                 var parameter = new TextField();
                 var kind = new EnumField(VAPFrameTime.Kind.Smoothing);
                 var value = new FloatField();
-                parameter.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter)).stringValue = e.newValue));
-                kind.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)(VAPFrameTime.Kind)e.newValue));
-                value.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)).floatValue = e.newValue));
+                parameter.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter)).stringValue = change.newValue));
+                kind.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)(VAPFrameTime.Kind)change.newValue));
+                value.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)).floatValue = change.newValue));
                 row.Root.Add(Line(parameter, kind, value));
                 return row;
             }, (row, element, added) => {
                 var parameter = row.Root.Q<TextField>();
                 var kind = row.Root.Q<EnumField>();
                 var value = row.Root.Q<FloatField>();
-                var p = element.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter));
-                var k = element.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind));
-                var v = element.FindPropertyRelative(nameof(VAPFrameTime.Factor.value));
-                VAPUI.Set(parameter, p.stringValue);
-                if (!Equals(kind.value, (VAPFrameTime.Kind)k.enumValueIndex)) {
-                    kind.SetValueWithoutNotify((VAPFrameTime.Kind)k.enumValueIndex);
+                var property = element.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter));
+                var kindProperty = element.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind));
+                var valueProperty = element.FindPropertyRelative(nameof(VAPFrameTime.Factor.value));
+                VAPUI.Set(parameter, property.stringValue);
+                if (!Equals(kind.value, (VAPFrameTime.Kind)kindProperty.enumValueIndex)) {
+                    kind.SetValueWithoutNotify((VAPFrameTime.Kind)kindProperty.enumValueIndex);
                 }
-                VAPUI.Set(value, v.floatValue);
-                VAPUI.SetOverride(parameter, !added && p.prefabOverride);
-                VAPUI.SetOverride(kind, !added && k.prefabOverride);
-                VAPUI.SetOverride(value, !added && v.prefabOverride);
+                VAPUI.Set(value, valueProperty.floatValue);
+                VAPUI.SetOverride(parameter, !added && property.prefabOverride);
+                VAPUI.SetOverride(kind, !added && kindProperty.prefabOverride);
+                VAPUI.SetOverride(value, !added && valueProperty.prefabOverride);
             }, element => {
                 element.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter)).stringValue = "";
                 element.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)VAPFrameTime.Kind.Smoothing;

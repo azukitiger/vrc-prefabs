@@ -38,16 +38,16 @@ namespace VAP.Editor {
                 }
                 try {
                     loaded = (JsonUtility.FromJson<File>(text)?.speeds ?? Array.Empty<Entry>())
-                        .Where(e => e != null && !string.IsNullOrEmpty(e.name) && !string.IsNullOrEmpty(e.parameter) && e.speed > 0f)
+                        .Where(entry => entry != null && !string.IsNullOrEmpty(entry.name) && !string.IsNullOrEmpty(entry.parameter) && entry.speed > 0f)
                         .ToArray();
-                } catch (Exception e) {
-                    Debug.LogWarning($"[VAP Contact Smoothing] {Path} couldn't be read: {e.Message}");
+                } catch (Exception exception) {
+                    Debug.LogWarning($"[VAP Contact Smoothing] {Path} couldn't be read: {exception.Message}");
                 }
                 return loaded;
             }
         }
 
-        internal static Entry Find(string name) => Entries.FirstOrDefault(e => e.name == name);
+        internal static Entry Find(string name) => Entries.FirstOrDefault(entry => entry.name == name);
     }
 }
 #endif

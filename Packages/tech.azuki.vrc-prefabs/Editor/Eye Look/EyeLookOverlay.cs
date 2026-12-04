@@ -77,42 +77,42 @@ namespace VAP.Editor {
             pad.Add(across);
             pad.Add(dot);
             void Move(Vector2 local) {
-                var v = new Vector2(local.x / (Size / 2f) - 1f, 1f - local.y / (Size / 2f));
-                if (v.magnitude > 1f) {
-                    v.Normalize();
+                var point = new Vector2(local.x / (Size / 2f) - 1f, 1f - local.y / (Size / 2f));
+                if (point.magnitude > 1f) {
+                    point.Normalize();
                 }
-                Set(left, v);
+                Set(left, point);
             }
-            pad.RegisterCallback<PointerDownEvent>(e => {
-                if (e.button != 0) {
+            pad.RegisterCallback<PointerDownEvent>(pointerDown => {
+                if (pointerDown.button != 0) {
                     return;
                 }
-                if (e.clickCount == 2) {
+                if (pointerDown.clickCount == 2) {
                     Set(left, Vector2.zero);
                 } else {
-                    pad.CapturePointer(e.pointerId);
-                    Move(e.localPosition);
+                    pad.CapturePointer(pointerDown.pointerId);
+                    Move(pointerDown.localPosition);
                 }
-                e.StopPropagation();
+                pointerDown.StopPropagation();
             });
-            pad.RegisterCallback<PointerMoveEvent>(e => {
-                if (pad.HasPointerCapture(e.pointerId)) {
-                    Move(e.localPosition);
-                    e.StopPropagation();
+            pad.RegisterCallback<PointerMoveEvent>(pointerMove => {
+                if (pad.HasPointerCapture(pointerMove.pointerId)) {
+                    Move(pointerMove.localPosition);
+                    pointerMove.StopPropagation();
                 }
             });
-            pad.RegisterCallback<PointerUpEvent>(e => {
-                if (pad.HasPointerCapture(e.pointerId)) {
-                    pad.ReleasePointer(e.pointerId);
-                    e.StopPropagation();
+            pad.RegisterCallback<PointerUpEvent>(pointerUp => {
+                if (pad.HasPointerCapture(pointerUp.pointerId)) {
+                    pad.ReleasePointer(pointerUp.pointerId);
+                    pointerUp.StopPropagation();
                 }
             });
             column.Add(pad);
             pupil = new Slider(0f, 1f) { value = PupilDilationBuild.Neutral, style = { width = Size, marginLeft = 0f, marginRight = 0f, marginTop = 2f } };
-            pupil.RegisterValueChangedCallback(e => {
+            pupil.RegisterValueChangedCallback(change => {
                 var editor = Editor;
                 if (editor != null) {
-                    editor.SetPupil(left, e.newValue, Linked);
+                    editor.SetPupil(left, change.newValue, Linked);
                 }
                 Sync();
             });
@@ -120,30 +120,30 @@ namespace VAP.Editor {
             return column;
         }
 
-        void Set(bool left, Vector2 v) {
+        void Set(bool left, Vector2 point) {
             var editor = Editor;
             if (editor == null) {
                 return;
             }
             bool both = Linked;
             if (left || both) {
-                editor.SetPreview(("Left Eye In-Out", v.x), ("Left Eye Down-Up", v.y));
+                editor.SetPreview(("Left Eye In-Out", point.x), ("Left Eye Down-Up", point.y));
             }
             if (!left || both) {
-                editor.SetPreview(("Right Eye In-Out", -v.x), ("Right Eye Down-Up", v.y));
+                editor.SetPreview(("Right Eye In-Out", -point.x), ("Right Eye Down-Up", point.y));
             }
             Sync();
         }
 
-        void Place(VisualElement dot, Vector2 v, float dilation) {
+        void Place(VisualElement dot, Vector2 point, float dilation) {
             if (dot == null) {
                 return;
             }
             float size = Dot * Mathf.Lerp(0.6f, 1.4f, dilation);
             dot.style.width = dot.style.height = size;
             dot.style.borderTopLeftRadius = dot.style.borderTopRightRadius = dot.style.borderBottomLeftRadius = dot.style.borderBottomRightRadius = size / 2f;
-            dot.style.left = (v.x + 1f) * Size / 2f - size / 2f;
-            dot.style.top = (1f - v.y) * Size / 2f - size / 2f;
+            dot.style.left = (point.x + 1f) * Size / 2f - size / 2f;
+            dot.style.top = (1f - point.y) * Size / 2f - size / 2f;
         }
 
         static void Show(Slider slider, bool enabled, float value) {
