@@ -84,7 +84,8 @@ Adds **ear twitches** at random intervals.
 
 ## 📦 Face Tracking Prefab
 
-> Requires **VRC Eye Look** component & works with **Pupil Focus System Prefab**.
+> [!IMPORTANT]
+> Requires **VRC Eye Look** component on the avatar.
 
 VRChat drives and smooths the **Unified Expressions** blendshapes through the descriptor's **Blendshapes Sets**, so this prefab only handles the rest.
 
@@ -182,16 +183,17 @@ These are worked out from the tracking values with the formula shown.
 
 ## 📦 GoGo Loco Simplified Prefab
 
+> [!IMPORTANT]
+> Requires GoGo Loco `1.8.6` in the project
+
 **GoGo Loco controllers and menus**, simplified and improved.
 
 ### Features
 - Fixes the **Index controller finger tracking issue**
-- **Feral movement animations** toggle
 - Simplified **menu options**
 
 ### Instructions
 1. Drag and drop the prefab into the avatar's hierarchy.
-2. Requires GoGo Loco `1.8.6` in the project.
 
 ---
 
@@ -323,7 +325,8 @@ Adds a **heartbeat sound and visual display**.
 
 These are added from **Add Component** > **VAP** in the **Inspector**. They are applied when the avatar is built and are removed from the uploaded avatar.
 
-> Requires [NDMF](https://ndmf.nadena.dev) and [VRCFury](https://vrcfury.com).
+> [!IMPORTANT]
+> Requires [NDMF](https://ndmf.nadena.dev) and [VRCFury](https://vrcfury.com) in the project. These are installed automatically.
 
 Components that can only be defined once per avatar will only use the one closest to the avatar root.
 
