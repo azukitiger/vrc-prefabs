@@ -199,7 +199,13 @@ namespace VAP.Editor {
                 return;
             }
             bool selected = view.selectedIndices.Contains(row.Index);
-            item.style.backgroundColor = selected ? StyleKeyword.Null : row.Index % 2 == 1 ? VAPUI.Stripe : Color.clear;
+            if (selected) {
+                item.style.backgroundColor = StyleKeyword.Null;
+            } else if (row.Index % 2 == 1) {
+                item.style.backgroundColor = VAPUI.Stripe;
+            } else {
+                item.style.backgroundColor = Color.clear;
+            }
         }
 
         void Stripes() {

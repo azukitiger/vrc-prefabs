@@ -117,11 +117,29 @@ namespace VAP.Editor {
         internal static string Input(VAPSmoothing smoothing) =>
             !string.IsNullOrEmpty(smoothing.InputParameter) ? smoothing.InputParameter : Parameters(smoothing).FirstOrDefault();
 
-        internal static string Output(VAPSmoothing smoothing, string input) =>
-            !string.IsNullOrEmpty(smoothing.outputParameter) ? smoothing.outputParameter : input == null ? null : input + "_Smooth";
+        internal static string Output(VAPSmoothing smoothing, string input) {
+            if (!string.IsNullOrEmpty(smoothing.outputParameter)) {
+                return smoothing.outputParameter;
+            } else if (input == null) {
+                return null;
+            } else {
+                return input + "_Smooth";
+            }
+        }
 
-        internal static string TimerFor(VAPSmoothing smoothing, string output) =>
-            !smoothing.timer ? null : !string.IsNullOrEmpty(smoothing.timerParameter) ? smoothing.timerParameter : output == null ? null : Input(smoothing) is string input ? input + "_Timer" : null;
+        internal static string TimerFor(VAPSmoothing smoothing, string output) {
+            if (!smoothing.timer) {
+                return null;
+            } else if (!string.IsNullOrEmpty(smoothing.timerParameter)) {
+                return smoothing.timerParameter;
+            } else if (output == null) {
+                return null;
+            } else if (Input(smoothing) is string input) {
+                return input + "_Timer";
+            } else {
+                return null;
+            }
+        }
 
         internal static Contact Resolve(VAPSmoothing smoothing) {
             string input = Input(smoothing);
@@ -148,10 +166,15 @@ namespace VAP.Editor {
         internal static string ValueName(VAPFrameTime.Factor factor) =>
             factor.kind == VAPFrameTime.Kind.Linear ? DefaultFor(factor.kind, factor.value) ?? Prefix + "Linear" + Number(factor.value) : CustomParameter(factor.value);
 
-        internal static string SpeedParameter(string smoothing, float customSpeed) =>
-            smoothing == VAPSmoothing.None ? null
-            : IsCustom(smoothing) ? CustomParameter(customSpeed)
-            : SmoothingSpeeds.Find(smoothing)?.parameter;
+        internal static string SpeedParameter(string smoothing, float customSpeed) {
+            if (smoothing == VAPSmoothing.None) {
+                return null;
+            } else if (IsCustom(smoothing)) {
+                return CustomParameter(customSpeed);
+            } else {
+                return SmoothingSpeeds.Find(smoothing)?.parameter;
+            }
+        }
 
         internal static IEnumerable<(string smoothing, float customSpeed)> Sides(VAPSmoothing smoothing) {
             yield return (smoothing.smoothing, smoothing.customSpeed);

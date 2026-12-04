@@ -101,9 +101,16 @@ namespace VAP.Editor {
         }
 
         static Transform Root(Component component) {
-            var root = component is VRCPhysBoneBase pb ? pb.rootTransform
-                : component is VRCPhysBoneColliderBase collider ? collider.rootTransform
-                : component is ContactBase contact ? contact.rootTransform : null;
+            Transform root;
+            if (component is VRCPhysBoneBase physBone) {
+                root = physBone.rootTransform;
+            } else if (component is VRCPhysBoneColliderBase collider) {
+                root = collider.rootTransform;
+            } else if (component is ContactBase contact) {
+                root = contact.rootTransform;
+            } else {
+                root = null;
+            }
             return root != null ? root : component.transform;
         }
 
@@ -326,8 +333,17 @@ namespace VAP.Editor {
             Handles.DrawWireArc(bottom, Vector3.right, Vector3.forward, 180f, radius);
         }
 
-        static string TypeLabel(Component component) =>
-            component is VRCPhysBone ? "PhysBone" : component is VRCPhysBoneCollider ? "Collider" : component is VRCContactReceiver ? "Receiver" : "Sender";
+        static string TypeLabel(Component component) {
+            if (component is VRCPhysBone) {
+                return "PhysBone";
+            } else if (component is VRCPhysBoneCollider) {
+                return "Collider";
+            } else if (component is VRCContactReceiver) {
+                return "Receiver";
+            } else {
+                return "Sender";
+            }
+        }
 
         static bool IsPinned(Component component) => pinnedCache.Contains(component);
 
@@ -339,10 +355,15 @@ namespace VAP.Editor {
                 return icon;
             }
 
-            icon = component is VRCPhysBone ? VAPIcons.Make(InBone)
-                : component is VRCPhysBoneCollider ? VAPIcons.Make(InCollider)
-                : component is VRCContactReceiver ? VAPIcons.Make(InReceiver)
-                : VAPIcons.Make(InSender);
+            if (component is VRCPhysBone) {
+                icon = VAPIcons.Make(InBone);
+            } else if (component is VRCPhysBoneCollider) {
+                icon = VAPIcons.Make(InCollider);
+            } else if (component is VRCContactReceiver) {
+                icon = VAPIcons.Make(InReceiver);
+            } else {
+                icon = VAPIcons.Make(InSender);
+            }
             typeIcons[type] = icon;
             return icon;
         }

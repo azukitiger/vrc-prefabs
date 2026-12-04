@@ -196,7 +196,14 @@ namespace VAP.Editor {
                 float half = rect.width * 0.5f;
                 var content = new GUIContent(EditorGUIUtility.ObjectContent(clip, typeof(AnimationClip))) { tooltip = folder + list };
                 EditorGUI.LabelField(new Rect(rect.x, rect.y, half - 4f, rect.height), content);
-                string right = single ? string.Join(", ", properties) : properties.Count == 1 ? "1 property" : $"{properties.Count} properties";
+                string right;
+                if (single) {
+                    right = string.Join(", ", properties);
+                } else if (properties.Count == 1) {
+                    right = "1 property";
+                } else {
+                    right = $"{properties.Count} properties";
+                }
                 EditorGUI.LabelField(new Rect(rect.x + half, rect.y, half, rect.height), new GUIContent(right, folder + list), EditorStyles.miniLabel);
             }
             EditorGUILayout.EndScrollView();

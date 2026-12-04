@@ -475,8 +475,17 @@ namespace VAP.Editor {
             return row;
         }
 
-        internal static HelpBoxMessageType Type(MessageType type) =>
-            type == MessageType.Error ? HelpBoxMessageType.Error : type == MessageType.Warning ? HelpBoxMessageType.Warning : type == MessageType.Info ? HelpBoxMessageType.Info : HelpBoxMessageType.None;
+        internal static HelpBoxMessageType Type(MessageType type) {
+            if (type == MessageType.Error) {
+                return HelpBoxMessageType.Error;
+            } else if (type == MessageType.Warning) {
+                return HelpBoxMessageType.Warning;
+            } else if (type == MessageType.Info) {
+                return HelpBoxMessageType.Info;
+            } else {
+                return HelpBoxMessageType.None;
+            }
+        }
 
         internal static HelpBox Status(long ms, Func<(string text, MessageType type)> make) {
             var box = new HelpBox("", HelpBoxMessageType.None);

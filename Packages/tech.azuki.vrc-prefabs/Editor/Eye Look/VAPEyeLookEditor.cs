@@ -154,8 +154,8 @@ namespace VAP.Editor {
                 AfterRevert = Rehide,
                 CanDelete = () => !Previewing,
                 Deleted = index => {
-                    testLeft = testLeft == index ? -1 : testLeft > index ? testLeft - 1 : testLeft;
-                    testRight = testRight == index ? -1 : testRight > index ? testRight - 1 : testRight;
+                    testLeft = AfterDelete(testLeft, index);
+                    testRight = AfterDelete(testRight, index);
                 },
             };
             fades.Picker = button => {
@@ -306,7 +306,25 @@ namespace VAP.Editor {
             }
         }
 
-        static int FadeSide(VAPEyeLook.Fade fade) => fade.useLeft && !fade.useRight ? 0 : fade.useRight && !fade.useLeft ? 1 : 2;
+        static int AfterDelete(int test, int index) {
+            if (test == index) {
+                return -1;
+            } else if (test > index) {
+                return test - 1;
+            } else {
+                return test;
+            }
+        }
+
+        static int FadeSide(VAPEyeLook.Fade fade) {
+            if (fade.useLeft && !fade.useRight) {
+                return 0;
+            } else if (fade.useRight && !fade.useLeft) {
+                return 1;
+            } else {
+                return 2;
+            }
+        }
 
         internal static (int left, int right) ClickEye(int left, int right, int index, int side) {
             bool both = left >= 0 && left == right;
@@ -315,9 +333,17 @@ namespace VAP.Editor {
                 return on ? (-1, -1) : (index, index);
             }
             if (side == 0) {
-                return left == index && !both ? (-1, right) : (index, both ? -1 : right);
+                if (left == index && !both) {
+                    return (-1, right);
+                } else {
+                    return (index, both ? -1 : right);
+                }
             }
-            return right == index && !both ? (left, -1) : (both ? -1 : left, index);
+            if (right == index && !both) {
+                return (left, -1);
+            } else {
+                return (both ? -1 : left, index);
+            }
         }
 
         void ClickTest(int index) {
@@ -578,7 +604,14 @@ namespace VAP.Editor {
                 float value = limited[index];
                 float angle = Angle(value, limits[index].min, limits[index].max);
                 var limit = rig.FirstOrDefault(candidate => candidate.name == limits[index].name);
-                float muscle = limit.name == null ? value : angle >= 0f ? (limit.max > 0.01f ? angle / limit.max : 0f) : (limit.min < -0.01f ? angle / -limit.min : 0f);
+                float muscle;
+                if (limit.name == null) {
+                    muscle = value;
+                } else if (angle >= 0f) {
+                    muscle = limit.max > 0.01f ? angle / limit.max : 0f;
+                } else {
+                    muscle = limit.min < -0.01f ? angle / -limit.min : 0f;
+                }
                 muscles.Add((limits[index].name, muscle));
             }
             ApplyPupilPreview();
@@ -656,7 +689,14 @@ namespace VAP.Editor {
         static void SetSides(EntryRow row, SerializedProperty entry, bool plain) {
             var property = entry.FindPropertyRelative("useLeft");
             var useRight = entry.FindPropertyRelative("useRight");
-            int side = property.boolValue && !useRight.boolValue ? 0 : useRight.boolValue && !property.boolValue ? 1 : 2;
+            int side;
+            if (property.boolValue && !useRight.boolValue) {
+                side = 0;
+            } else if (useRight.boolValue && !property.boolValue) {
+                side = 1;
+            } else {
+                side = 2;
+            }
             if (row.Side.index != side) {
                 row.Side.SetValueWithoutNotify(SideNames[side]);
             }
@@ -706,7 +746,7 @@ namespace VAP.Editor {
             row.Second.style.paddingLeft = previewing ? 24f : 0f;
             VAPUI.Set(row.Name, shape.stringValue);
             VAPUI.SetOverride(row.Name, !plain && shape.prefabOverride);
-            VAPUI.SetStatus(row.Warning, string.IsNullOrEmpty(shape.stringValue) ? "Empty; type a name or pick one with the search button." : !AvatarShapes().Contains(shape.stringValue) ? "The avatar doesn't have this blendshape." : null);
+            VAPUI.SetStatus(row.Warning, BlendshapeProblem(shape.stringValue));
             SetSides(row, entry, plain);
             VAPUI.Set(row.Amount, amount.floatValue);
             VAPUI.SetOverride(row.Amount, !plain && amount.prefabOverride);

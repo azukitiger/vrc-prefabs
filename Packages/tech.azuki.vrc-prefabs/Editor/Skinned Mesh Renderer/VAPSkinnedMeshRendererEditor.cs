@@ -432,7 +432,13 @@ namespace VAP.Editor {
                 string name = mesh.GetBlendShapeName(index);
                 bool selected = name == selectedShape;
                 int position = rows.IndexOf(index);
-                row.style.backgroundColor = selected ? SelectedColor : position % 2 == 1 ? VAPUI.Stripe : Color.clear;
+                if (selected) {
+                    row.style.backgroundColor = SelectedColor;
+                } else if (position % 2 == 1) {
+                    row.style.backgroundColor = VAPUI.Stripe;
+                } else {
+                    row.style.backgroundColor = Color.clear;
+                }
             }
             if (reveal) {
                 reveal = false;
@@ -635,7 +641,15 @@ namespace VAP.Editor {
                 row.Root.SetEnabled(!NormalsLocked);
                 var available = Owner != null && Owner.wrapped != null ? Blendshapes.Names(Owner.wrapped.sharedMesh) : new string[0];
                 string value = element.stringValue;
-                VAPUI.SetStatus(icon, string.IsNullOrEmpty(value) ? "Empty; type a name or pick one with the search button." : !available.Contains(value) ? "The mesh doesn't have this blendshape." : null);
+                string status;
+                if (string.IsNullOrEmpty(value)) {
+                    status = "Empty; type a name or pick one with the search button.";
+                } else if (!available.Contains(value)) {
+                    status = "The mesh doesn't have this blendshape.";
+                } else {
+                    status = null;
+                }
+                VAPUI.SetStatus(icon, status);
             }, element => element.stringValue = "", RefreshNormals);
             normals.Picker = button => MultiPick.Show(button, "Blendshapes", "No blendshapes on this mesh", MeshBlendshapes(), Added(),
                 picked => normals.Append(picked, (element, name) => element.stringValue = name));

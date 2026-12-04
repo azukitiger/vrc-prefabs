@@ -45,7 +45,15 @@ namespace VAP.Editor {
         static readonly GUIContent[] LimitModeNames =
             { new GUIContent("Limit Blendshape (Max)"), new GUIContent("Limit Blendshape (Min)") };
 
-        static int TabOfMode(int mode) => mode == ModeForward ? TabAnimator : mode == ModeBlendSet ? TabBlendSet : TabBlendshape;
+        static int TabOfMode(int mode) {
+            if (mode == ModeForward) {
+                return TabAnimator;
+            } else if (mode == ModeBlendSet) {
+                return TabBlendSet;
+            } else {
+                return TabBlendshape;
+            }
+        }
         static int ModeOf(SerializedProperty element) => element.FindPropertyRelative("targetMode").intValue;
 
         ReorderableList reorderable, trackingList;
@@ -241,8 +249,15 @@ namespace VAP.Editor {
                     listArray.arraySize++;
                     var element = listArray.GetArrayElementAtIndex(listArray.arraySize - 1);
                     element.boxedValue = new VRCAvatarDescriptor.FaceTrackingParameterBehavior();
-                    element.FindPropertyRelative("targetMode").intValue =
-                        Tab == TabAnimator ? ModeForward : Tab == TabBlendSet ? ModeBlendSet : ModeApply;
+                    int targetMode;
+                    if (Tab == TabAnimator) {
+                        targetMode = ModeForward;
+                    } else if (Tab == TabBlendSet) {
+                        targetMode = ModeBlendSet;
+                    } else {
+                        targetMode = ModeApply;
+                    }
+                    element.FindPropertyRelative("targetMode").intValue = targetMode;
                     element.isExpanded = true;
                     listArray.serializedObject.ApplyModifiedProperties();
                     GUIUtility.ExitGUI();
@@ -567,9 +582,14 @@ namespace VAP.Editor {
             var keyRect = new Rect(modeRect.xMax + 4f, modeRect.y, header.targetXMax - modeRect.xMax - 4f, Line);
             var keys = TrackingKeyGroups.Resolve(keyProp.stringValue);
             string itemSet = ItemSet(setProp);
-            var keyLabel = string.IsNullOrEmpty(keyProp.stringValue) ? KeyPrompt
-                : new GUIContent(keys != null && keys.Length > 1 ? $"{keyProp.stringValue}  ({keys.Length} keys)" : keyProp.stringValue,
-                    keys == null ? "Unknown tracking key." : string.Join("\n", keys.Select(keyIndex => TrackingKeyGroups.Keys[keyIndex])));
+            GUIContent keyLabel;
+            if (string.IsNullOrEmpty(keyProp.stringValue)) {
+                keyLabel = KeyPrompt;
+            } else {
+                string keyText = keys != null && keys.Length > 1 ? $"{keyProp.stringValue}  ({keys.Length} keys)" : keyProp.stringValue;
+                string keyTooltip = keys == null ? "Unknown tracking key." : string.Join("\n", keys.Select(keyIndex => TrackingKeyGroups.Keys[keyIndex]));
+                keyLabel = new GUIContent(keyText, keyTooltip);
+            }
             if (EditorGUI.DropdownButton(keyRect, keyLabel, FocusType.Keyboard)) {
                 TrackingKeyGroups.ShowMenu(keyRect, keyProp.stringValue, VAPEditorGUI.Setter(keyProp));
             }
@@ -850,7 +870,15 @@ namespace VAP.Editor {
 
         static bool IsBlendshapeMode(SerializedProperty sdk) => System.Array.IndexOf(BlendshapeModes, ModeOf(sdk)) >= 0;
 
-        static float InputsHeight(bool custom, int count) => custom ? Step : Step * (count + 2) + (count == 32 ? 40f : 0f);
+        static float InputsHeight(bool custom, int count) {
+            if (custom) {
+                return Step;
+            } else if (count == 32) {
+                return Step * (count + 2) + 40f;
+            } else {
+                return Step * (count + 2);
+            }
+        }
 
         static bool HasCustomExpression(SerializedProperty sdk) =>
             sdk.isExpanded && sdk.FindPropertyRelative("combineMode").intValue == CustomCombineMode;

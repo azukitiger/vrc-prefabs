@@ -140,7 +140,14 @@ namespace VAP.Editor {
                 var toggle = new Toggle { tooltip = "Whether this item starts on.", style = { width = VAPMenuUI.CheckWidth, marginLeft = 0f, marginRight = 0f } };
                 toggle.RegisterValueChangedCallback(change => {
                     bool isBool = p0.valueType == VRCExpressionParameters.ValueType.Bool;
-                    float value = isBool ? (change.newValue ? 1f : 0f) : (change.newValue ? control.value : 0f);
+                    float value;
+                    if (!change.newValue) {
+                        value = 0f;
+                    } else if (isBool) {
+                        value = 1f;
+                    } else {
+                        value = control.value;
+                    }
                     ExpressionsOverrides.SetDefault(owner, p0.name, value, p0.defaultValue);
                 });
                 main.Add(toggle);

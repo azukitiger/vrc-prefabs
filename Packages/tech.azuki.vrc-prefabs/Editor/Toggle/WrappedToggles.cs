@@ -214,10 +214,15 @@ namespace VAP.Editor {
             return true;
         }
 
-        static System.Type WrapperFor(Component component) =>
-            VAPToggleEditor.IsWrappable(component) ? typeof(VAPToggle)
-            : VRCFuryWrap.HasFeature(component, FullControllerSource.FeatureType) ? typeof(VAPFullController)
-            : null;
+        static System.Type WrapperFor(Component component) {
+            if (VAPToggleEditor.IsWrappable(component)) {
+                return typeof(VAPToggle);
+            } else if (VRCFuryWrap.HasFeature(component, FullControllerSource.FeatureType)) {
+                return typeof(VAPFullController);
+            } else {
+                return null;
+            }
+        }
 
         [MenuItem("CONTEXT/VRCFury/Wrap with VAP", true)]
         static bool ValidateWrap(MenuCommand command) =>
