@@ -771,7 +771,7 @@ namespace VAP.Editor {
 
                     pointerDown.StopImmediatePropagation();
 #if !UNITY_2023_2_OR_NEWER
-                    e.PreventDefault();
+                    pointerDown.PreventDefault();
 #endif
                     UnityEditor.PopupWindow.Show(worldBound, new ListPopup());
                 }, TrickleDown.TrickleDown);

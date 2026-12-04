@@ -1,3 +1,6 @@
+# Version 3.7.3
+- Unity 2022 fix for VRC Gizmos.
+
 ## Version 3.7.2
 - UI fixes.
 - Replaced Pupil Dilation Prefab with VRC Eye Look.
