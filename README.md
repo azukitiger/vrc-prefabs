@@ -417,7 +417,7 @@ Custom factors can be added in the **Frame Time** section, named after the param
 
 Handles the eye rotations and blinking, from both VRChat's simulated eye tracking and the user's own eye tracking. It also sets up the avatar descriptor's **Eye Look** and **Face Tracking** at build time. It creates 5 behavior parameters.
 
-It also gives a pupil dilation per eye in `VAP/Pupil/LeftDilation` and `VAP/Pupil/RightDilation`, from `0` (constricted) through `0.5` (neutral) to `1` (dilated), for the avatar's own animators to read. The dilation adds up an input from animations or face tracking and **Pupil Behavior**, kept between `0` and `1`. Extra dilation while blinking works like an **Eased Additive** **Pupil Behavior** entry. The user's own setting then moves where neutral lands while `0` and `1` stay in place, so with the setting at `0.75` a dilation of `0.75` becomes `0.875`. **Dilation Range** can narrow that span for each setting. Only the extra dilation while blinking is smoothed, in two passes with the `Touch` [Frame Time](#frame-time) factor. The input and **Pupil Behavior** are added as they are, so their parameters should already be smoothed. When no animator on the avatar uses either output, nothing is added for the pupils.
+It can also give a pupil dilation per eye in `VAP/Pupil/LeftDilation` and `VAP/Pupil/RightDilation`, from `0` (constricted) through `0.5` (neutral) to `1` (dilated), for the avatar's own animators to read. It is turned on in **Dilation Range**.
 
 ### Configuration
 
@@ -465,7 +465,9 @@ List parameters in **Blink Behavior** to force shut the eyelids for VRC simulate
 
 #### Dilation Range
 
-Limits how far the pupils can constrict or dilate, depending on the user's dilation setting. Fully constricted lands on **Min Constrict Value**, fully dilated on **Max Dilation Value**, and neutral lands on the setting itself, kept between the two. For example, with the setting at `1` and the default `0.25` to `1`, a dilation of `0` gives `0.25` and `0.5` gives `1`. No parameter is added for it.
+Turns the pupil dilation on and limits how far the pupils can constrict or dilate, depending on the user's dilation setting. The dilation adds up the input, **Blink Dilation** and **Pupil Behavior**, kept between `0` and `1`. The user's own setting then moves where neutral lands while `0` and `1` stay in place, so with the setting at `0.75` a dilation of `0.75` becomes `0.875`.
+
+Fully constricted lands on **Min Constrict Value**, fully dilated on **Max Dilation Value**, and neutral lands on the setting itself, kept between the two. For example, with the setting at `1` and the default `0.25` to `1`, a dilation of `0` gives `0.25` and `0.5` gives `1`. No parameter is added for it.
 
 | Row | Description |
 |-|-|
@@ -478,7 +480,7 @@ Settings in between blend between the rows.
 
 #### Blink Dilation
 
-Blendshapes that close the eyes. At build time, every animation in the avatar's animators that moves one of them also dilates the pupil of that eye. Once the blendshape goes past `0.9`, the pupil dilates by `0.3` more, eased like an **Eased Additive** **Pupil Behavior** entry so it fades out near fully dilated.
+Blendshapes that close the eyes. At build time, every animation in the avatar's animators that moves one of them also dilates the pupil of that eye. Once the blendshape goes past `0.9`, the pupil dilates by `0.3` more, eased like an **Eased Additive** **Pupil Behavior** entry so it fades out near fully dilated. This extra dilation is smoothed in two passes with the `Touch` [Frame Time](#frame-time) factor.
 
 | Setting | Description |
 |-|-|
@@ -487,7 +489,7 @@ Blendshapes that close the eyes. At build time, every animation in the avatar's 
 
 #### Pupil Behavior
 
-Works like **Blink Behavior**, but each entry adds its **Dilation** to the dilation of the eyes it is set for. Every entry is added, so two entries at `0.2` dilate by `0.4`. No parameter is added for it.
+Works like **Blink Behavior**, but each entry adds its **Dilation** to the dilation of the eyes it is set for. Every entry is added, so two entries at `0.2` dilate by `0.4`. Parameters are added as they are, so they should already be smoothed. No parameter is added for it.
 
 | Setting | Description |
 |-|-|
@@ -524,8 +526,8 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 | VAP/EyeLook/RightFade | Float | 0 to 1 | Same for the right eye. |
 | VAP/EyeLook/LeftVerticalFade | Float | 0 to 1 | Fades only the up and down `EyeLook*` blendshapes of the left eye. **Eye Look Fade** sets it in animations at build time. |
 | VAP/EyeLook/RightVerticalFade | Float | 0 to 1 | Same for the right eye. |
-| VAP/Pupil/LeftDilationInput | Float | 0 to 1 | Moves the left eye's dilation, for example from face tracking or expressions. 0.5 changes nothing, 0 constricts and 1 dilates by the full range. Only used when an animator on the avatar has it. |
-| VAP/Pupil/RightDilationInput | Float | 0 to 1 | Same for the right eye. When it is `None`, the right eye uses the left one. |
+| VAP/Pupil/LeftDilationInput | Float | 0 to 1 | Moves the left eye's dilation, for example from face tracking or expressions. 0.5 changes nothing, 0 constricts and 1 dilates by the full range. Defaults to `0.5`. Added as it is, so it should already be smoothed. |
+| VAP/Pupil/RightDilationInput | Float | 0 to 1 | Same for the right eye. |
 | VAP/Pupil/LeftBlink | Float | 0 to 1 | How closed the left eye is for **Blink Dilation**. Past `0.9`, the left pupil gets its blink dilation. **Blink Dilation** sets it at build time in every animation that moves one of its blendshapes. With **Use Eyelid Tracking**, `VAP/EyeLidLeft` shut past the same point also counts. |
 | VAP/Pupil/RightBlink | Float | 0 to 1 | Same for the right eye. |
 
