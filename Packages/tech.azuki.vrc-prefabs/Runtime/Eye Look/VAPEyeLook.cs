@@ -167,6 +167,9 @@ namespace VAP {
         }
 
         [NotKeyable]
+        public bool pupilDilation;
+
+        [NotKeyable]
         [FormerlySerializedAs("pupilEyesClosed")]
         public List<EyeShape> pupilBlinks = new List<EyeShape>();
 

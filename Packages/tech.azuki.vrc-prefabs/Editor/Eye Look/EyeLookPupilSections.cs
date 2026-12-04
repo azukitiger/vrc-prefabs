@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -11,6 +10,7 @@ namespace VAP.Editor {
         const string PupilBlinksName = nameof(VAPEyeLook.pupilBlinks);
         const string PupilLidName = nameof(VAPEyeLook.pupilEyelidTracking);
         const string PupilBehaviorsName = nameof(VAPEyeLook.pupilBehaviors);
+        const string PupilDilationName = nameof(VAPEyeLook.pupilDilation);
         static readonly (string field, string label, string at)[] PupilRanges = {
             (nameof(VAPEyeLook.pupilRangeLow), "Set Constricted", "0"),
             (nameof(VAPEyeLook.pupilRangeNeutral), "Set Neutral", "0.5"),
@@ -21,83 +21,29 @@ namespace VAP.Editor {
         readonly List<(FloatField min, FloatField max)> pupilRangeFields = new List<(FloatField, FloatField)>();
         VAPList pupilBlinks, pupilBehaviors;
         Toggle pupilLid;
-        float pupilLeft = PupilDilationBuild.Neutral, pupilRight = PupilDilationBuild.Neutral;
-        List<(int side, BlendTree tree)> pupilTrees;
-
-        List<(int side, BlendTree tree)> PupilTrees {
-            get {
-                if (pupilTrees == null) {
-                    var descriptor = Target != null ? VAPAvatar.Descriptor(Target) : null;
-                    pupilTrees = PupilDilationBuild.PreviewTrees(descriptor != null ? descriptor.gameObject : null);
-                }
-                return pupilTrees;
-            }
-        }
-
-        internal bool HasPupils => Target != null && PupilTrees.Count > 0;
-
-        internal float PupilValue(bool left) => left ? pupilLeft : pupilRight;
-
-        internal void SetPupil(bool left, float value, bool both) {
-            value = Mathf.Clamp01(value);
-            if (left || both) {
-                pupilLeft = value;
-            }
-            if (!left || both) {
-                pupilRight = value;
-            }
-            ApplyPreview();
-        }
-
-        void ResetPupilPreview() {
-            pupilLeft = pupilRight = PupilDilationBuild.Neutral;
-            pupilTrees = null;
-        }
-
-        void ApplyPupilPreview() {
-            EyeLookPreview.Pupils(PupilDilationBuild.PreviewWeights(PupilTrees, PupilDilationBuild.Map(Target, pupilLeft, PupilDilationBuild.Neutral), PupilDilationBuild.Map(Target, pupilRight, PupilDilationBuild.Neutral)));
-        }
+        VisualElement pupilRangeTable;
+        System.Action refreshPupilEnabled;
 
         void BuildPupil(VisualElement root) {
-            pupilBlinkBox = new VAPBox("VAP.EyeLook.PupilBlink", "Blink Dilation") {
-                Description = "Dilates the pupils while these blendshapes close the eyes.",
-                Overrides = () => new[] { Prop(PupilBlinksName), Prop(PupilLidName) },
+            bool collapsible = UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(((Component)target).gameObject) != null;
+            pupilRangeBox = new VAPBox("VAP.EyeLook.PupilRange", "Dilation Range", true, true, collapsible) {
+                Description = "Limits how far the pupils can constrict or dilate, depending on the user's Dilation Set. Values in between blend.",
+                Overrides = () => PupilRanges.Select(row => Prop(row.field)).Append(Prop(PupilDilationName)).ToArray(),
                 AfterRevert = Rehide,
             };
-            pupilLid = new Toggle("Use Eyelid Tracking") { tooltip = "Also dilates the pupils when the tracked eyelids are nearly shut." };
-            pupilLid.style.marginLeft = pupilLid.style.marginRight = 0f;
-            pupilLid.style.marginTop = 4f;
-            pupilLid.RegisterValueChangedCallback(change => {
+            pupilRangeBox.SetBackground(VAPMenuUI.BoxFill);
+            if (!collapsible) {
+                pupilRangeBox.SetExpanded(true);
+            }
+            refreshPupilEnabled = pupilRangeBox.AddEnabled(() => Prop(PupilDilationName).boolValue, on => {
                 serializedObject.Update();
-                serializedObject.FindProperty(PupilLidName).boolValue = change.newValue;
+                serializedObject.FindProperty(PupilDilationName).boolValue = on;
                 serializedObject.ApplyModifiedProperties();
                 Refresh();
-            });
-            VAPUI.ContextMenu(pupilLid, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(PupilLidName) }, Rehide));
-            pupilBlinkBox.Body.Add(pupilLid);
-            pupilBlinks = new VAPList(serializedObject, PupilBlinksName, () => MakePupilEye(PupilBlinksName), (row, property, added) => BindPupilEye((PupilRow)row, property, added), AddPupilEye, Refresh) { AfterRevert = Rehide };
-            pupilBlinks.Picker = button => PickPupilEyes(button, pupilBlinks, PupilBlinksName);
-            pupilBlinkBox.Body.Add(UIDefaults(pupilBlinks.Root));
-            root.Add(pupilBlinkBox.Root);
-
-            pupilBehaviorBox = new VAPBox("VAP.EyeLook.PupilBehavior", "Pupil Behavior") {
-                Description = "Adds to the pupil dilation from parameters, like contacts or physbones.",
-                Overrides = () => new[] { Prop(PupilBehaviorsName) },
-                AfterRevert = Rehide,
-            };
-            pupilBehaviors = new VAPList(serializedObject, PupilBehaviorsName, MakePupilBehavior, (row, property, added) => BindBehavior((EntryRow)row, property, added), AddPupilBehavior, Refresh) {
-                AfterRevert = Rehide,
-            };
-            pupilBehaviorBox.Body.Add(UIDefaults(pupilBehaviors.Root));
-            root.Add(pupilBehaviorBox.Root);
-
-            pupilRangeBox = new VAPBox("VAP.EyeLook.PupilRange", "Dilation Range") {
-                Description = "Limits how far the pupils can constrict or dilate, depending on the user's Dilation Set. Values in between blend.",
-                Overrides = () => PupilRanges.Select(row => Prop(row.field)).ToArray(),
-                AfterRevert = Rehide,
-            };
+            }, () => Locked, null, "Builds the pupil dilation, Blink Dilation and Pupil Behavior. Off adds nothing for the pupils.");
             pupilRangeFields.Clear();
             var table = VAPUI.Box();
+            pupilRangeTable = table;
             var header = VAPUI.TableRow(new[] { "", "Min Constrict Value", "Max Dilation Value" }, RangeColumns, true, false, false, false);
             header[1].tooltip = "How far the pupils can constrict at that Dilation Set.";
             header[2].tooltip = "How far the pupils can dilate at that Dilation Set.";
@@ -129,18 +75,55 @@ namespace VAP.Editor {
             }
             pupilRangeBox.Body.Add(table);
             root.Add(pupilRangeBox.Root);
+
+            pupilBlinkBox = new VAPBox("VAP.EyeLook.PupilBlink", "Blink Dilation") {
+                Description = "Dilates the pupils while these blendshapes close the eyes.",
+                Overrides = () => new[] { Prop(PupilBlinksName), Prop(PupilLidName) },
+                AfterRevert = Rehide,
+            };
+            pupilLid = new Toggle("Use Eyelid Tracking") { tooltip = "Also dilates the pupils when the tracked eyelids are nearly shut." };
+            pupilLid.style.marginLeft = pupilLid.style.marginRight = 0f;
+            pupilLid.style.marginTop = 4f;
+            pupilLid.RegisterValueChangedCallback(change => {
+                serializedObject.Update();
+                serializedObject.FindProperty(PupilLidName).boolValue = change.newValue;
+                serializedObject.ApplyModifiedProperties();
+                Refresh();
+            });
+            VAPUI.ContextMenu(pupilLid, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(PupilLidName) }, Rehide));
+            pupilBlinkBox.Body.Add(pupilLid);
+            pupilBlinks = new VAPList(serializedObject, PupilBlinksName, () => MakePupilEye(PupilBlinksName), (row, property, added) => BindPupilEye((PupilRow)row, property, added), AddPupilEye, Refresh) { AfterRevert = Rehide };
+            pupilBlinks.Picker = button => PickPupilEyes(button, pupilBlinks, PupilBlinksName);
+            pupilBlinkBox.Body.Add(UIDefaults(pupilBlinks.Root));
+            root.Add(pupilBlinkBox.Root);
+
+            pupilBehaviorBox = new VAPBox("VAP.EyeLook.PupilBehavior", "Pupil Behavior") {
+                Description = "Adds to the pupil dilation from parameters, like contacts or physbones.",
+                Overrides = () => new[] { Prop(PupilBehaviorsName) },
+                AfterRevert = Rehide,
+            };
+            pupilBehaviors = new VAPList(serializedObject, PupilBehaviorsName, MakePupilBehavior, (row, property, added) => BindBehavior((EntryRow)row, property, added), AddPupilBehavior, Refresh) {
+                AfterRevert = Rehide,
+            };
+            pupilBehaviorBox.Body.Add(UIDefaults(pupilBehaviors.Root));
+            root.Add(pupilBehaviorBox.Root);
         }
 
         void RefreshPupil(VAPEyeLook eyeLook) {
+            bool enabled = Prop(PupilDilationName).boolValue;
+            refreshPupilEnabled();
+            pupilRangeTable.SetEnabled(enabled);
+            pupilBlinkBox.SetDependencyDisabled(!enabled);
+            pupilBehaviorBox.SetDependencyDisabled(!enabled);
             var lid = serializedObject.FindProperty(PupilLidName);
             VAPUI.Set(pupilLid, lid.boolValue);
             VAPUI.SetOverride(pupilLid, lid.prefabOverride);
             var blinkList = serializedObject.FindProperty(PupilBlinksName);
             pupilBlinkBox.SetHeader("Blink Dilation", blinkList.arraySize + (blinkList.arraySize == 1 ? " Blendshape" : " Blendshapes"), VRCFuryWrap.Changed(blinkList) || VRCFuryWrap.Changed(lid));
-            pupilBlinks.Refresh(!Locked, !Locked);
+            pupilBlinks.Refresh(!Locked && enabled, !Locked && enabled);
             var behaviorList = serializedObject.FindProperty(PupilBehaviorsName);
             pupilBehaviorBox.SetHeader("Pupil Behavior", behaviorList.arraySize + (behaviorList.arraySize == 1 ? " Parameter" : " Parameters"), VRCFuryWrap.Changed(behaviorList));
-            pupilBehaviors.Refresh(!Locked, !Locked);
+            pupilBehaviors.Refresh(!Locked && enabled, !Locked && enabled);
             bool rangeChanged = false;
             for (int index = 0; index < PupilRanges.Length; index++) {
                 var range = serializedObject.FindProperty(PupilRanges[index].field);
@@ -152,7 +135,7 @@ namespace VAP.Editor {
                 VAPUI.SetOverride(pupilRangeFields[index].max, max.prefabOverride);
                 rangeChanged |= VRCFuryWrap.Changed(range);
             }
-            pupilRangeBox.SetHeader("Dilation Range", null, rangeChanged);
+            pupilRangeBox.SetHeader("Dilation Range", null, rangeChanged || VRCFuryWrap.Changed(Prop(PupilDilationName)));
         }
 
         class PupilRow : VAPListRow {

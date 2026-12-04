@@ -78,8 +78,17 @@ namespace VAP.Editor {
 
         internal static string SpeedParameter() => SmoothingSpeeds.Find(Smoothing)?.parameter;
 
-        static VAPEyeLook Component(GameObject avatarRoot) =>
-            avatarRoot == null ? null : VAPAvatar.RootFirst(avatarRoot.GetComponentsInChildren<VAPEyeLook>(true)).FirstOrDefault();
+        static VAPEyeLook Component(GameObject avatarRoot) {
+            if (avatarRoot == null) {
+                return null;
+            }
+            var eyeLook = VAPAvatar.RootFirst(avatarRoot.GetComponentsInChildren<VAPEyeLook>(true)).FirstOrDefault();
+            if (eyeLook != null && eyeLook.pupilDilation) {
+                return eyeLook;
+            } else {
+                return null;
+            }
+        }
 
         internal static List<AnimatorController> AvatarControllers(GameObject avatarRoot) {
             var list = new List<AnimatorController>();
@@ -334,93 +343,6 @@ namespace VAP.Editor {
                 Debug.Log(Log + $"Added blink curves to {clips} animations in {layers} layers.", eyeLook);
             }
             return used;
-        }
-
-        internal static List<(int side, BlendTree tree)> PreviewTrees(GameObject avatarRoot) {
-            var trees = new List<(int, BlendTree)>();
-            if (Component(avatarRoot) == null) {
-                return trees;
-            }
-            var map = Names(avatarRoot, null, new HashSet<string>(), false);
-            var outputs = new[] { map["pupilOutL"], map["pupilOutR"] };
-            var seen = new HashSet<Object>();
-            void Walk(Motion motion) {
-                if (!(motion is BlendTree tree) || !seen.Add(tree)) {
-                    return;
-                }
-                int side = Array.IndexOf(outputs, tree.blendParameter);
-                if (tree.blendType == BlendTreeType.Simple1D && side >= 0) {
-                    trees.Add((side, tree));
-                    return;
-                }
-                foreach (var child in tree.children) {
-                    Walk(child.motion);
-                }
-            }
-            void Machine(AnimatorStateMachine machine) {
-                if (machine == null || !seen.Add(machine)) {
-                    return;
-                }
-                foreach (var child in machine.states) {
-                    Walk(child.state != null ? child.state.motion : null);
-                }
-                foreach (var child in machine.stateMachines) {
-                    Machine(child.stateMachine);
-                }
-            }
-            foreach (var controller in AvatarControllers(avatarRoot)) {
-                foreach (var layer in controller.layers) {
-                    Machine(layer.stateMachine);
-                }
-            }
-            return trees;
-        }
-
-        static IEnumerable<(Motion motion, float weight)> LineWeights(BlendTree tree, float value) {
-            var children = tree.children.Where(child => child.motion != null).OrderBy(child => child.threshold).ToList();
-            if (children.Count == 0) {
-                yield break;
-            }
-            if (value <= children[0].threshold) {
-                yield return (children[0].motion, 1f);
-                yield break;
-            }
-            for (int index = 1; index < children.Count; index++) {
-                if (value <= children[index].threshold) {
-                    float fraction = Mathf.InverseLerp(children[index - 1].threshold, children[index].threshold, value);
-                    yield return (children[index - 1].motion, 1f - fraction);
-                    yield return (children[index].motion, fraction);
-                    yield break;
-                }
-            }
-            yield return (children[children.Count - 1].motion, 1f);
-        }
-
-        internal static Dictionary<string, float> PreviewWeights(List<(int side, BlendTree tree)> trees, float left, float right) {
-            var weights = new Dictionary<string, float>();
-            foreach (var (side, tree) in trees ?? new List<(int, BlendTree)>()) {
-                var sums = new Dictionary<string, float>();
-                void Add(Motion motion, float weight) {
-                    if (motion is AnimationClip clip) {
-                        foreach (var binding in AnimationUtility.GetCurveBindings(clip).Where(curveBinding => curveBinding.type == typeof(SkinnedMeshRenderer) && curveBinding.propertyName.StartsWith("blendShape."))) {
-                            string shape = binding.propertyName.Substring("blendShape.".Length);
-                            sums.TryGetValue(shape, out float sum);
-                            sums[shape] = sum + weight * AnimationUtility.GetEditorCurve(clip, binding).Evaluate(0f);
-                        }
-                    } else if (motion is BlendTree inner && inner.blendType == BlendTreeType.Simple1D && inner.blendParameter == tree.blendParameter) {
-                        foreach (var (childMotion, currentWeight) in LineWeights(inner, side == Left ? left : right)) {
-                            Add(childMotion, weight * currentWeight);
-                        }
-                    }
-                }
-                foreach (var (currentMotion, otherWeight) in LineWeights(tree, side == Left ? left : right)) {
-                    Add(currentMotion, otherWeight);
-                }
-                foreach (var pair in sums) {
-                    weights[pair.Key] = pair.Value;
-                }
-            }
-            return weights;
         }
 
         internal static float Settled(float target, float amount, float range) {

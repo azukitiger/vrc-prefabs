@@ -606,6 +606,7 @@ namespace VAP.Editor {
         readonly VisualElement rightBox;
         VisualElement error;
         Label description;
+        Label disabledLabel;
         VisualElement descriptionLine;
         bool allowed = true;
         Color? background;
@@ -751,7 +752,17 @@ namespace VAP.Editor {
             error.style.display = message != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        internal void SetAllowed(bool on) {
+        internal void SetDependencyDisabled(bool disabled) {
+            if (disabledLabel == null) {
+                disabledLabel = new Label("Disabled") { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f } };
+                rightBox.Add(disabledLabel);
+            }
+            disabledLabel.style.display = disabled ? DisplayStyle.Flex : DisplayStyle.None;
+            right.style.display = disabled ? DisplayStyle.None : DisplayStyle.Flex;
+            SetAllowed(!disabled, true);
+        }
+
+        internal void SetAllowed(bool on, bool keepOpenState = false) {
             if (allowed == on) {
                 return;
             }
@@ -761,9 +772,16 @@ namespace VAP.Editor {
             if (title != null) {
                 title.style.color = on ? StyleKeyword.Null : (StyleColor)VAPFoldout.DisabledText;
             }
-            if (!on && foldout.value && collapsible) {
+            if (!collapsible) {
+                return;
+            }
+            if (!on && foldout.value) {
                 foldout.SetValueWithoutNotify(false);
-                SetOpen(false);
+                if (!keepOpenState) {
+                    SetOpen(false);
+                }
+            } else if (on && keepOpenState && IsOpen()) {
+                foldout.SetValueWithoutNotify(true);
             }
         }
 

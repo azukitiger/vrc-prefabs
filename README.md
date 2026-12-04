@@ -430,7 +430,7 @@ The range the eyes turn, using the humanoid eye muscles. Starts with the eye lim
 | Setting | Description |
 |-|-|
 | Min & Max | Changing one changes the rig's eye limits to match at build time. Without a humanoid rig, values that weren't changed show `0` |
-| Preview | Shows a **VAP Eye Look** panel in the Scene view with a circle for each eye. Drag the dot to aim that eye, or double-click to center it. A slider under each circle tries the pupil dilation, starting at `0.5`, and the dot grows with it. It shows the blendshapes of the avatar's 1D blend trees that use a dilation output, and is greyed out when there are none. The link button moves both eyes together |
+| Preview | Shows a **VAP Eye Look** panel in the Scene view with a circle for each eye. Drag the dot to aim that eye, or double-click to center it. The link button moves both eyes together |
 
 #### Blendshapes
 
@@ -463,6 +463,19 @@ List parameters in **Blink Behavior** to force shut the eyelids for VRC simulate
 | Mode | **Blend** (the default) uses the entry's own blink. **Blended Additive** adds it to the entry above, so two touches at 0.3 shut the eyelid to 0.6, capped at fully shut. **Linear Additive** entries are added on top of the **Blend** and **Blended Additive** result, capped at fully shut. **Eased Additive** entries are added after that and fade out within their own largest **Blink** of fully shut, or of normally open for a negative **Blink**, so the eyelid glides to the edge instead of stopping at it |
 | Thresholds | Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between them. **Linear Additive** and **Eased Additive** also take a negative **Blink** down to -1, which opens the eyelid back toward normally open but never past it. New entries start with 0 to 0 and 1 to 1 |
 
+#### Dilation Range
+
+Limits how far the pupils can constrict or dilate, depending on the user's dilation setting. Fully constricted lands on **Min Constrict Value**, fully dilated on **Max Dilation Value**, and neutral lands on the setting itself, kept between the two. For example, with the setting at `1` and the default `0.25` to `1`, a dilation of `0` gives `0.25` and `0.5` gives `1`. No parameter is added for it.
+
+| Row | Description |
+|-|-|
+| Enabled | Turns pupil dilation on. Off on newly added components. While off, the table, **Blink Dilation** and **Pupil Behavior** are greyed out and nothing is added for the pupils |
+| Set Constricted | The values when the setting is at `0`. Defaults to `0` and `0.75` |
+| Set Neutral | The values when the setting is at `0.5`. Defaults to `0` and `1`, which changes nothing |
+| Set Dilated | The values when the setting is at `1`. Defaults to `0.25` and `1` |
+
+Settings in between blend between the rows.
+
 #### Blink Dilation
 
 Blendshapes that close the eyes. At build time, every animation in the avatar's animators that moves one of them also dilates the pupil of that eye. Once the blendshape goes past `0.9`, the pupil dilates by `0.3` more, eased like an **Eased Additive** **Pupil Behavior** entry so it fades out near fully dilated.
@@ -482,18 +495,6 @@ Works like **Blink Behavior**, but each entry adds its **Dilation** to the dilat
 | Left Eye, Right Eye or Both Eyes | Which pupils it moves |
 | Mode | **Eased Additive** (the default) fades out within its own largest **Dilation** of fully constricted or fully dilated, following the current dilation, so it never stops abruptly at the edge. For example, a `-0.25` entry subtracts the full `0.25` down to a dilation of `0.25`, so `0.5` gives `0.25` and `0.25` gives `0`. Halfway along its parameter it subtracts `0.125` from `0.5`, but only `0.0625` from `0.125`, so it glides to `0` instead of stopping there. **Linear Additive** always adds the full amount, capped between `0` and `1` |
 | Thresholds | Each **Threshold** is a parameter value with the **Dilation** it adds at that value, from `-1` (constricts) to `1` (dilates), and the dilation blends between them. New entries start with 0 to 0 and 1 to 1 |
-
-#### Dilation Range
-
-Limits how far the pupils can constrict or dilate, depending on the user's dilation setting. Fully constricted lands on **Min Constrict Value**, fully dilated on **Max Dilation Value**, and neutral lands on the setting itself, kept between the two. For example, with the setting at `1` and the default `0.25` to `1`, a dilation of `0` gives `0.25` and `0.5` gives `1`. No parameter is added for it.
-
-| Row | Description |
-|-|-|
-| Set Constricted | The values when the setting is at `0`. Defaults to `0` and `0.75` |
-| Set Neutral | The values when the setting is at `0.5`. Defaults to `0` and `1`, which changes nothing |
-| Set Dilated | The values when the setting is at `1`. Defaults to `0.25` and `1` |
-
-Settings in between blend between the rows.
 
 <details>
 <summary><b>Expression Parameters Inputs</b></summary>
