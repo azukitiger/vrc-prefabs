@@ -586,7 +586,7 @@ namespace VAP.Editor {
             }
 
             var globals = speeds.Keys.Concat(linear.Keys).Append(FrameTime).Concat(contacts.SelectMany(item => Globals(item.smoothing, item.contact))).Distinct().ToList();
-            ControllerCopy.AddFullController(avatarRoot, vfType, feature, globals.Append(Weight).Distinct(), (controller, VRCAvatarDescriptor.AnimLayerType.FX));
+            ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, "VAP Smoothing"), vfType, feature, globals.Append(Weight).Distinct(), (controller, VRCAvatarDescriptor.AnimLayerType.FX));
             return globals;
         }
 

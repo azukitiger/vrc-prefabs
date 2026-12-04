@@ -203,7 +203,7 @@ namespace VAP.Editor {
             foreach (var asset in made) {
                 saveAsset?.Invoke(asset);
             }
-            var vf = ControllerCopy.AddFullController(eyeLook.gameObject, vfType, feature, builder.Globals.Distinct(), (fx, VRCAvatarDescriptor.AnimLayerType.FX));
+            var vf = ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, "VAP Pupil Dilation"), vfType, feature, builder.Globals.Distinct(), (fx, VRCAvatarDescriptor.AnimLayerType.FX));
             if (parameters != null) {
                 AddParameters(vf, parameters);
                 Debug.Log(Log + "Added the expression parameters " + string.Join(" and ", added.Select(parameter => $"\"{parameter.name}\"")) + ".", eyeLook);

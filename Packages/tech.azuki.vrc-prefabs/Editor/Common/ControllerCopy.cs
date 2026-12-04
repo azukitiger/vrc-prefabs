@@ -12,6 +12,13 @@ namespace VAP.Editor {
     internal static class ControllerCopy {
         internal const string DirectWeight = "VAP/DirectWeight";
 
+        internal static GameObject LastChild(GameObject avatarRoot, string name) {
+            var owner = new GameObject(name);
+            owner.transform.SetParent(avatarRoot.transform, false);
+            owner.transform.SetAsLastSibling();
+            return owner;
+        }
+
         internal static Component AddFullController(GameObject owner, Type vfType, Type feature, IEnumerable<string> globals,
             params (RuntimeAnimatorController controller, VRCAvatarDescriptor.AnimLayerType type)[] controllers) {
             var list = controllers.Where(item => item.controller != null).ToList();
