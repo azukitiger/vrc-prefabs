@@ -233,11 +233,11 @@ namespace VAP.Editor {
             if (!fadeAllowed) {
                 testLeft = testRight = -1;
             }
-            fadeBox.SetAllowed(fadeAllowed);
+            fadeBox.SetDependencyDisabled(!fadeAllowed);
             fades.Refresh(!Previewing && !Locked, !Locked);
             var blinkList = serializedObject.FindProperty(BlinksName);
             blinkBox.SetHeader("Blink Behavior", blinkList.arraySize + (blinkList.arraySize == 1 ? " Parameter" : " Parameters"), VRCFuryWrap.Changed(blinkList));
-            blinkBox.SetAllowed(!kinds.Contains(OldPrefab.BetterBlink));
+            blinkBox.SetDependencyDisabled(kinds.Contains(OldPrefab.BetterBlink));
             blinks.Refresh(!Locked, !Locked);
 
             RefreshPupil(eyeLook);
@@ -468,7 +468,6 @@ namespace VAP.Editor {
         void BuildRotations(VAPEyeLook eyeLook, Animator animator, bool human, bool inAvatar) {
             var previewButton = VAPUI.MiniButton("Preview", () => {
                 if (!Previewing && EyeLookPreview.Start(eyeLook, animator)) {
-                    ResetPupilPreview();
                     preview = new float[4];
                     limitedPreview = null;
                     testLeft = testRight = -1;
@@ -481,16 +480,24 @@ namespace VAP.Editor {
             VAPUI.Toggled(previewButton, Previewing);
             previewButton.AddToClassList(PreviewClass);
             previewButton.SetEnabled(human && !EditorApplication.isPlayingOrWillChangePlaymode);
-            middle.Add(VAPUI.Header("Eye Rotations", previewButton));
+            bool collapsible = UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(eyeLook.gameObject) != null;
+            var box = new VAPBox("VAP.EyeLook.Rotations." + target.GetInstanceID(), "Eye Rotations", false, true, collapsible);
+            box.Description = "How far the eyes turn, in degrees. Defaults come from the rig's Muscles & Settings.";
+            box.SetBackground(VAPMenuUI.BoxFill);
+            if (!collapsible) {
+                box.SetExpanded(true);
+            }
+            box.AddRight(previewButton);
+            middle.Add(box.Root);
             previewAngles = null;
             rangeFields = null;
             if (inAvatar && !human) {
-                middle.Add(new HelpBox("The avatar has no humanoid rig, so the eyes can't be turned with muscles.", HelpBoxMessageType.Warning));
+                box.Body.Add(new HelpBox("The avatar has no humanoid rig, so the eyes can't be turned with muscles.", HelpBoxMessageType.Warning));
             }
-            BuildRanges(Previewing && human);
+            BuildRanges(box.Body, Previewing && human);
         }
 
-        void BuildRanges(bool previewing) {
+        void BuildRanges(VisualElement container, bool previewing) {
             var columns = previewing ? PreviewColumns : RangeColumns;
             var table = VAPUI.Box();
             void AngleCell(VisualElement row) {
@@ -544,7 +551,7 @@ namespace VAP.Editor {
                 }
                 table.Add(row);
             }
-            middle.Add(table);
+            container.Add(table);
             UpdateRanges();
             if (previewing) {
                 ApplyPreview();
@@ -614,7 +621,6 @@ namespace VAP.Editor {
                 }
                 muscles.Add((limits[index].name, muscle));
             }
-            ApplyPupilPreview();
             EyeLookPreview.Apply(muscles);
             UpdatePreviewRows();
         }

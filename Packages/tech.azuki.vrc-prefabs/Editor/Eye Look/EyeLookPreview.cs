@@ -32,7 +32,6 @@ namespace VAP.Editor {
         static List<(SkinnedMeshRenderer mesh, string[] shapes)> testMeshes = new List<(SkinnedMeshRenderer, string[])>();
         static Dictionary<string, Dictionary<string, float>> weights = new Dictionary<string, Dictionary<string, float>>();
         static AnimationClip shapeClip;
-        static Dictionary<string, float> pupils = new Dictionary<string, float>();
         static float[] lastLook;
         static List<(string muscle, float value)> lastMuscles;
 
@@ -174,17 +173,6 @@ namespace VAP.Editor {
             }
         }
 
-        internal static void Pupils(Dictionary<string, float> weights) {
-            if (!Active) {
-                return;
-            }
-            weights = weights ?? new Dictionary<string, float>();
-            if (pupils.Keys.Any(key => !weights.ContainsKey(key))) {
-                StopAnimationModeSamples();
-            }
-            pupils = weights;
-        }
-
         static void StopAnimationModeSamples() {
             if (ownsAnimationMode && AnimationMode.InAnimationMode()) {
                 AnimationMode.StopAnimationMode();
@@ -264,24 +252,6 @@ namespace VAP.Editor {
                 }
                 AnimationMode.SampleAnimationClip(target.gameObject, shapeClip, 0f);
             }
-            if (pupils.Count > 0) {
-                foreach (var target in animator.GetComponentsInChildren<SkinnedMeshRenderer>(true)) {
-                    if (target.sharedMesh == null) {
-                        continue;
-                    }
-                    shapeClip.ClearCurves();
-                    bool any = false;
-                    foreach (var pair in pupils) {
-                        if (target.sharedMesh.GetBlendShapeIndex(pair.Key) >= 0) {
-                            AnimationUtility.SetEditorCurve(shapeClip, EditorCurveBinding.FloatCurve("", typeof(SkinnedMeshRenderer), "blendShape." + pair.Key), AnimationCurve.Constant(0f, 1f, pair.Value));
-                            any = true;
-                        }
-                    }
-                    if (any) {
-                        AnimationMode.SampleAnimationClip(target.gameObject, shapeClip, 0f);
-                    }
-                }
-            }
             AnimationMode.EndSampling();
             SceneView.RepaintAll();
         }
@@ -342,7 +312,6 @@ namespace VAP.Editor {
             restRotations.Clear();
             tests = new List<(string, float, float, bool)>();
             testMeshes = new List<(SkinnedMeshRenderer, string[])>();
-            pupils = new Dictionary<string, float>();
             fades = null;
             lastLook = null;
             lastMuscles = null;
