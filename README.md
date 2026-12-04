@@ -365,7 +365,7 @@ Right-click a **Skinned Mesh Renderer** and pick **Wrap with VAP**, or add **VAP
 | Enabled | Turns the renderer on or off |
 | Mesh, Root Bone, Bounds, Materials | Same as the **Skinned Mesh Renderer** |
 | BlendShapes | Every blendshape of the mesh, with a search field. Empty blendshapes that move nothing and whose name starts with a symbol like `-`, `=` or `_` become folding group headers for the blendshapes below them. Right-click a header to expand or collapse the groups. **Show Active** lists only the blendshapes above 0 |
-| Calculate Blendshape Normals | Only shown when the model's import settings have **Blend Shape Normals** set to `None`. When enabled, recalculates the normals and tangents of the listed blendshapes at build time, the way Blender shades them. Click **+** to add a row, then type a blendshape name or pick one from the search button next to it. A warning icon shows when a row is empty or the mesh doesn't have that blendshape. **Copy** and **Paste** move the list as text, one blendshape per line. Locked on prefab instances; use **Edit in Prefab** to change it |
+| Calculate Blendshape Normals | Only shown when the model's import settings have **Blend Shape Normals** set to `None`. When enabled, recalculates the normals and tangents of the listed blendshapes at build time, the way Blender shades them. Click **+** to add a row, then type a blendshape name or pick one from the search button next to it. A warning icon shows when a row is empty or the mesh doesn't have that blendshape. **Copy** and **Paste** move the list as text, one blendshape per line. |
 | Cast Shadows | Whether the mesh casts shadows in worlds with realtime lights |
 | Anchor Override | Where probes are sampled. Use the same transform on every mesh of the avatar so they are lit the same |
 
@@ -423,8 +423,6 @@ Handles the eye rotations and blinking, from both VRChat's simulated eye trackin
 It can also give a pupil dilation per eye in `VAP/Pupil/LeftDilation` and `VAP/Pupil/RightDilation`, from `0` (constricted) through `0.5` (neutral) to `1` (dilated), for the avatar's own animators to read. It is turned on in **Dilation Range**.
 
 ### Configuration
-
-Locked on prefab instances; use **Edit in Prefab** to change it. **Preview** still works.
 
 #### Eye Rotations
 
