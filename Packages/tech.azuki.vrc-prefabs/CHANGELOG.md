@@ -1,3 +1,6 @@
+# Version 3.7.4
+- Create VAP Full Controllers as last child objects.
+
 # Version 3.7.3
 - Unity 2022 fix for VRC Gizmos.
 

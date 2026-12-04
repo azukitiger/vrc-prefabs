@@ -386,7 +386,7 @@ namespace VAP.Editor {
             if (names.ftLidL != null) {
                 globals.AddRange(new[] { names.ftLidL, names.ftLidR });
             }
-            ControllerCopy.AddFullController(eyeLook.gameObject, vfType, feature, globals.Distinct(),
+            ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, "VAP Eye Look"), vfType, feature, globals.Distinct(),
                 (fx, VRCAvatarDescriptor.AnimLayerType.FX), (additive, VRCAvatarDescriptor.AnimLayerType.Additive));
             if (descriptor != null) {
                 Debug.Log(Log + "Turned on the descriptor's Eye Look and Face Tracking.", eyeLook);
