@@ -23,9 +23,13 @@ namespace VAP.Editor {
 
         internal static Color DisabledText => EditorGUIUtility.isProSkin ? new Color(0.6f, 0.6f, 0.6f) : new Color(1f, 1f, 1f, 0.45f);
 
-        internal static Color Background(bool enabled) =>
-            !enabled ? (EditorGUIUtility.isProSkin ? new Color(1f, 1f, 1f, 0.11f) : new Color(1f, 1f, 1f, 0.6f))
-            : EditorGUIUtility.isProSkin ? new Color(1f, 1f, 1f, 0.05f) : new Color(1f, 1f, 1f, 0.35f);
+        internal static Color Background(bool enabled) {
+            if (!enabled) {
+                return EditorGUIUtility.isProSkin ? new Color(1f, 1f, 1f, 0.11f) : new Color(1f, 1f, 1f, 0.6f);
+            } else {
+                return EditorGUIUtility.isProSkin ? new Color(1f, 1f, 1f, 0.05f) : new Color(1f, 1f, 1f, 0.35f);
+            }
+        }
     }
 }
 #endif

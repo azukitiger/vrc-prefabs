@@ -289,9 +289,14 @@ namespace VAP.Editor {
             int filled = FaceTrackingDebugSetFiller.AutoFill(set, format, FaceTrackingDebugSetFiller.BlendshapeNames(catalogMeshes), missing);
             set.serializedObject.ApplyModifiedProperties();
             RefreshDrawer();
-            Debug.Log($"[{LogName}] Auto-filled {filled} keys with {FaceTrackingDebugSetFiller.Normalize(format)}." +
-                      (missing.Count > 0 ? $" Not found ({missing.Count}): {string.Join(", ", missing.Take(10))}{(missing.Count > 10 ? ", ..." : "")}" : ""),
-                      target);
+            string notFound;
+            if (missing.Count > 0) {
+                string more = missing.Count > 10 ? ", ..." : "";
+                notFound = $" Not found ({missing.Count}): {string.Join(", ", missing.Take(10))}{more}";
+            } else {
+                notFound = "";
+            }
+            Debug.Log($"[{LogName}] Auto-filled {filled} keys with {FaceTrackingDebugSetFiller.Normalize(format)}." + notFound, target);
         }
 
         static void RefreshDrawer() => InvalidateBindings?.Invoke(null, null);

@@ -99,7 +99,13 @@ namespace VAP.Editor {
                 }
                 string value = defaultPath();
                 locked = !allowRoot && string.IsNullOrEmpty(value);
-                folder = string.IsNullOrEmpty(value) ? (allowRoot ? "Main Menu" : "") : value;
+                if (!string.IsNullOrEmpty(value)) {
+                    folder = value;
+                } else if (allowRoot) {
+                    folder = "Main Menu";
+                } else {
+                    folder = "";
+                }
                 field.tooltip = locked ? "The menus have no folder in common, so their path can't be changed."
                     : $"Replaces \"{folder}\" in the menu path when the avatar is built. Leave empty to keep it. Can be changed on prefab instances too.";
                 field.SetEnabled(!locked);

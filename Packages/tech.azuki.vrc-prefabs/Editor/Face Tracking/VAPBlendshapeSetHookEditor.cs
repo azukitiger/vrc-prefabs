@@ -84,9 +84,15 @@ namespace VAP.Editor {
                 }
             }
             var unknown = shapes.Where(shape => FaceTrackingDebugSetFiller.Matches(format, shape) && !keyNames.Contains(shape)).OrderBy(shape => shape).ToList();
-            string unknownText = unknown.Count == 0 ? ""
-                : $"\n{unknown.Count} blendshape{(unknown.Count == 1 ? "" : "s")} fit the format but aren't tracking key names, so they're left alone: " +
-                  string.Join(", ", unknown.Take(8)) + (unknown.Count > 8 ? ", ..." : "");
+            string unknownText;
+            if (unknown.Count == 0) {
+                unknownText = "";
+            } else {
+                string plural = unknown.Count == 1 ? "" : "s";
+                string more = unknown.Count > 8 ? ", ..." : "";
+                unknownText = $"\n{unknown.Count} blendshape{plural} fit the format but aren't tracking key names, so they're left alone: " +
+                    string.Join(", ", unknown.Take(8)) + more;
+            }
             if (renamed + stripped == 0) {
                 return ($"No blendshapes named like {format} on the Face Tracking Meshes." + unknownText, MessageType.Warning);
             }

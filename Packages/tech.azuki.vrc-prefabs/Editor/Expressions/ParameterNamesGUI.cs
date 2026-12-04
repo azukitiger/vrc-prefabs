@@ -159,7 +159,16 @@ namespace VAP.Editor {
         void Rebuild(List<(string key, string name, string group, string type, string range, bool renamed)> shown) {
             body.Clear();
             rows.Clear();
-            foreach (var group in shown.Select(field => field.group).Distinct().OrderBy(groupName => groupName == "Expression Parameters Inputs" ? 0 : groupName == "Animator Parameters Inputs" ? 1 : 2)) {
+            int GroupOrder(string groupName) {
+                if (groupName == "Expression Parameters Inputs") {
+                    return 0;
+                } else if (groupName == "Animator Parameters Inputs") {
+                    return 1;
+                } else {
+                    return 2;
+                }
+            }
+            foreach (var group in shown.Select(field => field.group).Distinct().OrderBy(GroupOrder)) {
                 var section = VAPUI.Section(body, group);
                 foreach (var currentField in shown.Where(field => field.group == group)) {
                     string key = currentField.key;
@@ -223,7 +232,15 @@ namespace VAP.Editor {
                     SetName(currentField.key, currentField.name);
                     return;
                 }
-                VAPUI.SetSelect(field, name != null && name.stringValue.Length > 0 ? name.stringValue : auto ? currentField.name : "None");
+                string selectText;
+                if (name != null && name.stringValue.Length > 0) {
+                    selectText = name.stringValue;
+                } else if (auto) {
+                    selectText = currentField.name;
+                } else {
+                    selectText = "None";
+                }
+                VAPUI.SetSelect(field, selectText);
                 VAPUI.SetOverride(field, entry != null && entry.prefabOverride);
                 VAPUI.SetBar(row, entry != null && (index >= source || entry.prefabOverride));
                 string problem = spec.NameProblem(expressions, currentField.key);
@@ -236,9 +253,17 @@ namespace VAP.Editor {
                 field.SetEnabled(!locked);
             }
             bool absent = descriptor != null && spec.Missing(descriptor);
-            box.SetError(!on ? null
-                : absent ? spec.MissingText
-                : missing.Count > 0 ? "These parameters weren't found with the right type: " + string.Join(", ", missing) + "." : null);
+            string errorText;
+            if (!on) {
+                errorText = null;
+            } else if (absent) {
+                errorText = spec.MissingText;
+            } else if (missing.Count > 0) {
+                errorText = "These parameters weren't found with the right type: " + string.Join(", ", missing) + ".";
+            } else {
+                errorText = null;
+            }
+            box.SetError(errorText);
             box.SetHeader(spec.Title, null, VRCFuryWrap.Changed(list) || VRCFuryWrap.Changed(Serialized.FindProperty(spec.EnabledField)));
         }
     }

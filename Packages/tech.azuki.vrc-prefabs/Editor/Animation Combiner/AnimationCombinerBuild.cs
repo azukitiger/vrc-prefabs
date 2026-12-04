@@ -250,8 +250,15 @@ namespace VAP.Editor {
 
             static Transform Find(Transform from, string path) => path.Length == 0 ? from : from.Find(path);
 
-            static string Join(string prefix, string path) =>
-                prefix.Length == 0 ? path : path.Length == 0 ? prefix : prefix + "/" + path;
+            static string Join(string prefix, string path) {
+                if (prefix.Length == 0) {
+                    return path;
+                } else if (path.Length == 0) {
+                    return prefix;
+                } else {
+                    return prefix + "/" + path;
+                }
+            }
 
             static bool Has(Transform transform, EditorCurveBinding binding) {
                 if (transform == null) {

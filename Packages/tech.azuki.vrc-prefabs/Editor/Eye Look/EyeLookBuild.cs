@@ -148,10 +148,15 @@ namespace VAP.Editor {
             return names;
         }
 
-        internal static IEnumerable<AnimatorController> Controllers(VAPExpressions expressions) =>
-            expressions is VAPFullController fullController ? ControllerCopy.FullControllers(fullController.wrapped)
-            : expressions is VAPDescriptorExpressions descriptorExpressions ? ControllerCopy.DescriptorControllers(descriptorExpressions.Descriptor)
-            : Enumerable.Empty<AnimatorController>();
+        internal static IEnumerable<AnimatorController> Controllers(VAPExpressions expressions) {
+            if (expressions is VAPFullController fullController) {
+                return ControllerCopy.FullControllers(fullController.wrapped);
+            } else if (expressions is VAPDescriptorExpressions descriptorExpressions) {
+                return ControllerCopy.DescriptorControllers(descriptorExpressions.Descriptor);
+            } else {
+                return Enumerable.Empty<AnimatorController>();
+            }
+        }
 
         static void RenameDescriptorParameters(GameObject avatarRoot, ICollection<OldPrefab> kinds, Action<Object> saveAsset) {
             foreach (var expressions in avatarRoot.GetComponentsInChildren<VAPExpressions>(true).Where(owner => owner.eyeLookParameters && !(owner is VAPDescriptorExpressions descriptorExpressions && descriptorExpressions.Other() != null))) {
@@ -752,8 +757,9 @@ namespace VAP.Editor {
                 }
                 bool opens = Extras(left).Any(blink => blink.thresholds.Any(threshold => threshold.blink < 0f));
                 float Max(VAPEyeLook.ForceBlink blink) => blink.thresholds.Count == 0 ? 0f : blink.thresholds.Max(threshold => Mathf.Clamp01(threshold.blink));
+                string sideName = left ? "Left" : "Right";
                 return groups.Select((list, index) => (list, list.Count > 1 && (index < groups.Count - 1 || opens && list.Sum(Max) > 1f)
-                    ? "VAP/EyeLook/ForceBlink" + (left ? "Left" : "Right") + index : null)).ToList();
+                    ? "VAP/EyeLook/ForceBlink" + sideName + index : null)).ToList();
             }
 
             AnimationClip BlinkAmount(float amount, bool left, string proxy = null) {
@@ -830,7 +836,13 @@ namespace VAP.Editor {
                     var (group, proxy) = groups[groupIndex];
                     var off = next;
                     bool offIsZero = groupIndex == groups.Count - 1;
-                    Motion Head() => knots != null ? BakedHead(name, group[0], off, offIsZero, amount, knots) : EntryTree(name, group[0], blinkAmount => blinkAmount <= 0f ? off : amount(blinkAmount));
+                    Motion Head() {
+                        if (knots != null) {
+                            return BakedHead(name, group[0], off, offIsZero, amount, knots);
+                        } else {
+                            return EntryTree(name, group[0], blinkAmount => blinkAmount <= 0f ? off : amount(blinkAmount));
+                        }
+                    }
                     if (group.Count == 1) {
                         next = Head();
                     } else if (proxy == null) {
@@ -856,10 +868,24 @@ namespace VAP.Editor {
                 string ease = eased.Count > 1 ? Proxy(left, "Eased") : null;
                 string chain = NeedsChain(left) ? Proxy(left, "Chain") : null;
 
-                AnimationClip Out(float value) => ease != null ? (chain != null ? Aap((ease, value), (chain, value)) : Aap((ease, value))) : BlinkAmount(value, left, chain);
+                AnimationClip Out(float value) {
+                    if (ease == null) {
+                        return BlinkAmount(value, left, chain);
+                    } else if (chain != null) {
+                        return Aap((ease, value), (chain, value));
+                    } else {
+                        return Aap((ease, value));
+                    }
+                }
                 AnimationClip OutDelta(float value, bool chained = false) {
                     string proxy = chained ? chain : null;
-                    return ease != null ? (proxy != null ? Aap((ease, value), (proxy, value)) : Aap((ease, value))) : LidDelta(value, left, proxy);
+                    if (ease == null) {
+                        return LidDelta(value, left, proxy);
+                    } else if (proxy != null) {
+                        return Aap((ease, value), (proxy, value));
+                    } else {
+                        return Aap((ease, value));
+                    }
                 }
                 Motion Entry(VAPEyeLook.ForceBlink blink, Func<float, Motion> child) =>
                     Line(name + " " + blink.parameter, blink.parameter, blink.thresholds.OrderBy(threshold => threshold.value).Select(threshold => (threshold.value, child(Mathf.Clamp(threshold.blink, -1f, 1f)))).ToArray());

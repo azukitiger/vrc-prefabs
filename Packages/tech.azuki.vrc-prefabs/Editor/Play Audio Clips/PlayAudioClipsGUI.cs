@@ -145,7 +145,14 @@ namespace VAP.Editor {
                     field.SetValueWithoutNotify(element.objectReferenceValue);
                 }
                 VAPUI.SetOverride(field, !added && element.prefabOverride);
-                VAPUI.SetStatus(row.Root.Q<Image>(VAPUI.StatusIconName), row.Index >= max ? "The parameter driver only allows " + max + (max == 1 ? " clip" : " clips") + "; this one is left out." : null);
+                string status;
+                if (row.Index >= max) {
+                    string clips = max == 1 ? " clip" : " clips";
+                    status = "The parameter driver only allows " + max + clips + "; this one is left out.";
+                } else {
+                    status = null;
+                }
+                VAPUI.SetStatus(row.Root.Q<Image>(VAPUI.StatusIconName), status);
             }, element => element.objectReferenceValue = null, () => Schedule(key, behaviour));
             list.Header(header);
             root.Add(list.Root);

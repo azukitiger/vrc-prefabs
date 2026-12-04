@@ -126,7 +126,14 @@ namespace VAP.Editor {
         }
 
         public static void Attach(VisualElement inspectorRoot, string title, UnityEditor.Editor editor = null, Toggle toggle = null, Object iconSource = null) {
-            var source = iconSource != null ? iconSource : editor != null ? editor.target : null;
+            Object source;
+            if (iconSource != null) {
+                source = iconSource;
+            } else if (editor != null) {
+                source = editor.target;
+            } else {
+                source = null;
+            }
             IconSources.Remove(inspectorRoot);
             if (source != null) {
                 IconSources.Add(inspectorRoot, source);
@@ -141,7 +148,16 @@ namespace VAP.Editor {
             }
 
             RepaintOnHover(inspectorRoot);
-            VAPUI.HideNonPrefabOverrides(inspectorRoot, () => editor != null ? editor.targets : source != null ? new[] { source } : System.Array.Empty<Object>());
+            Object[] Targets() {
+                if (editor != null) {
+                    return editor.targets;
+                } else if (source != null) {
+                    return new[] { source };
+                } else {
+                    return System.Array.Empty<Object>();
+                }
+            }
+            VAPUI.HideNonPrefabOverrides(inspectorRoot, Targets);
             IVisualElementScheduledItem watch = null;
             inspectorRoot.RegisterCallback<AttachToPanelEvent>(_ => {
                 inspectorRoot.schedule.Execute(() => {

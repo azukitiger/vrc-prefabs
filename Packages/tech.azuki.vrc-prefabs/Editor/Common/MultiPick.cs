@@ -21,8 +21,15 @@ namespace VAP.Editor {
         Toggle last;
         Vector2 pointer;
 
-        internal static int Side(string name) =>
-            Regex.IsMatch(name, @"(left|[\s._\-]l)$", RegexOptions.IgnoreCase) ? 0 : Regex.IsMatch(name, @"(right|[\s._\-]r)$", RegexOptions.IgnoreCase) ? 1 : 2;
+        internal static int Side(string name) {
+            if (Regex.IsMatch(name, @"(left|[\s._\-]l)$", RegexOptions.IgnoreCase)) {
+                return 0;
+            } else if (Regex.IsMatch(name, @"(right|[\s._\-]r)$", RegexOptions.IgnoreCase)) {
+                return 1;
+            } else {
+                return 2;
+            }
+        }
 
         internal static void Show(VisualElement anchor, string title, string empty, List<(string group, string[] names)> groups, IEnumerable<string> existing, Action<List<string>> add) {
             var window = CreateInstance<MultiPick>();

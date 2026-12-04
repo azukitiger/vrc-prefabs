@@ -623,9 +623,29 @@ namespace VAP.Editor {
                     knots.RemoveAt(knots.Count - 1);
                 }
                 Motion At(float set) {
-                    string name = "VAP " + side + " Set " + set;
-                    var line = Points(name + " Range", Target(sideIndex), sideIndex, new[] { 0f, Neutral, 1f }, dilation => Map(eyeLook, dilation, set), (dilation, value) => Mathf.Abs(value - Map(eyeLook, 0f, set)) < 0.0001f ? "Min" : Mathf.Abs(value - Map(eyeLook, 1f, set)) < 0.0001f ? "Max" : "Neutral");
+                    string name = "VAP " + side + " " + SetLabel(set);
+                    var line = Points("VAP " + side + " Range", Target(sideIndex), sideIndex, new[] { 0f, Neutral, 1f }, dilation => Map(eyeLook, dilation, set), (dilation, value) => RangeLabel(set, value));
                     return eased[sideIndex].Count == 0 ? line : Direct(name, new[] { Child(line) }.Concat(eased[sideIndex].Select(factory => Child(factory(set)))).ToArray());
+                }
+                string RangeLabel(float set, float value) {
+                    if (Mathf.Abs(value - Map(eyeLook, 0f, set)) < 0.0001f) {
+                        return "Min";
+                    } else if (Mathf.Abs(value - Map(eyeLook, 1f, set)) < 0.0001f) {
+                        return "Max";
+                    } else {
+                        return "Neutral";
+                    }
+                }
+                string SetLabel(float set) {
+                    if (Mathf.Abs(set) < 0.0001f) {
+                        return "Set Constricted";
+                    } else if (Mathf.Abs(set - Neutral) < 0.0001f) {
+                        return "Set Neutral";
+                    } else if (Mathf.Abs(set - 1f) < 0.0001f) {
+                        return "Set Dilated";
+                    } else {
+                        return "Set " + set;
+                    }
                 }
                 return knots.Count == 1 ? At(knots[0]) : Line("VAP " + side + " Clamp", Set(sideIndex), knots.Select(knot => (knot, At(knot))));
             }
@@ -660,7 +680,7 @@ namespace VAP.Editor {
                     foreach (int side in sides) {
                         string name = "VAP " + SideNames[side] + " Pupil Eased " + behavior.parameter;
                         string parameter = behavior.parameter;
-                        eased[side].Add(set => Line(name + " " + set, parameter, thresholds.Select(threshold => (threshold.value, Eased(side, name + " " + set, set, Mathf.Clamp(threshold.dilation, -1f, 1f), threshold.dilation < 0f ? constrict : dilate)))));
+                        eased[side].Add(set => Line(name, parameter, thresholds.Select(threshold => (threshold.value, Eased(side, name, set, Mathf.Clamp(threshold.dilation, -1f, 1f), threshold.dilation < 0f ? constrict : dilate)))));
                     }
                 }
                 foreach (int sideIndex in Both) {
@@ -671,10 +691,10 @@ namespace VAP.Editor {
                         continue;
                     }
                     if (speed == null) {
-                        eased[sideIndex].Add(set => Blink(sideIndex, () => Eased(sideIndex, name + " " + set, set, BlinkDilation, BlinkDilation), () => Eased(sideIndex, name + " " + set, set, 0f, BlinkDilation)));
+                        eased[sideIndex].Add(set => Blink(sideIndex, () => Eased(sideIndex, name, set, BlinkDilation, BlinkDilation), () => Eased(sideIndex, name, set, 0f, BlinkDilation)));
                     } else {
                         Parameter(Smoothed(sideIndex), 0f);
-                        eased[sideIndex].Add(set => Line(name + " " + set, Smoothed(sideIndex), new[] { (0f, Eased(sideIndex, name + " " + set, set, 0f, BlinkDilation)), (BlinkDilation, Eased(sideIndex, name + " " + set, set, BlinkDilation, BlinkDilation)) }));
+                        eased[sideIndex].Add(set => Line(name, Smoothed(sideIndex), new[] { (0f, Eased(sideIndex, name, set, 0f, BlinkDilation)), (BlinkDilation, Eased(sideIndex, name, set, BlinkDilation, BlinkDilation)) }));
                     }
                     trees.Add(Child(Clamp(sideIndex)));
                 }

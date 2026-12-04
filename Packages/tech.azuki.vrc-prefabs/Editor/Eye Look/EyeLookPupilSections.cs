@@ -199,16 +199,29 @@ namespace VAP.Editor {
             VAPUI.SetStatus(row.Warning, BlendshapeProblem(shape.stringValue));
             var property = entry.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.useLeft));
             var useRight = entry.FindPropertyRelative(nameof(VAPEyeLook.EyeShape.useRight));
-            int side = property.boolValue && !useRight.boolValue ? 0 : useRight.boolValue && !property.boolValue ? 1 : 2;
+            int side;
+            if (property.boolValue && !useRight.boolValue) {
+                side = 0;
+            } else if (useRight.boolValue && !property.boolValue) {
+                side = 1;
+            } else {
+                side = 2;
+            }
             if (row.Side.index != side) {
                 row.Side.SetValueWithoutNotify(SideNames[side]);
             }
             VAPUI.SetOverride(row.Side, !plain && (property.prefabOverride || useRight.prefabOverride));
         }
 
-        string BlendshapeProblem(string shape) =>
-            string.IsNullOrEmpty(shape) ? "Empty; type a name or pick one with the search button."
-            : !AvatarShapes().Contains(shape) ? "The avatar doesn't have this blendshape." : null;
+        string BlendshapeProblem(string shape) {
+            if (string.IsNullOrEmpty(shape)) {
+                return "Empty; type a name or pick one with the search button.";
+            } else if (!AvatarShapes().Contains(shape)) {
+                return "The avatar doesn't have this blendshape.";
+            } else {
+                return null;
+            }
+        }
 
         void PickPupilEyes(Button button, VAPList list, string array) {
             serializedObject.Update();
