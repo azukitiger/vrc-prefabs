@@ -434,7 +434,11 @@ namespace VAP.Editor {
                         return false;
                     }
                     var editor = InspectorEditor.GetValue(inspector) as UnityEditor.Editor;
-                    return editor == null || editor.targets.Any(asset => asset == null);
+                    if (editor == null) {
+                        VAPReloadRefresh.Rebuild();
+                        return true;
+                    }
+                    return editor.targets.Any(asset => asset == null);
                 }
             }
             return false;

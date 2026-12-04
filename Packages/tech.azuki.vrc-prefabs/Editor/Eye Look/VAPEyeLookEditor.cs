@@ -13,7 +13,7 @@ namespace VAP.Editor {
         const string FadesName = nameof(VAPEyeLook.verticalEaseOuts);
         const string BlinksName = nameof(VAPEyeLook.forceBlinks);
         static readonly string Deg = ((char)176).ToString();
-        static readonly List<string> DirectionNames = new List<string> { "Vertical", "All" };
+        static readonly List<string> DirectionNames = new List<string> { "Up & Down", "Whole" };
         static readonly List<string> SideNames = new List<string> { "Left Eye", "Right Eye", "Both Eyes" };
         static readonly List<string> ModeNames = new List<string> { "Blend", "Blended Additive", "Linear Additive", "Eased Additive" };
         static readonly List<string> PupilModeNames = new List<string> { "Linear Additive", "Eased Additive" };
@@ -260,11 +260,29 @@ namespace VAP.Editor {
                 if (element.ClassListContains(PreviewClass) || !element.enabledSelf) {
                     return;
                 }
-                bool control = element is Button || element is TextField || element is FloatField || element is Slider || element is PopupField<string> || element is Toggle && !(element.parent is Foldout);
-                if (control) {
+                if (IsControl(element)) {
                     element.SetEnabled(false);
                 }
             });
+            foreach (var list in new[] { fades, blinks, pupilBlinks, pupilBehaviors }) {
+                list.Root.Query<Label>().ForEach(label => {
+                    if (!InControl(label)) {
+                        label.style.color = VAPFoldout.DisabledText;
+                    }
+                });
+            }
+        }
+
+        static bool IsControl(VisualElement element) =>
+            element is Button || element is TextField || element is FloatField || element is Slider || element is PopupField<string> || element is Toggle && !(element.parent is Foldout);
+
+        static bool InControl(VisualElement element) {
+            for (var current = element; current != null; current = current.parent) {
+                if (IsControl(current)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         void RefreshTest(VAPEyeLook eyeLook) {
@@ -733,7 +751,7 @@ namespace VAP.Editor {
             row.Amount.RegisterValueChangedCallback(change => Write(FadesName, row.Index, property => property.FindPropertyRelative(nameof(VAPEyeLook.Fade.amount)).floatValue = change.newValue));
             row.Second.Add(row.Amount);
             row.Direction = VAPUI.Inline(new PopupField<string>(DirectionNames, 0));
-            row.Direction.style.width = 80f;
+            row.Direction.style.width = 92f;
             row.Direction.style.marginLeft = 4f;
             row.Direction.style.marginRight = 0f;
             row.Direction.RegisterValueChangedCallback(change => Write(FadesName, row.Index, property => property.FindPropertyRelative(nameof(VAPEyeLook.Fade.direction)).enumValueIndex = Mathf.Max(0, DirectionNames.IndexOf(change.newValue))));
