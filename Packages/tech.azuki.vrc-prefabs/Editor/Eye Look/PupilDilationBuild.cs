@@ -90,38 +90,11 @@ namespace VAP.Editor {
             }
         }
 
-        internal static List<AnimatorController> AvatarControllers(GameObject avatarRoot) {
-            var list = new List<AnimatorController>();
-            if (avatarRoot == null) {
-                return list;
-            }
-            foreach (var component in avatarRoot.GetComponentsInChildren<Component>(true)) {
-                if (component == null || component is Transform) {
-                    continue;
-                }
-                AnimationCombinerBuild.SwapControllers(component, controller => {
-                    if (!list.Contains(controller)) {
-                        list.Add(controller);
-                    }
-                    return null;
-                });
-            }
-            return list;
-        }
-
-        static HashSet<string> ParameterNames(IEnumerable<AnimatorController> controllers) =>
-            new HashSet<string>(controllers.Where(controller => controller != null).SelectMany(controller => controller.parameters).Select(controller => controller.name));
-
         internal static bool Active(GameObject avatarRoot) {
-            if (Component(avatarRoot) == null) {
-                return false;
-            }
-            var map = Names(avatarRoot, null, new HashSet<string>(), false);
-            var read = ParameterNames(AvatarControllers(avatarRoot));
-            return read.Contains(map["pupilOutL"]) || read.Contains(map["pupilOutR"]);
+            return Component(avatarRoot) != null;
         }
 
-        static Dictionary<string, string> Names(GameObject avatarRoot, List<(Component vf, string name)> globals, HashSet<string> done, bool log = true) {
+        static Dictionary<string, string> Names(GameObject avatarRoot, List<(Component vf, string name)> globals, HashSet<string> done) {
             var names = Fields.ToDictionary(field => field.key, field => field.name);
             var owners = avatarRoot.GetComponentsInChildren<VAPExpressions>(true).Where(expressions => expressions.eyeLookParameters && !(expressions is VAPDescriptorExpressions de && de.Other() != null));
             foreach (var expressions in VAPAvatar.RootFirst(owners)) {
@@ -131,15 +104,11 @@ namespace VAP.Editor {
                         continue;
                     }
                     if (NameProblem(expressions, field.key) is string problem) {
-                        if (log) {
-                            Debug.LogWarning(Log + $"{expressions.name}: {problem} Skipped.", expressions);
-                        }
+                        Debug.LogWarning(Log + $"{expressions.name}: {problem} Skipped.", expressions);
                         continue;
                     }
                     if (!done.Add(field.key)) {
-                        if (log) {
-                            Debug.LogWarning(Log + $"{expressions.name}: \"{Labels[field.key]}\" is already set on another component; skipped.", expressions);
-                        }
+                        Debug.LogWarning(Log + $"{expressions.name}: \"{Labels[field.key]}\" is already set on another component; skipped.", expressions);
                         continue;
                     }
                     names[field.key] = entry.name;
@@ -199,10 +168,6 @@ namespace VAP.Editor {
             var mapped = new List<(Component vf, string name)>();
             var done = new HashSet<string>();
             var map = Names(avatarRoot, mapped, done);
-            var animated = ParameterNames(AvatarControllers(avatarRoot));
-            if (!animated.Contains(map["pupilOutL"]) && !animated.Contains(map["pupilOutR"])) {
-                return;
-            }
             if (vfType == null || feature == null) {
                 Debug.LogWarning(Log + "VRCFury is not installed; skipped.", eyeLook);
                 return;
@@ -216,11 +181,10 @@ namespace VAP.Editor {
             foreach (string pair in Pairs) {
                 string right = pair + "R";
                 bool input = Fields.First(field => field.key == right).group == "Animator Parameters Inputs";
-                if (!done.Contains(right) && !(input ? animated : existing).Contains(map[right])) {
+                if (!input && !done.Contains(right) && !existing.Contains(map[right])) {
                     map[right] = map[pair + "L"];
                 }
             }
-            var inputs = new[] { animated.Contains(map["pupilInputL"]), animated.Contains(map["pupilInputR"]) };
             var added = new List<VRCExpressionParameters.Parameter>();
             foreach (string parameter in new[] { map["pupilSetL"], map["pupilSetR"] }.Distinct().Where(parameterName => !existing.Contains(parameterName))) {
                 added.Add(new VRCExpressionParameters.Parameter { name = parameter, valueType = VRCExpressionParameters.ValueType.Float, defaultValue = Neutral, saved = true, networkSynced = true });
@@ -234,7 +198,7 @@ namespace VAP.Editor {
             }
 
             var made = new List<Object>();
-            var builder = new Builder(eyeLook, map, inputs, blinks, made);
+            var builder = new Builder(eyeLook, map, blinks, made);
             var fx = builder.Fx();
             foreach (var asset in made) {
                 saveAsset?.Invoke(asset);
@@ -414,17 +378,15 @@ namespace VAP.Editor {
             static readonly string[] SideNames = { "Left", "Right" };
             readonly VAPEyeLook eyeLook;
             readonly Dictionary<string, string> names;
-            readonly bool[] inputs;
             readonly bool[] blinks;
             readonly List<Object> made;
             readonly string speed;
             readonly List<(string name, AnimatorControllerParameterType type, float value)> parameters = new List<(string, AnimatorControllerParameterType, float)>();
             internal readonly List<string> Globals = new List<string> { Weight };
 
-            internal Builder(VAPEyeLook eyeLook, Dictionary<string, string> names, bool[] inputs, bool[] blinks, List<Object> made) {
+            internal Builder(VAPEyeLook eyeLook, Dictionary<string, string> names, bool[] blinks, List<Object> made) {
                 this.eyeLook = eyeLook;
                 this.names = names;
-                this.inputs = inputs;
                 this.blinks = blinks;
                 this.made = made;
                 speed = SpeedParameter();
@@ -439,10 +401,8 @@ namespace VAP.Editor {
             string Source(int side) {
                 if (linear[side]) {
                     return Target(side);
-                } else if (inputs[side]) {
-                    return Input(side);
                 } else {
-                    return null;
+                    return Input(side);
                 }
             }
             static string Label(ICollection<int> sides) => sides.Count == 2 ? "Pupils" : SideNames[sides.First()] + " Pupil";
@@ -516,9 +476,6 @@ namespace VAP.Editor {
             }
 
             Motion Points(string name, string parameter, int side, IEnumerable<float> knots, Func<float, float> value, Func<float, float, string> label) {
-                if (parameter == null) {
-                    knots = new[] { Neutral };
-                }
                 var points = knots.Select(knot => (knot, result: value(knot))).ToList();
                 for (int index = points.Count - 2; index >= 1; index--) {
                     var (start, startResult) = points[index - 1];
@@ -602,11 +559,9 @@ namespace VAP.Editor {
                     linear[side] = Behaviors(eyeLook).Any(behavior => behavior.mode != VAPEyeLook.PupilBehaviorMode.EasedAdditive && (side == Left ? behavior.useLeft : behavior.useRight));
                     if (linear[side]) {
                         Parameter(Target(side), Neutral, false);
-                        reset.Add((Target(side), inputs[side] ? 0f : Neutral));
+                        reset.Add((Target(side), 0f));
                     }
-                    if (inputs[side]) {
-                        Parameter(Input(side), 0.5f);
-                    }
+                    Parameter(Input(side), 0.5f);
                     Parameter(Output(side), Neutral);
                     reset.Add((Output(side), 0f));
                 }
@@ -614,7 +569,7 @@ namespace VAP.Editor {
                 foreach (string set in Both.Select(Set).Distinct()) {
                     Parameter(set, Neutral);
                 }
-                Drive(trees, Input, Both.Where(side => inputs[side] && linear[side]), "Dilation Input", 0.5f, 1f);
+                Drive(trees, Input, Both.Where(side => linear[side]), "Dilation Input", 0.5f, 1f);
                 foreach (var behavior in Behaviors(eyeLook)) {
                     var sides = Both.Where(side => side == Left ? behavior.useLeft : behavior.useRight).ToList();
                     Parameter(behavior.parameter, 0f);
