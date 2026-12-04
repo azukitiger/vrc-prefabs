@@ -56,10 +56,10 @@ namespace VAP.Editor {
             root.Add(content);
             var start = new PropertyField(serializedObject.FindProperty(nameof(VAPAnimationCombiner.startingPoint)), StartLabel.text) { tooltip = StartLabel.tooltip };
             content.Add(start);
-            list = new VAPList(serializedObject, nameof(VAPAnimationCombiner.entries), MakeRow, BindRow, e => {
-                e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation)).objectReferenceValue = null;
-                e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine)).objectReferenceValue = null;
-                e.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode)).enumValueIndex = (int)VAPAnimationCombiner.Mode.Combine;
+            list = new VAPList(serializedObject, nameof(VAPAnimationCombiner.entries), MakeRow, BindRow, property => {
+                property.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation)).objectReferenceValue = null;
+                property.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine)).objectReferenceValue = null;
+                property.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode)).enumValueIndex = (int)VAPAnimationCombiner.Mode.Combine;
             }, null);
             list.Header(Line(new Label(AnimationLabel.text) { tooltip = AnimationLabel.tooltip }, new Label(ModeLabel.text) { tooltip = ModeLabel.tooltip },
                 new Label(CombineLabel.text) { tooltip = CombineLabel.tooltip }));
@@ -86,9 +86,9 @@ namespace VAP.Editor {
             var combine = new ObjectField { objectType = typeof(AnimationClip), allowSceneObjects = false };
             var animationIcon = VAPUI.StatusIcon();
             var combineIcon = VAPUI.StatusIcon();
-            animation.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation)).objectReferenceValue = e.newValue));
-            mode.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode)).enumValueIndex = (int)(VAPAnimationCombiner.Mode)e.newValue));
-            combine.RegisterValueChangedCallback(e => Write(row.Index, p => p.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine)).objectReferenceValue = e.newValue));
+            animation.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation)).objectReferenceValue = change.newValue));
+            mode.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode)).enumValueIndex = (int)(VAPAnimationCombiner.Mode)change.newValue));
+            combine.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine)).objectReferenceValue = change.newValue));
             var left = VAPUI.Row(VAPUI.Grow(animation), animationIcon);
             var right = VAPUI.Row(VAPUI.Grow(combine), combineIcon);
             row.Root.Add(Line(left, mode, right));

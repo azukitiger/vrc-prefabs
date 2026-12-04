@@ -27,38 +27,38 @@ namespace VAP.Editor {
             var pairs = new Dictionary<AnimationClip, List<(AnimationClip clip, VAPAnimationCombiner.Mode mode)>>();
             var paths = new PathFixer(avatarRoot.transform);
             var rebased = new Dictionary<(AnimationClip, Transform), AnimationClip>();
-            foreach (var c in combiners) {
-                foreach (var e in c.entries) {
-                    if (e == null || e.animation == null || e.combine == null) {
-                        Debug.LogWarning(Log + $"{c.name}: an entry is missing an animation; skipped.", c);
+            foreach (var combiner in combiners) {
+                foreach (var entry in combiner.entries) {
+                    if (entry == null || entry.animation == null || entry.combine == null) {
+                        Debug.LogWarning(Log + $"{combiner.name}: an entry is missing an animation; skipped.", combiner);
                         continue;
                     }
-                    if (e.animation == e.combine) {
+                    if (entry.animation == entry.combine) {
                         continue;
                     }
 
-                    string problem = AnimationProblem(e.animation) ?? CombineProblem(e.combine);
+                    string problem = AnimationProblem(entry.animation) ?? CombineProblem(entry.combine);
                     if (problem != null) {
-                        Debug.LogWarning(Log + $"{c.name}: {problem} Skipped.", c);
+                        Debug.LogWarning(Log + $"{combiner.name}: {problem} Skipped.", combiner);
                         continue;
                     }
-                    if (!pairs.TryGetValue(e.animation, out var list)) {
-                        pairs[e.animation] = list = new List<(AnimationClip, VAPAnimationCombiner.Mode)>();
+                    if (!pairs.TryGetValue(entry.animation, out var list)) {
+                        pairs[entry.animation] = list = new List<(AnimationClip, VAPAnimationCombiner.Mode)>();
                     }
 
-                    var start = c.startingPoint != null && c.startingPoint.IsChildOf(avatarRoot.transform) ? c.startingPoint : avatarRoot.transform;
-                    if (!rebased.TryGetValue((e.combine, start), out var with)) {
-                        rebased[(e.combine, start)] = with = Rebase(e.combine, paths, start, out var missing);
+                    var start = combiner.startingPoint != null && combiner.startingPoint.IsChildOf(avatarRoot.transform) ? combiner.startingPoint : avatarRoot.transform;
+                    if (!rebased.TryGetValue((entry.combine, start), out var with)) {
+                        rebased[(entry.combine, start)] = with = Rebase(entry.combine, paths, start, out var missing);
                         foreach (string path in missing) {
-                            Debug.LogWarning(Log + $"{c.name}: \"{path}\" in {e.combine.name} wasn't found on the avatar; left as it is.", c);
+                            Debug.LogWarning(Log + $"{combiner.name}: \"{path}\" in {entry.combine.name} wasn't found on the avatar; left as it is.", combiner);
                         }
                     }
-                    list.Add((with, e.mode));
+                    list.Add((with, entry.mode));
                 }
             }
 
-            foreach (var c in combiners) {
-                Object.DestroyImmediate(c);
+            foreach (var combiner in combiners) {
+                Object.DestroyImmediate(combiner);
             }
 
             if (pairs.Count == 0) {
@@ -94,7 +94,7 @@ namespace VAP.Editor {
             }
 
             foreach (var pair in pairs) {
-                string with = string.Join(", ", pair.Value.Select(a => $"{(a.mode == VAPAnimationCombiner.Mode.Replace ? "replaced by" : "combined with")} \"{a.clip.name}\""));
+                string with = string.Join(", ", pair.Value.Select(entry => $"{(entry.mode == VAPAnimationCombiner.Mode.Replace ? "replaced by" : "combined with")} \"{entry.clip.name}\""));
                 if (made.ContainsKey(pair.Key)) {
                     Debug.Log(Log + $"\"{pair.Key.name}\" {with}.", avatarRoot);
                 }
@@ -151,15 +151,15 @@ namespace VAP.Editor {
                 bool single = length <= 0f && add.length > 0f;
                 float scale = Compressed(animation, add) && !single ? length / add.length : 1f;
                 var bindings = AnimationUtility.GetCurveBindings(add);
-                AnimationUtility.SetEditorCurves(clip, bindings, bindings.Select(b => {
-                    var curve = AnimationUtility.GetEditorCurve(add, b);
+                AnimationUtility.SetEditorCurves(clip, bindings, bindings.Select(binding => {
+                    var curve = AnimationUtility.GetEditorCurve(add, binding);
                     return single ? new AnimationCurve(new Keyframe(0f, curve.Evaluate(0f))) : Scaled(curve, scale);
                 }).ToArray());
-                foreach (var b in AnimationUtility.GetObjectReferenceCurveBindings(add)) {
-                    var keys = AnimationUtility.GetObjectReferenceCurve(add, b);
-                    AnimationUtility.SetObjectReferenceCurve(clip, b, single
-                        ? keys.Take(1).Select(k => new ObjectReferenceKeyframe { time = 0f, value = k.value }).ToArray()
-                        : keys.Select(k => new ObjectReferenceKeyframe { time = k.time * scale, value = k.value }).ToArray());
+                foreach (var binding in AnimationUtility.GetObjectReferenceCurveBindings(add)) {
+                    var keys = AnimationUtility.GetObjectReferenceCurve(add, binding);
+                    AnimationUtility.SetObjectReferenceCurve(clip, binding, single
+                        ? keys.Take(1).Select(keyframe => new ObjectReferenceKeyframe { time = 0f, value = keyframe.value }).ToArray()
+                        : keys.Select(keyframe => new ObjectReferenceKeyframe { time = keyframe.time * scale, value = keyframe.value }).ToArray());
                 }
             }
             if (length > 0f && clip.length < length) {
@@ -173,15 +173,15 @@ namespace VAP.Editor {
             missing = new List<string>();
             var floats = AnimationUtility.GetCurveBindings(clip);
             var objects = AnimationUtility.GetObjectReferenceCurveBindings(clip);
-            var fixedFloats = floats.Select(b => paths.Fix(b, start)).ToArray();
-            var fixedObjects = objects.Select(b => paths.Fix(b, start)).ToArray();
+            var fixedFloats = floats.Select(binding => paths.Fix(binding, start)).ToArray();
+            var fixedObjects = objects.Select(binding => paths.Fix(binding, start)).ToArray();
             bool changed = false;
-            for (int i = 0; i < floats.Length; i++) {
-                changed |= Check(floats[i], fixedFloats[i], missing);
+            for (int index = 0; index < floats.Length; index++) {
+                changed |= Check(floats[index], fixedFloats[index], missing);
             }
 
-            for (int i = 0; i < objects.Length; i++) {
-                changed |= Check(objects[i], fixedObjects[i], missing);
+            for (int index = 0; index < objects.Length; index++) {
+                changed |= Check(objects[index], fixedObjects[index], missing);
             }
 
             if (!changed) {
@@ -191,10 +191,10 @@ namespace VAP.Editor {
             var copy = Object.Instantiate(clip);
             copy.name = clip.name;
             copy.ClearCurves();
-            AnimationUtility.SetEditorCurves(copy, floats.Select((b, i) => Moved(b, fixedFloats[i])).ToArray(),
-                floats.Select(b => AnimationUtility.GetEditorCurve(clip, b)).ToArray());
-            for (int i = 0; i < objects.Length; i++) {
-                AnimationUtility.SetObjectReferenceCurve(copy, Moved(objects[i], fixedObjects[i]), AnimationUtility.GetObjectReferenceCurve(clip, objects[i]));
+            AnimationUtility.SetEditorCurves(copy, floats.Select((binding, index) => Moved(binding, fixedFloats[index])).ToArray(),
+                floats.Select(binding => AnimationUtility.GetEditorCurve(clip, binding)).ToArray());
+            for (int index = 0; index < objects.Length; index++) {
+                AnimationUtility.SetObjectReferenceCurve(copy, Moved(objects[index], fixedObjects[index]), AnimationUtility.GetObjectReferenceCurve(clip, objects[index]));
             }
 
             return copy;
@@ -203,28 +203,28 @@ namespace VAP.Editor {
         internal static List<string> MissingPaths(AnimationClip clip, Transform root, Transform start) {
             var fixer = new PathFixer(root);
             return AnimationUtility.GetCurveBindings(clip).Concat(AnimationUtility.GetObjectReferenceCurveBindings(clip))
-                .Where(b => fixer.Fix(b, start) == null)
-                .Select(b => b.propertyName.StartsWith("blendShape.") ? $"{b.path} ({b.propertyName.Substring("blendShape.".Length)})" : b.path)
+                .Where(binding => fixer.Fix(binding, start) == null)
+                .Select(binding => binding.propertyName.StartsWith("blendShape.") ? $"{binding.path} ({binding.propertyName.Substring("blendShape.".Length)})" : binding.path)
                 .Distinct().ToList();
         }
 
-        static bool Check(EditorCurveBinding b, string path, List<string> missing) {
+        static bool Check(EditorCurveBinding binding, string path, List<string> missing) {
             if (path == null) {
-                if (!missing.Contains(b.path)) {
-                    missing.Add(b.path);
+                if (!missing.Contains(binding.path)) {
+                    missing.Add(binding.path);
                 }
 
                 return false;
             }
-            return path != b.path;
+            return path != binding.path;
         }
 
-        static EditorCurveBinding Moved(EditorCurveBinding b, string path) {
+        static EditorCurveBinding Moved(EditorCurveBinding binding, string path) {
             if (path != null) {
-                b.path = path;
+                binding.path = path;
             }
 
-            return b;
+            return binding;
         }
 
         internal class PathFixer {
@@ -232,20 +232,20 @@ namespace VAP.Editor {
 
             internal PathFixer(Transform root) => this.root = root;
 
-            internal string Fix(EditorCurveBinding b, Transform start) {
+            internal string Fix(EditorCurveBinding binding, Transform start) {
                 string prefix = AnimationUtility.CalculateTransformPath(start, root);
-                if (b.path.Length == 0) {
-                    return Has(start, b) ? prefix : null;
+                if (binding.path.Length == 0) {
+                    return Has(start, binding) ? prefix : null;
                 }
 
-                var parts = b.path.Split('/');
-                for (int i = 0; i < parts.Length; i++) {
-                    string rest = string.Join("/", parts, i, parts.Length - i);
-                    if (Has(Find(start, rest), b)) {
+                var parts = binding.path.Split('/');
+                for (int index = 0; index < parts.Length; index++) {
+                    string rest = string.Join("/", parts, index, parts.Length - index);
+                    if (Has(Find(start, rest), binding)) {
                         return Join(prefix, rest);
                     }
                 }
-                return Has(Find(root, b.path), b) ? b.path : null;
+                return Has(Find(root, binding.path), binding) ? binding.path : null;
             }
 
             static Transform Find(Transform from, string path) => path.Length == 0 ? from : from.Find(path);
@@ -253,26 +253,26 @@ namespace VAP.Editor {
             static string Join(string prefix, string path) =>
                 prefix.Length == 0 ? path : path.Length == 0 ? prefix : prefix + "/" + path;
 
-            static bool Has(Transform t, EditorCurveBinding b) {
-                if (t == null) {
+            static bool Has(Transform transform, EditorCurveBinding binding) {
+                if (transform == null) {
                     return false;
                 }
 
-                if (b.type == typeof(GameObject) || b.type == typeof(Transform)) {
+                if (binding.type == typeof(GameObject) || binding.type == typeof(Transform)) {
                     return true;
                 }
 
-                if (b.type == null || !typeof(Component).IsAssignableFrom(b.type)) {
+                if (binding.type == null || !typeof(Component).IsAssignableFrom(binding.type)) {
                     return false;
                 }
 
-                var component = t.GetComponent(b.type);
+                var component = transform.GetComponent(binding.type);
                 if (component == null) {
                     return false;
                 }
 
-                if (component is SkinnedMeshRenderer smr && b.propertyName.StartsWith("blendShape.")) {
-                    return smr.sharedMesh != null && smr.sharedMesh.GetBlendShapeIndex(b.propertyName.Substring("blendShape.".Length)) >= 0;
+                if (component is SkinnedMeshRenderer smr && binding.propertyName.StartsWith("blendShape.")) {
+                    return smr.sharedMesh != null && smr.sharedMesh.GetBlendShapeIndex(binding.propertyName.Substring("blendShape.".Length)) >= 0;
                 }
 
                 return true;
@@ -280,8 +280,8 @@ namespace VAP.Editor {
         }
 
         static void Hold(AnimationClip clip, float length) {
-            foreach (var b in AnimationUtility.GetCurveBindings(clip)) {
-                var curve = AnimationUtility.GetEditorCurve(clip, b);
+            foreach (var binding in AnimationUtility.GetCurveBindings(clip)) {
+                var curve = AnimationUtility.GetEditorCurve(clip, binding);
                 var keys = curve.keys;
                 if (keys.Length == 0 || keys[keys.Length - 1].time >= length) {
                     continue;
@@ -291,15 +291,15 @@ namespace VAP.Editor {
                 last.outTangent = 0f;
                 keys[keys.Length - 1] = last;
                 curve.keys = keys.Append(new Keyframe(length, last.value, 0f, 0f)).ToArray();
-                AnimationUtility.SetEditorCurve(clip, b, curve);
+                AnimationUtility.SetEditorCurve(clip, binding, curve);
             }
-            foreach (var b in AnimationUtility.GetObjectReferenceCurveBindings(clip)) {
-                var keys = AnimationUtility.GetObjectReferenceCurve(clip, b);
+            foreach (var binding in AnimationUtility.GetObjectReferenceCurveBindings(clip)) {
+                var keys = AnimationUtility.GetObjectReferenceCurve(clip, binding);
                 if (keys.Length == 0 || keys[keys.Length - 1].time >= length) {
                     continue;
                 }
 
-                AnimationUtility.SetObjectReferenceCurve(clip, b, keys.Append(new ObjectReferenceKeyframe { time = length, value = keys[keys.Length - 1].value }).ToArray());
+                AnimationUtility.SetObjectReferenceCurve(clip, binding, keys.Append(new ObjectReferenceKeyframe { time = length, value = keys[keys.Length - 1].value }).ToArray());
             }
         }
 
@@ -325,8 +325,8 @@ namespace VAP.Editor {
 
         static bool HasParameters(AnimationClip clip) => AnimationUtility.GetCurveBindings(clip).Any(IsParameter);
 
-        static bool IsParameter(EditorCurveBinding b) =>
-            !b.isPPtrCurve && b.type == typeof(Animator) && b.path == "" && !HumanCurves.Contains(b.propertyName) && !b.propertyName.Contains("TDOF.");
+        static bool IsParameter(EditorCurveBinding binding) =>
+            !binding.isPPtrCurve && binding.type == typeof(Animator) && binding.path == "" && !HumanCurves.Contains(binding.propertyName) && !binding.propertyName.Contains("TDOF.");
 
         static HashSet<string> humanCurves;
 
@@ -373,28 +373,28 @@ namespace VAP.Editor {
                 return curve;
             }
 
-            curve.keys = curve.keys.Select(k => {
-                k.time *= scale;
-                k.inTangent /= scale;
-                k.outTangent /= scale;
-                return k;
+            curve.keys = curve.keys.Select(keyframe => {
+                keyframe.time *= scale;
+                keyframe.inTangent /= scale;
+                keyframe.outTangent /= scale;
+                return keyframe;
             }).ToArray();
             return curve;
         }
 
         static AnimatorController Replace(AnimatorController controller, Func<AnimationClip, AnimationClip> combined, Action<Object> saveAsset) {
             var used = ControllerCopy.Clips(controller);
-            if (!used.Any(c => combined(c) != null)) {
+            if (!used.Any(clip => combined(clip) != null)) {
                 return null;
             }
 
             var map = new Dictionary<Object, Object>();
             var copy = ControllerCopy.Clone(controller, map);
-            foreach (var o in map.Values) {
-                ControllerCopy.SwapMotions(o, m => Swap(m, combined));
+            foreach (var asset in map.Values) {
+                ControllerCopy.SwapMotions(asset, motion => Swap(motion, combined));
             }
-            foreach (var o in map.Values) {
-                saveAsset?.Invoke(o);
+            foreach (var asset in map.Values) {
+                saveAsset?.Invoke(asset);
             }
 
             return copy;
@@ -415,7 +415,7 @@ namespace VAP.Editor {
                 .AfterPlugin("tech.azuki.vrc-prefabs.contact-smoothing")
                 .BeforePlugin("tech.azuki.vrc-prefabs.expressions")
                 .Run("Combine animations", ctx =>
-                    AnimationCombinerBuild.Process(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
+                    AnimationCombinerBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
         }
     }
 #endif

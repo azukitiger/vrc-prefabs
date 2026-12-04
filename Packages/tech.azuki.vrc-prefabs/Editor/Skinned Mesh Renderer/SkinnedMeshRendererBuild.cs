@@ -22,13 +22,13 @@ namespace VAP.Editor {
         }
 
         internal static void Process(GameObject avatarRoot) {
-            foreach (var w in avatarRoot.GetComponentsInChildren<VAPSkinnedMeshRenderer>(true)) {
-                var smr = w.wrapped != null ? w.wrapped : w.GetComponent<SkinnedMeshRenderer>();
+            foreach (var skinnedMesh in avatarRoot.GetComponentsInChildren<VAPSkinnedMeshRenderer>(true)) {
+                var smr = skinnedMesh.wrapped != null ? skinnedMesh.wrapped : skinnedMesh.GetComponent<SkinnedMeshRenderer>();
                 if (smr != null) {
                     Enforce(smr);
                 }
 
-                Object.DestroyImmediate(w);
+                Object.DestroyImmediate(skinnedMesh);
             }
         }
     }

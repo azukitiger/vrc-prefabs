@@ -28,8 +28,8 @@ namespace VAP.Editor {
             EditorApplication.hierarchyChanged += HideSelected;
             Undo.undoRedoPerformed += HideSelected;
             EditorApplication.delayCall += () => {
-                for (int i = 0; i < SceneManager.sceneCount; i++) {
-                    SetAll(SceneManager.GetSceneAt(i), true);
+                for (int index = 0; index < SceneManager.sceneCount; index++) {
+                    SetAll(SceneManager.GetSceneAt(index), true);
                 }
 
                 var stage = PrefabStageUtility.GetCurrentPrefabStage();
@@ -81,12 +81,12 @@ namespace VAP.Editor {
         internal static void HideShownEditors() {
             var tracker = ActiveEditorTracker.sharedTracker;
             foreach (var editor in tracker.activeEditors) {
-                if (editor == null || !(editor.target is Component c) || c == null || Released.Contains(c) || !IsWrapped(c)) {
+                if (editor == null || !(editor.target is Component component) || component == null || Released.Contains(component) || !IsWrapped(component)) {
                     continue;
                 }
 
-                Set(c, true);
-                int id = c.GetInstanceID();
+                Set(component, true);
+                int id = component.GetInstanceID();
                 rebuilt.TryGetValue(id, out int count);
                 if (count >= MaxRebuilds) {
                     continue;
@@ -130,8 +130,8 @@ namespace VAP.Editor {
             }
 
             bool changed = false;
-            foreach (var w in root.GetComponentsInChildren<MonoBehaviour>(true).OfType<IVRCFuryWrapper>()) {
-                changed |= Set(w.Wrapped, hidden);
+            foreach (var wrapper in root.GetComponentsInChildren<MonoBehaviour>(true).OfType<IVRCFuryWrapper>()) {
+                changed |= Set(wrapper.Wrapped, hidden);
             }
 
             if (changed) {
@@ -142,22 +142,22 @@ namespace VAP.Editor {
         static void MergeDuplicates(GameObject root) {
             var extras = new List<(MonoBehaviour from, MonoBehaviour to)>();
             var groups = root.GetComponentsInChildren<MonoBehaviour>(true)
-                .Where(m => m is IVRCFuryWrapper w && w.Wrapped != null)
-                .GroupBy(m => ((IVRCFuryWrapper)m).Wrapped);
-            foreach (var g in groups) {
-                var list = g.ToList();
+                .Where(behaviour => behaviour is IVRCFuryWrapper wrapper && wrapper.Wrapped != null)
+                .GroupBy(behaviour => ((IVRCFuryWrapper)behaviour).Wrapped);
+            foreach (var group in groups) {
+                var list = group.ToList();
                 if (list.Count < 2) {
                     continue;
                 }
 
-                var kept = list.FirstOrDefault(m => !PrefabUtility.IsAddedComponentOverride(m));
+                var kept = list.FirstOrDefault(behaviour => !PrefabUtility.IsAddedComponentOverride(behaviour));
                 if (kept == null) {
                     continue;
                 }
 
-                foreach (var m in list) {
-                    if (m != kept && m.GetType() == kept.GetType() && PrefabUtility.IsAddedComponentOverride(m)) {
-                        extras.Add((m, kept));
+                foreach (var behaviour in list) {
+                    if (behaviour != kept && behaviour.GetType() == kept.GetType() && PrefabUtility.IsAddedComponentOverride(behaviour)) {
+                        extras.Add((behaviour, kept));
                     }
                 }
             }
@@ -177,10 +177,10 @@ namespace VAP.Editor {
         static void Merge(MonoBehaviour from, MonoBehaviour to) {
             var source = new SerializedObject(from);
             var target = new SerializedObject(to);
-            var p = source.GetIterator();
-            for (bool enter = true; p.Next(enter); enter = false) {
-                if (!p.name.StartsWith("m_") || p.name == "m_Enabled") {
-                    target.CopyFromSerializedProperty(p);
+            var property = source.GetIterator();
+            for (bool enter = true; property.Next(enter); enter = false) {
+                if (!property.name.StartsWith("m_") || property.name == "m_Enabled") {
+                    target.CopyFromSerializedProperty(property);
                 }
             }
 
@@ -189,79 +189,79 @@ namespace VAP.Editor {
             Debug.Log($"[VAP VRCFury Wrapper] Moved the overrides of the wrapper added on {to.name} into the one from its prefab.", to);
         }
 
-        static bool IsWrapped(Component c) => c.GetComponents<MonoBehaviour>().OfType<IVRCFuryWrapper>().Any(w => w.Wrapped == c);
+        static bool IsWrapped(Component component) => component.GetComponents<MonoBehaviour>().OfType<IVRCFuryWrapper>().Any(wrapper => wrapper.Wrapped == component);
 
-        internal static bool Set(Component c, bool hidden) {
-            if (c == null) {
+        internal static bool Set(Component component, bool hidden) {
+            if (component == null) {
                 return false;
             }
 
-            if (hidden && c is Renderer && AnimationMode.InAnimationMode()) {
-                if ((c.hideFlags & HideFlags.HideInInspector) == 0) {
+            if (hidden && component is Renderer && AnimationMode.InAnimationMode()) {
+                if ((component.hideFlags & HideFlags.HideInInspector) == 0) {
                     return false;
                 }
 
-                c.hideFlags &= ~HideFlags.HideInInspector;
-                InternalEditorUtility.SetIsInspectorExpanded(c, false);
+                component.hideFlags &= ~HideFlags.HideInInspector;
+                InternalEditorUtility.SetIsInspectorExpanded(component, false);
                 return true;
             }
-            var flags = hidden ? c.hideFlags | HideFlags.HideInInspector : c.hideFlags & ~HideFlags.HideInInspector;
-            if (flags == c.hideFlags) {
+            var flags = hidden ? component.hideFlags | HideFlags.HideInInspector : component.hideFlags & ~HideFlags.HideInInspector;
+            if (flags == component.hideFlags) {
                 return false;
             }
 
-            c.hideFlags = flags;
+            component.hideFlags = flags;
             return true;
         }
 
-        static System.Type WrapperFor(Component c) =>
-            VAPToggleEditor.IsWrappable(c) ? typeof(VAPToggle)
-            : VRCFuryWrap.HasFeature(c, FullControllerSource.FeatureType) ? typeof(VAPFullController)
+        static System.Type WrapperFor(Component component) =>
+            VAPToggleEditor.IsWrappable(component) ? typeof(VAPToggle)
+            : VRCFuryWrap.HasFeature(component, FullControllerSource.FeatureType) ? typeof(VAPFullController)
             : null;
 
         [MenuItem("CONTEXT/VRCFury/Wrap with VAP", true)]
         static bool ValidateWrap(MenuCommand command) =>
-            command.context is Component c && WrapperFor(c) != null && !IsWrapped(c);
+            command.context is Component component && WrapperFor(component) != null && !IsWrapped(component);
 
         [MenuItem("CONTEXT/VRCFury/Wrap with VAP")]
         static void Wrap(MenuCommand command) {
             var vf = (Component)command.context;
             Undo.SetCurrentGroupName("Wrap with VAP");
             int group = Undo.GetCurrentGroup();
-            var w = Undo.AddComponent(vf.gameObject, WrapperFor(vf));
-            ((IVRCFuryWrapper)w).Wrapped = vf;
+            var component = Undo.AddComponent(vf.gameObject, WrapperFor(vf));
+            ((IVRCFuryWrapper)component).Wrapped = vf;
             var components = vf.GetComponents<Component>();
             int target = System.Array.IndexOf(components, vf);
-            for (int i = components.Length - 1; i > target; i--) {
-                if (!ComponentUtility.MoveComponentUp(w)) {
+            for (int index = components.Length - 1; index > target; index--) {
+                if (!ComponentUtility.MoveComponentUp(component)) {
                     break;
                 }
             }
 
-            EditorUtility.SetDirty(w);
+            EditorUtility.SetDirty(component);
             Set(vf, true);
             Undo.CollapseUndoOperations(group);
             ActiveEditorTracker.sharedTracker.ForceRebuild();
         }
 
-        static bool CanUnwrap(Object o) =>
-            o is MonoBehaviour m && m is IVRCFuryWrapper w && w.Wrapped != null &&
-            (!PrefabUtility.IsPartOfPrefabInstance(m) || PrefabUtility.IsAddedComponentOverride(m));
+        static bool CanUnwrap(Object asset) =>
+            asset is MonoBehaviour behaviour && behaviour is IVRCFuryWrapper wrapper && wrapper.Wrapped != null &&
+            (!PrefabUtility.IsPartOfPrefabInstance(behaviour) || PrefabUtility.IsAddedComponentOverride(behaviour));
 
         [MenuItem("CONTEXT/VAPToggle/Unwrap", true)]
         static bool ValidateUnwrapToggle(MenuCommand command) => CanUnwrap(command.context);
 
         [MenuItem("CONTEXT/VAPToggle/Unwrap")]
         static void UnwrapToggle(MenuCommand command) {
-            var t = (VAPToggle)command.context;
+            var toggle = (VAPToggle)command.context;
             Undo.SetCurrentGroupName("Unwrap VRCFury Toggle");
             int group = Undo.GetCurrentGroup();
-            if (t.overrideDefault) {
-                Undo.RecordObject(t.toggle, "Unwrap VRCFury Toggle");
-                VRCFuryToggleDefaults.SetDefault(t.toggle, t.defaultOn, t.defaultValue, true);
+            if (toggle.overrideDefault) {
+                Undo.RecordObject(toggle.toggle, "Unwrap VRCFury Toggle");
+                VRCFuryToggleDefaults.SetDefault(toggle.toggle, toggle.defaultOn, toggle.defaultValue, true);
             }
-            VRCFuryToggleDefaults.WriteMenuPath(t, true);
-            Release(t, t.toggle);
+            VRCFuryToggleDefaults.WriteMenuPath(toggle, true);
+            Release(toggle, toggle.toggle);
             Undo.CollapseUndoOperations(group);
         }
 
@@ -270,8 +270,8 @@ namespace VAP.Editor {
 
         [MenuItem("CONTEXT/VAPFullController/Unwrap")]
         static void UnwrapFullController(MenuCommand command) {
-            var f = (VAPFullController)command.context;
-            bool hasChanges = f.defaultOverrides.Count > 0 || f.controlOverrides.Exists(o => o != null && !o.IsEmpty);
+            var fullController = (VAPFullController)command.context;
+            bool hasChanges = fullController.defaultOverrides.Count > 0 || fullController.controlOverrides.Exists(controlOverride => controlOverride != null && !controlOverride.IsEmpty);
             if (hasChanges && !EditorUtility.DisplayDialog("Unwrap VRCFury Full Controller",
                     "The start values and removed menu items set on this component can't be kept, because they would have to change the menu and parameter files. Unwrap anyway?",
                     "Unwrap", "Cancel")) {
@@ -280,12 +280,12 @@ namespace VAP.Editor {
 
             Undo.SetCurrentGroupName("Unwrap VRCFury Full Controller");
             int group = Undo.GetCurrentGroup();
-            if (f.wrapped != null) {
-                Undo.RecordObject(f.wrapped, "Unwrap VRCFury Full Controller");
+            if (fullController.wrapped != null) {
+                Undo.RecordObject(fullController.wrapped, "Unwrap VRCFury Full Controller");
             }
 
-            FullControllerSource.WriteMenuPath(f, true);
-            Release(f, f.wrapped);
+            FullControllerSource.WriteMenuPath(fullController, true);
+            Release(fullController, fullController.wrapped);
             Undo.CollapseUndoOperations(group);
         }
 

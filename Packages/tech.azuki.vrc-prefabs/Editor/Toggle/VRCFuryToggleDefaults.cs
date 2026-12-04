@@ -12,8 +12,8 @@ using Object = UnityEngine.Object;
 
 namespace VAP.Editor {
     internal static class VRCFuryToggleDefaults {
-        internal static void SetDefault(Component c, bool isOn, float sliderValue, bool record = false) {
-            using var so = new SerializedObject(c);
+        internal static void SetDefault(Component component, bool isOn, float sliderValue, bool record = false) {
+            using var so = new SerializedObject(component);
             var content = so.FindProperty("content");
             var on = content.FindPropertyRelative("defaultOn");
             var value = content.FindPropertyRelative("defaultSliderValue");
@@ -32,28 +32,28 @@ namespace VAP.Editor {
             }
         }
 
-        internal static string MenuName(Component c) {
-            using var so = new SerializedObject(c);
+        internal static string MenuName(Component component) {
+            using var so = new SerializedObject(component);
             return so.FindProperty("content")?.FindPropertyRelative("name")?.stringValue ?? "";
         }
 
-        internal static string MenuName(VAPToggle t) {
-            string name = t.toggle != null ? MenuName(t.toggle) : "";
-            return MenuPaths.ApplyFolder(name, t.menuPath);
+        internal static string MenuName(VAPToggle toggle) {
+            string name = toggle.toggle != null ? MenuName(toggle.toggle) : "";
+            return MenuPaths.ApplyFolder(name, toggle.menuPath);
         }
 
-        internal static void WriteMenuPath(VAPToggle t, bool record) {
-            if (t.toggle == null || MenuPaths.Clean(t.menuPath).Length == 0) {
+        internal static void WriteMenuPath(VAPToggle toggle, bool record) {
+            if (toggle.toggle == null || MenuPaths.Clean(toggle.menuPath).Length == 0) {
                 return;
             }
 
-            using var so = new SerializedObject(t.toggle);
+            using var so = new SerializedObject(toggle.toggle);
             var name = so.FindProperty("content")?.FindPropertyRelative("name");
             if (name == null) {
                 return;
             }
 
-            name.stringValue = MenuPaths.ApplyFolder(name.stringValue, t.menuPath);
+            name.stringValue = MenuPaths.ApplyFolder(name.stringValue, toggle.menuPath);
             if (record) {
                 so.ApplyModifiedProperties();
             } else {
@@ -61,8 +61,8 @@ namespace VAP.Editor {
             }
         }
 
-        internal static (bool slider, bool on, float value) GetDefault(Component c) {
-            using var so = new SerializedObject(c);
+        internal static (bool slider, bool on, float value) GetDefault(Component component) {
+            using var so = new SerializedObject(component);
             var content = so.FindProperty("content");
             if (content == null) {
                 return (false, false, 0f);
@@ -74,13 +74,13 @@ namespace VAP.Editor {
         }
 
         internal static void ProcessVAPToggles(GameObject avatarRoot) {
-            foreach (var t in avatarRoot.GetComponentsInChildren<VAPToggle>(true)) {
-                if (t.overrideDefault && t.toggle != null) {
-                    SetDefault(t.toggle, t.defaultOn, t.defaultValue);
+            foreach (var toggle in avatarRoot.GetComponentsInChildren<VAPToggle>(true)) {
+                if (toggle.overrideDefault && toggle.toggle != null) {
+                    SetDefault(toggle.toggle, toggle.defaultOn, toggle.defaultValue);
                 }
 
-                WriteMenuPath(t, false);
-                Object.DestroyImmediate(t);
+                WriteMenuPath(toggle, false);
+                Object.DestroyImmediate(toggle);
             }
         }
     }

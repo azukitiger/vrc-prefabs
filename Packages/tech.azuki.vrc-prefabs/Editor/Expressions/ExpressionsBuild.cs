@@ -22,53 +22,53 @@ namespace VAP.Editor {
             var swaps = new List<(Component owner, Object original, Object copy)>();
             var components = avatarRoot.GetComponentsInChildren<VAPExpressions>(true);
             var parameterCopies = new Dictionary<VAPExpressions, List<VRCExpressionParameters>>();
-            foreach (var c in components) {
-                if (c is VAPFullController f) {
-                    FullControllerSource.WriteMenuPath(f, false);
-                    FullControllerSource.Resolve(f);
+            foreach (var expressions in components) {
+                if (expressions is VAPFullController fullController) {
+                    FullControllerSource.WriteMenuPath(fullController, false);
+                    FullControllerSource.Resolve(fullController);
                 }
-                if (c is VAPDescriptorExpressions d && d.Other() is VAPDescriptorExpressions other) {
-                    Debug.LogError(Log + $"{c.name}: does nothing because \"{other.name}\" already has a VRC Avatar Descriptor Enhancements; skipped.", c);
+                if (expressions is VAPDescriptorExpressions descriptorExpressions && descriptorExpressions.Other() is VAPDescriptorExpressions other) {
+                    Debug.LogError(Log + $"{expressions.name}: does nothing because \"{other.name}\" already has a VRC Avatar Descriptor Enhancements; skipped.", expressions);
                     continue;
                 }
-                var roots = c.RootMenus();
-                var parameterAssets = c.ParameterAssets();
+                var roots = expressions.RootMenus();
+                var parameterAssets = expressions.ParameterAssets();
                 if (roots.Count == 0 && parameterAssets.Count == 0) {
-                    Debug.LogWarning(Log + $"{c.name}: no menu or parameters to work with; skipped.", c);
+                    Debug.LogWarning(Log + $"{expressions.name}: no menu or parameters to work with; skipped.", expressions);
                     continue;
                 }
                 var ownCopies = new List<VRCExpressionParameters>();
                 foreach (var asset in parameterAssets) {
                     var copy = ScriptableObject.CreateInstance<VRCExpressionParameters>();
                     copy.name = asset.name + " (VAP)";
-                    copy.parameters = c.BuildParameters(asset);
-                    if (EyeLookBuild.PendingNames.TryGetValue(c, out var renamed)) {
-                        foreach (var p in copy.parameters) {
-                            if (p != null && renamed.TryGetValue(p.name, out string to)) {
-                                p.name = to;
+                    copy.parameters = expressions.BuildParameters(asset);
+                    if (EyeLookBuild.PendingNames.TryGetValue(expressions, out var renamed)) {
+                        foreach (var parameter in copy.parameters) {
+                            if (parameter != null && renamed.TryGetValue(parameter.name, out string to)) {
+                                parameter.name = to;
                             }
                         }
-                        copy.parameters = copy.parameters.Where(p => p != null).GroupBy(p => p.name).Select(g => g.First()).ToArray();
+                        copy.parameters = copy.parameters.Where(parameter => parameter != null).GroupBy(parameter => parameter.name).Select(group => group.First()).ToArray();
                     }
-                    swaps.Add((c, asset, copy));
+                    swaps.Add((expressions, asset, copy));
                     ownCopies.Add(copy);
                 }
-                parameterCopies[c] = ownCopies;
-                foreach (var menu in roots.Concat(c.SubMenus())) {
+                parameterCopies[expressions] = ownCopies;
+                foreach (var menu in roots.Concat(expressions.SubMenus())) {
                     var menuCopy = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
                     menuCopy.name = menu.name + " (VAP)";
-                    menuCopy.controls = c.BuildControls(menu);
-                    if (EyeLookBuild.PendingNames.TryGetValue(c, out var menuNames)) {
-                        foreach (var control in menuCopy.controls.Where(x => x != null)) {
-                            foreach (var p in new[] { control.parameter }.Concat(control.subParameters ?? new VRCExpressionsMenu.Control.Parameter[0])) {
-                                if (p != null && p.name != null && menuNames.TryGetValue(p.name, out string to)) {
-                                    p.name = to;
+                    menuCopy.controls = expressions.BuildControls(menu);
+                    if (EyeLookBuild.PendingNames.TryGetValue(expressions, out var menuNames)) {
+                        foreach (var control in menuCopy.controls.Where(menuControl => menuControl != null)) {
+                            foreach (var parameter in new[] { control.parameter }.Concat(control.subParameters ?? new VRCExpressionsMenu.Control.Parameter[0])) {
+                                if (parameter != null && parameter.name != null && menuNames.TryGetValue(parameter.name, out string to)) {
+                                    parameter.name = to;
                                 }
                             }
                         }
                     }
                     menuCopy.Parameters = menu.Parameters;
-                    swaps.Add((c, menu, menuCopy));
+                    swaps.Add((expressions, menu, menuCopy));
                 }
             }
 
@@ -80,14 +80,14 @@ namespace VAP.Editor {
             }
 
             foreach (var (owner, _, copy) in swaps) {
-                if (copy is VRCExpressionsMenu m) {
-                    if (m.Parameters != null && copyOf.TryGetValue(m.Parameters, out var p)) {
-                        m.Parameters = (VRCExpressionParameters)p;
+                if (copy is VRCExpressionsMenu menu) {
+                    if (menu.Parameters != null && copyOf.TryGetValue(menu.Parameters, out var asset)) {
+                        menu.Parameters = (VRCExpressionParameters)asset;
                     } else if (parameterCopies.TryGetValue((VAPExpressions)owner, out var own) && own.Count == 1) {
-                        m.Parameters = own[0];
+                        menu.Parameters = own[0];
                     }
 
-                    foreach (var control in m.controls) {
+                    foreach (var control in menu.controls) {
                         if (control?.subMenu != null && copyOf.TryGetValue(control.subMenu, out var sub)) {
                             control.subMenu = (VRCExpressionsMenu)sub;
                         }
@@ -102,15 +102,15 @@ namespace VAP.Editor {
                     replaced = Replace(avatarRoot, original, copy, owner);
                 }
 
-                bool inMenu = swaps.Any(s => s.copy is VRCExpressionsMenu m && m.controls.Any(c => c?.subMenu == copy));
+                bool inMenu = swaps.Any(swap => swap.copy is VRCExpressionsMenu menu && menu.controls.Any(control => control?.subMenu == copy));
                 if (replaced == 0 && !inMenu) {
                     Debug.LogWarning(Log + $"{owner.name}: nothing on the avatar references \"{original.name}\", so this instance's values aren't used.", owner);
                 } else if (replaced > 0) {
                     Debug.Log(Log + $"{owner.name}: {replaced} reference{(replaced == 1 ? "" : "s")} to \"{original.name}\" now use this instance's values.", owner);
                 }
             }
-            foreach (var c in components) {
-                Object.DestroyImmediate(c);
+            foreach (var expressions in components) {
+                Object.DestroyImmediate(expressions);
             }
             EyeLookBuild.PendingNames.Clear();
         }
@@ -157,7 +157,7 @@ namespace VAP.Editor {
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
                 .Run("Apply parameter start values and menu names", ctx =>
-                    ExpressionsBuild.Process(ctx.AvatarRootObject, o => ctx.AssetSaver.SaveAsset(o)));
+                    ExpressionsBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
         }
     }
 #endif

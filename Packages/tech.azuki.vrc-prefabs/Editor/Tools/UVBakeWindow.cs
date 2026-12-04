@@ -227,20 +227,20 @@ namespace VAP.Editor {
         void DrawFbxField() {
             var rect = EditorGUILayout.GetControlRect();
             int id = GUIUtility.GetControlID(FocusType.Passive, rect);
-            var e = Event.current;
+            var currentEvent = Event.current;
             var fieldRect = EditorGUI.PrefixLabel(rect, new GUIContent("Model", "FBX model that has both UV maps"));
             var pickerRect = new Rect(fieldRect.xMax - 19f, fieldRect.y, 19f, fieldRect.height);
-            if (e.type == EventType.MouseDown && e.button == 0 && pickerRect.Contains(e.mousePosition)) {
+            if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && pickerRect.Contains(currentEvent.mousePosition)) {
                 pickerId = id;
                 EditorGUIUtility.ShowObjectPicker<GameObject>(fbxAsset as GameObject, false, "glob:\"*.fbx\"", id);
-                e.Use();
+                currentEvent.Use();
             }
             var picked = EditorGUI.ObjectField(fieldRect, fbxAsset, typeof(GameObject), false);
             if (picked != fbxAsset) {
                 SetFbx(picked);
             }
 
-            if (e.commandName == "ObjectSelectorUpdated" && EditorGUIUtility.GetObjectPickerControlID() == pickerId) {
+            if (currentEvent.commandName == "ObjectSelectorUpdated" && EditorGUIUtility.GetObjectPickerControlID() == pickerId) {
                 SetFbx(EditorGUIUtility.GetObjectPickerObject());
                 Repaint();
             }
@@ -270,12 +270,12 @@ namespace VAP.Editor {
             return string.IsNullOrEmpty(dir) ? name : dir + "/" + name;
         }
 
-        static string FileName(string s) {
-            foreach (char c in Path.GetInvalidFileNameChars().Concat(new[] { ' ', '/', '\\', ':', '*', '?', '"', '<', '>', '|' })) {
-                s = s.Replace(c, '_');
+        static string FileName(string text) {
+            foreach (char character in Path.GetInvalidFileNameChars().Concat(new[] { ' ', '/', '\\', ':', '*', '?', '"', '<', '>', '|' })) {
+                text = text.Replace(character, '_');
             }
 
-            return s;
+            return text;
         }
 
         string ScriptPath() {
@@ -343,8 +343,8 @@ namespace VAP.Editor {
                     string stderr = stderrTask.Result;
 
                     materials = Section(stdout, "MATLIST_START", "MATLIST_END");
-                    foreach (string m in materials) {
-                        uvMaps[m] = Section(stdout, "UVLIST_START:" + m, "UVLIST_END:" + m);
+                    foreach (string material in materials) {
+                        uvMaps[material] = Section(stdout, "UVLIST_START:" + material, "UVLIST_END:" + material);
                     }
 
                     if (materials.Length == 0) {
@@ -354,8 +354,8 @@ namespace VAP.Editor {
                             Log(stderr);
                         }
                     } else {
-                        foreach (string m in materials) {
-                            Log($"{m}: {(uvMaps[m].Length > 0 ? string.Join(", ", uvMaps[m]) : "no UV maps")}");
+                        foreach (string material in materials) {
+                            Log($"{material}: {(uvMaps[material].Length > 0 ? string.Join(", ", uvMaps[material]) : "no UV maps")}");
                         }
                     }
                 }
@@ -405,7 +405,7 @@ namespace VAP.Editor {
 
                 return;
             }
-            index = EditorGUILayout.Popup(label, index, uvs.Select(u => new GUIContent(u)).ToArray());
+            index = EditorGUILayout.Popup(label, index, uvs.Select(uv => new GUIContent(uv)).ToArray());
         }
 
         static string[] Section(string text, string start, string end) {
@@ -431,13 +431,13 @@ namespace VAP.Editor {
                 {
                     Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                     Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-                }.Where(r => !string.IsNullOrEmpty(r)).Distinct()) {
+                }.Where(folder => !string.IsNullOrEmpty(folder)).Distinct()) {
                     string foundation = Path.Combine(root, "Blender Foundation");
                     if (Directory.Exists(foundation)) {
                         try {
                             candidates.AddRange(Directory.GetDirectories(foundation)
                                 .OrderByDescending(VersionOf)
-                                .Select(d => Path.Combine(d, "blender.exe")));
+                                .Select(directory => Path.Combine(directory, "blender.exe")));
                         } catch (Exception) {
                         }
                     }
@@ -477,20 +477,20 @@ namespace VAP.Editor {
 
         static Version VersionOf(string dir) {
             var match = Regex.Match(Path.GetFileName(dir), @"\d+(\.\d+)+");
-            return match.Success && Version.TryParse(match.Value, out var v) ? v : new Version(0, 0);
+            return match.Success && Version.TryParse(match.Value, out var version) ? version : new Version(0, 0);
         }
 
         static string Quote(string arg) {
             var sb = new StringBuilder("\"");
             int slashes = 0;
-            foreach (char c in arg) {
-                if (c == '\\') {
+            foreach (char character in arg) {
+                if (character == '\\') {
                     slashes++;
                     continue;
                 }
-                sb.Append('\\', c == '"' ? slashes * 2 + 1 : slashes);
+                sb.Append('\\', character == '"' ? slashes * 2 + 1 : slashes);
                 slashes = 0;
-                sb.Append(c);
+                sb.Append(character);
             }
             sb.Append('\\', slashes * 2);
             sb.Append('"');
@@ -535,9 +535,9 @@ namespace VAP.Editor {
                 StartInfo = StartInfo(FullPath(fbxAsset), Material, source, dest, FullPath(texture), outputPath, margin.ToString(), device),
                 EnableRaisingEvents = true,
             };
-            bakeProcess.OutputDataReceived += (s, e) => { if (e.Data != null) { Log(e.Data); } };
-            bakeProcess.ErrorDataReceived += (s, e) => { if (e.Data != null) { Log(e.Data); } };
-            bakeProcess.Exited += (s, e) => bakeExited = true;
+            bakeProcess.OutputDataReceived += (sender, received) => { if (received.Data != null) { Log(received.Data); } };
+            bakeProcess.ErrorDataReceived += (sender, received) => { if (received.Data != null) { Log(received.Data); } };
+            bakeProcess.Exited += (sender, eventArgs) => bakeExited = true;
 
             try {
                 bakeProcess.Start();

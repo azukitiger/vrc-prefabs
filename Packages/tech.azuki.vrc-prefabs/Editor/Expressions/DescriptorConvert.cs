@@ -15,25 +15,25 @@ namespace VAP.Editor {
 
         [MenuItem("CONTEXT/VAPDescriptorExpressions/" + Title, true)]
         static bool Validate(MenuCommand command) =>
-            command.context is VAPDescriptorExpressions d && d.Descriptor != null && d.Other() == null &&
+            command.context is VAPDescriptorExpressions expressions && expressions.Descriptor != null && expressions.Other() == null &&
             VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType) != null && VRCFuryWrap.FindType(FullControllerSource.FeatureType) != null;
 
         [MenuItem("CONTEXT/VAPDescriptorExpressions/" + Title)]
         static void Convert(MenuCommand command) {
-            var d = (VAPDescriptorExpressions)command.context;
-            var descriptor = d.Descriptor;
+            var expressions = (VAPDescriptorExpressions)command.context;
+            var descriptor = expressions.Descriptor;
             var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
             var feature = VRCFuryWrap.FindType(FullControllerSource.FeatureType);
             var layers = (descriptor.baseAnimationLayers ?? Array.Empty<VRCAvatarDescriptor.CustomAnimLayer>())
-                .Where(l => !l.isDefault && l.animatorController != null && Playable.Contains(l.type)).ToList();
-            var moved = layers.Select(l => $"{l.type}: {l.animatorController.name}").ToList();
+                .Where(layer => !layer.isDefault && layer.animatorController != null && Playable.Contains(layer.type)).ToList();
+            var moved = layers.Select(layer => $"{layer.type}: {layer.animatorController.name}").ToList();
             if (descriptor.expressionsMenu != null) {
                 moved.Add("Menu: " + descriptor.expressionsMenu.name);
             }
             if (descriptor.expressionParameters != null) {
                 moved.Add("Parameters: " + descriptor.expressionParameters.name);
             }
-            string list = moved.Count > 0 ? string.Join("\n", moved.Select(m => "- " + m)) : "- Nothing";
+            string list = moved.Count > 0 ? string.Join("\n", moved.Select(item => "- " + item)) : "- Nothing";
             string message = "Are you sure? This will remove the following assets from the VRC Avatar Descriptor and add them to a new VRCFury Full Controller:\n\n" +
                 list + "\n\nYou will need to revert it manually if you ever need to.";
             if (!EditorUtility.DisplayDialog(Title, message, "Convert", "Cancel")) {
@@ -41,7 +41,7 @@ namespace VAP.Editor {
             }
             Undo.SetCurrentGroupName(Title);
             int group = Undo.GetCurrentGroup();
-            var go = d.gameObject;
+            var go = expressions.gameObject;
             var vf = Undo.AddComponent(go, vfType);
             using (var so = new SerializedObject(vf)) {
                 so.FindProperty("content").managedReferenceValue = Activator.CreateInstance(feature, true);
@@ -50,10 +50,10 @@ namespace VAP.Editor {
                 var content = so.FindProperty("content");
                 var controllers = content.FindPropertyRelative("controllers");
                 controllers.arraySize = layers.Count;
-                for (int i = 0; i < layers.Count; i++) {
-                    var entry = controllers.GetArrayElementAtIndex(i);
-                    entry.FindPropertyRelative("controller.objRef").objectReferenceValue = layers[i].animatorController;
-                    entry.FindPropertyRelative("type").intValue = (int)layers[i].type;
+                for (int index = 0; index < layers.Count; index++) {
+                    var entry = controllers.GetArrayElementAtIndex(index);
+                    entry.FindPropertyRelative("controller.objRef").objectReferenceValue = layers[index].animatorController;
+                    entry.FindPropertyRelative("type").intValue = (int)layers[index].type;
                 }
                 var menus = content.FindPropertyRelative("menus");
                 menus.arraySize = descriptor.expressionsMenu != null ? 1 : 0;
@@ -73,17 +73,17 @@ namespace VAP.Editor {
             }
 
             var fc = Undo.AddComponent<VAPFullController>(go);
-            EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(d), fc);
+            EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(expressions), fc);
             fc.wrapped = vf;
             EditorUtility.SetDirty(fc);
             WrappedToggles.Set(vf, true);
 
             Undo.RecordObject(descriptor, Title);
             var baseLayers = descriptor.baseAnimationLayers;
-            for (int i = 0; baseLayers != null && i < baseLayers.Length; i++) {
-                if (layers.Any(l => l.type == baseLayers[i].type)) {
-                    baseLayers[i].animatorController = null;
-                    baseLayers[i].isDefault = true;
+            for (int index = 0; baseLayers != null && index < baseLayers.Length; index++) {
+                if (layers.Any(layer => layer.type == baseLayers[index].type)) {
+                    baseLayers[index].animatorController = null;
+                    baseLayers[index].isDefault = true;
                 }
             }
             descriptor.baseAnimationLayers = baseLayers;
@@ -91,7 +91,7 @@ namespace VAP.Editor {
             descriptor.expressionParameters = null;
             PrefabUtility.RecordPrefabInstancePropertyModifications(descriptor);
 
-            Undo.DestroyObjectImmediate(d);
+            Undo.DestroyObjectImmediate(expressions);
             Undo.CollapseUndoOperations(group);
             ActiveEditorTracker.sharedTracker.ForceRebuild();
         }

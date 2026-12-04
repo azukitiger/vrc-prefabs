@@ -10,40 +10,40 @@ namespace VAP.Editor {
     internal static class ExpressionsOverrides {
         internal static readonly Color Bar = new Color(0.004f, 0.6f, 0.85f);
 
-        static void Changed(VAPExpressions c) {
-            c.defaultOverrides.RemoveAll(o => o == null);
-            c.controlOverrides.RemoveAll(o => o == null || o.IsEmpty);
-            EditorUtility.SetDirty(c);
-            PrefabUtility.RecordPrefabInstancePropertyModifications(c);
-            ClearUnchanged(c, "defaultOverrides", "controlOverrides");
+        static void Changed(VAPExpressions expressions) {
+            expressions.defaultOverrides.RemoveAll(defaultOverride => defaultOverride == null);
+            expressions.controlOverrides.RemoveAll(controlOverride => controlOverride == null || controlOverride.IsEmpty);
+            EditorUtility.SetDirty(expressions);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(expressions);
+            ClearUnchanged(expressions, "defaultOverrides", "controlOverrides");
         }
 
-        internal static void ClearUnchanged(Object c, params string[] names) {
-            var source = PrefabUtility.GetCorrespondingObjectFromSource(c);
+        internal static void ClearUnchanged(Object asset, params string[] names) {
+            var source = PrefabUtility.GetCorrespondingObjectFromSource(asset);
             if (source == null) {
                 return;
             }
 
-            using var mine = new SerializedObject(c);
+            using var mine = new SerializedObject(asset);
             using var theirs = new SerializedObject(source);
             bool cleared = false;
             foreach (var name in names) {
-                var a = mine.FindProperty(name);
-                var b = theirs.FindProperty(name);
-                if (a == null || b == null || !a.prefabOverride || !SerializedProperty.DataEquals(a, b)) {
+                var property = mine.FindProperty(name);
+                var theirProperty = theirs.FindProperty(name);
+                if (property == null || theirProperty == null || !property.prefabOverride || !SerializedProperty.DataEquals(property, theirProperty)) {
                     continue;
                 }
 
-                PrefabUtility.RevertPropertyOverride(a, InteractionMode.AutomatedAction);
+                PrefabUtility.RevertPropertyOverride(property, InteractionMode.AutomatedAction);
                 cleared = true;
             }
-            if (cleared && c is Component component) {
+            if (cleared && asset is Component component) {
                 var root = PrefabUtility.GetOutermostPrefabInstanceRoot(component);
                 if (root != null) {
                     RemoveUnusedOverrides(root);
                 }
             }
-            if (cleared && c is Component owner) {
+            if (cleared && asset is Component owner) {
                 WrappedToggles.Rehide(owner);
             }
         }
@@ -63,25 +63,25 @@ namespace VAP.Editor {
             }
         }
 
-        internal static void SetDefault(VAPExpressions c, string name, float value, float assetValue) {
-            Undo.RecordObject(c, "Change Default");
-            var o = c.FindDefault(name);
+        internal static void SetDefault(VAPExpressions expressions, string name, float value, float assetValue) {
+            Undo.RecordObject(expressions, "Change Default");
+            var defaultOverride = expressions.FindDefault(name);
             if (Mathf.Approximately(value, assetValue)) {
-                c.defaultOverrides.Remove(o);
-            } else if (o != null) {
-                o.value = value;
+                expressions.defaultOverrides.Remove(defaultOverride);
+            } else if (defaultOverride != null) {
+                defaultOverride.value = value;
             } else {
-                c.defaultOverrides.Add(new VAPExpressions.DefaultOverride { name = name, value = value });
+                expressions.defaultOverrides.Add(new VAPExpressions.DefaultOverride { name = name, value = value });
             }
 
-            Changed(c);
+            Changed(expressions);
         }
 
-        static VAPExpressions Source(VAPExpressions c) => PrefabUtility.GetCorrespondingObjectFromSource(c);
+        static VAPExpressions Source(VAPExpressions expressions) => PrefabUtility.GetCorrespondingObjectFromSource(expressions);
 
-        internal static bool DefaultChanged(VAPExpressions c, string name) {
-            var mine = c.FindDefault(name);
-            var source = Source(c);
+        internal static bool DefaultChanged(VAPExpressions expressions, string name) {
+            var mine = expressions.FindDefault(name);
+            var source = Source(expressions);
             if (source == null) {
                 return mine != null;
             }
@@ -94,33 +94,33 @@ namespace VAP.Editor {
             return !Mathf.Approximately(mine.value, theirs.value);
         }
 
-        internal static bool RemovedChanged(VAPExpressions c, VRCExpressionsMenu menu, int control) {
-            var source = Source(c);
-            return c.IsRemoved(menu, control) != (source != null && source.IsRemoved(menu, control));
+        internal static bool RemovedChanged(VAPExpressions expressions, VRCExpressionsMenu menu, int control) {
+            var source = Source(expressions);
+            return expressions.IsRemoved(menu, control) != (source != null && source.IsRemoved(menu, control));
         }
 
-        internal static bool MenuChanged(VAPExpressions c, VRCExpressionsMenu menu) {
+        internal static bool MenuChanged(VAPExpressions expressions, VRCExpressionsMenu menu) {
             if (menu == null || menu.controls == null) {
                 return false;
             }
 
-            for (int i = 0; i < menu.controls.Count; i++) {
-                if (RemovedChanged(c, menu, i)) {
+            for (int index = 0; index < menu.controls.Count; index++) {
+                if (RemovedChanged(expressions, menu, index)) {
                     return true;
                 }
 
-                var control = menu.controls[i];
-                if (control == null || c.IsRemoved(menu, i)) {
+                var control = menu.controls[index];
+                if (control == null || expressions.IsRemoved(menu, index)) {
                     continue;
                 }
 
-                if (control.parameter != null && !string.IsNullOrEmpty(control.parameter.name) && DefaultChanged(c, control.parameter.name)) {
+                if (control.parameter != null && !string.IsNullOrEmpty(control.parameter.name) && DefaultChanged(expressions, control.parameter.name)) {
                     return true;
                 }
 
                 if (control.subParameters != null) {
                     foreach (var sub in control.subParameters) {
-                        if (sub != null && !string.IsNullOrEmpty(sub.name) && DefaultChanged(c, sub.name)) {
+                        if (sub != null && !string.IsNullOrEmpty(sub.name) && DefaultChanged(expressions, sub.name)) {
                             return true;
                         }
                     }
@@ -129,33 +129,33 @@ namespace VAP.Editor {
             return false;
         }
 
-        internal static void RevertDefault(VAPExpressions c, string name) {
-            Undo.RecordObject(c, "Revert Default");
-            var theirs = Source(c)?.FindDefault(name);
-            c.defaultOverrides.RemoveAll(o => o != null && o.name == name);
+        internal static void RevertDefault(VAPExpressions expressions, string name) {
+            Undo.RecordObject(expressions, "Revert Default");
+            var theirs = Source(expressions)?.FindDefault(name);
+            expressions.defaultOverrides.RemoveAll(defaultOverride => defaultOverride != null && defaultOverride.name == name);
             if (theirs != null) {
-                c.defaultOverrides.Add(new VAPExpressions.DefaultOverride { name = name, value = theirs.value });
+                expressions.defaultOverrides.Add(new VAPExpressions.DefaultOverride { name = name, value = theirs.value });
             }
 
-            Changed(c);
+            Changed(expressions);
         }
 
-        static VAPExpressions.ControlOverride Get(VAPExpressions c, VRCExpressionsMenu menu, int control, int label) {
-            var o = c.FindControl(menu, control, label);
-            if (o == null) {
-                o = new VAPExpressions.ControlOverride { menu = menu, control = control, label = label };
-                c.controlOverrides.Add(o);
+        static VAPExpressions.ControlOverride Get(VAPExpressions expressions, VRCExpressionsMenu menu, int control, int label) {
+            var controlOverride = expressions.FindControl(menu, control, label);
+            if (controlOverride == null) {
+                controlOverride = new VAPExpressions.ControlOverride { menu = menu, control = control, label = label };
+                expressions.controlOverrides.Add(controlOverride);
             }
-            return o;
+            return controlOverride;
         }
 
-        internal static void SetRemoved(VAPExpressions c, VRCExpressionsMenu menu, int control, bool removed) {
-            Undo.RecordObject(c, removed ? "Remove Menu Item" : "Restore Menu Item");
-            Get(c, menu, control, -1).removed = removed;
-            Changed(c);
+        internal static void SetRemoved(VAPExpressions expressions, VRCExpressionsMenu menu, int control, bool removed) {
+            Undo.RecordObject(expressions, removed ? "Remove Menu Item" : "Restore Menu Item");
+            Get(expressions, menu, control, -1).removed = removed;
+            Changed(expressions);
         }
 
-        static HashSet<string> RelatedNames(VAPExpressions c, VRCExpressionsMenu menu, int control) {
+        static HashSet<string> RelatedNames(VAPExpressions expressions, VRCExpressionsMenu menu, int control) {
             var names = new HashSet<string>();
             var item = menu != null && menu.controls != null && control >= 0 && control < menu.controls.Count ? menu.controls[control] : null;
             if (item == null) {
@@ -169,9 +169,9 @@ namespace VAP.Editor {
 
             var menus = new List<VRCExpressionsMenu> { item.subMenu };
             var seen = new HashSet<VRCExpressionsMenu> { item.subMenu };
-            for (int m = 0; m < menus.Count; m++) {
-                if (menus[m].controls != null) {
-                    foreach (var sub in menus[m].controls) {
+            for (int middle = 0; middle < menus.Count; middle++) {
+                if (menus[middle].controls != null) {
+                    foreach (var sub in menus[middle].controls) {
                         names.UnionWith(VAPExpressions.ControlParameters(sub));
                         if (sub?.subMenu != null && seen.Add(sub.subMenu)) {
                             menus.Add(sub.subMenu);
@@ -183,18 +183,18 @@ namespace VAP.Editor {
             return names;
         }
 
-        static List<(VRCExpressionsMenu menu, int control)> RelatedItems(VAPExpressions c, VRCExpressionsMenu menu, int control) {
-            var names = RelatedNames(c, menu, control);
+        static List<(VRCExpressionsMenu menu, int control)> RelatedItems(VAPExpressions expressions, VRCExpressionsMenu menu, int control) {
+            var names = RelatedNames(expressions, menu, control);
             var result = new List<(VRCExpressionsMenu, int)> { (menu, control) };
             if (names.Count == 0) {
                 return result;
             }
 
-            foreach (var m in c.AllMenus()) {
-                if (m.controls != null) {
-                    for (int i = 0; i < m.controls.Count; i++) {
-                        if ((m != menu || i != control) && VAPExpressions.ControlParameters(m.controls[i]).Any(names.Contains)) {
-                            result.Add((m, i));
+            foreach (var subMenu in expressions.AllMenus()) {
+                if (subMenu.controls != null) {
+                    for (int index = 0; index < subMenu.controls.Count; index++) {
+                        if ((subMenu != menu || index != control) && VAPExpressions.ControlParameters(subMenu.controls[index]).Any(names.Contains)) {
+                            result.Add((subMenu, index));
                         }
                     }
                 }
@@ -203,34 +203,34 @@ namespace VAP.Editor {
             return result;
         }
 
-        static void SetRelatedRemoved(VAPExpressions c, VRCExpressionsMenu menu, int control, bool removed) {
-            Undo.RecordObject(c, removed ? "Remove Menu Item" : "Restore Menu Item");
-            foreach (var (m, i) in RelatedItems(c, menu, control)) {
-                Get(c, m, i, -1).removed = removed;
+        static void SetRelatedRemoved(VAPExpressions expressions, VRCExpressionsMenu menu, int control, bool removed) {
+            Undo.RecordObject(expressions, removed ? "Remove Menu Item" : "Restore Menu Item");
+            foreach (var (subMenu, index) in RelatedItems(expressions, menu, control)) {
+                Get(expressions, subMenu, index, -1).removed = removed;
             }
 
-            Changed(c);
+            Changed(expressions);
         }
 
-        internal static void AddRemoveActions(UnityEngine.UIElements.DropdownMenu context, VAPExpressions c, VRCExpressionsMenu menu, int control, bool subMenu) {
+        internal static void AddRemoveActions(UnityEngine.UIElements.DropdownMenu context, VAPExpressions expressions, VRCExpressionsMenu menu, int control, bool subMenu) {
             string item = subMenu ? "Sub Menu" : "Menu Item";
-            if (c.IsRemoved(menu, control)) {
-                context.AppendAction($"Restore {item}", _ => SetRemoved(c, menu, control, false));
+            if (expressions.IsRemoved(menu, control)) {
+                context.AppendAction($"Restore {item}", _ => SetRemoved(expressions, menu, control, false));
                 if (!subMenu) {
-                    context.AppendAction("Restore Related Menu Items", _ => SetRelatedRemoved(c, menu, control, false));
+                    context.AppendAction("Restore Related Menu Items", _ => SetRelatedRemoved(expressions, menu, control, false));
                 }
 
                 return;
             }
-            context.AppendAction($"Remove {item}", _ => SetRemoved(c, menu, control, true));
+            context.AppendAction($"Remove {item}", _ => SetRemoved(expressions, menu, control, true));
             if (!subMenu) {
-                context.AppendAction("Remove Related Menu Items", _ => SetRelatedRemoved(c, menu, control, true));
+                context.AppendAction("Remove Related Menu Items", _ => SetRelatedRemoved(expressions, menu, control, true));
             }
         }
 
         internal static bool ContextClick(Rect rect) {
-            var e = Event.current;
-            return (e.type == EventType.ContextClick || (e.type == EventType.MouseDown && e.button == 1)) && rect.Contains(e.mousePosition);
+            var currentEvent = Event.current;
+            return (currentEvent.type == EventType.ContextClick || (currentEvent.type == EventType.MouseDown && currentEvent.button == 1)) && rect.Contains(currentEvent.mousePosition);
         }
     }
 }

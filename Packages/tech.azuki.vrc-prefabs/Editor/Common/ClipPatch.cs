@@ -17,23 +17,23 @@ namespace VAP.Editor {
             var copies = new Dictionary<AnimatorController, AnimatorController>();
             var added = new Dictionary<AnimatorController, List<string>>();
 
-            bool Matches(AnimationClip clip, int t) {
+            bool Matches(AnimationClip clip, int step) {
                 var bindings = AnimationUtility.GetCurveBindings(clip);
-                return !bindings.Any(b => b.type == typeof(Animator) && b.propertyName == targets[t])
-                    && bindings.Any(b => b.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(b.propertyName, out var a) && a[t] > 0f);
+                return !bindings.Any(binding => binding.type == typeof(Animator) && binding.propertyName == targets[step])
+                    && bindings.Any(binding => binding.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(binding.propertyName, out var values) && values[step] > 0f);
             }
 
-            AnimationCurve FadeCurve(AnimationClip clip, int t) {
+            AnimationCurve FadeCurve(AnimationClip clip, int step) {
                 var curves = AnimationUtility.GetCurveBindings(clip)
-                    .Where(b => b.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(b.propertyName, out var a) && a[t] > 0f)
-                    .Select(b => (curve: AnimationUtility.GetEditorCurve(clip, b), amount: amounts[b.propertyName][t]))
-                    .Where(x => x.curve != null)
+                    .Where(binding => binding.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(binding.propertyName, out var values) && values[step] > 0f)
+                    .Select(binding => (curve: AnimationUtility.GetEditorCurve(clip, binding), amount: amounts[binding.propertyName][step]))
+                    .Where(item => item.curve != null)
                     .ToList();
-                var times = curves.SelectMany(x => x.curve.keys.Select(k => k.time)).Distinct().OrderBy(time => time).ToList();
-                var curve = new AnimationCurve(times.Select(time => new Keyframe(time, Mathf.Clamp01(curves.Max(x => x.curve.Evaluate(time) / 100f * x.amount)))).ToArray());
-                for (int i = 0; i < curve.length; i++) {
-                    AnimationUtility.SetKeyLeftTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
-                    AnimationUtility.SetKeyRightTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
+                var times = curves.SelectMany(item => item.curve.keys.Select(keyframe => keyframe.time)).Distinct().OrderBy(time => time).ToList();
+                var curve = new AnimationCurve(times.Select(time => new Keyframe(time, Mathf.Clamp01(curves.Max(item => item.curve.Evaluate(time) / 100f * item.amount)))).ToArray());
+                for (int index = 0; index < curve.length; index++) {
+                    AnimationUtility.SetKeyLeftTangentMode(curve, index, AnimationUtility.TangentMode.Linear);
+                    AnimationUtility.SetKeyRightTangentMode(curve, index, AnimationUtility.TangentMode.Linear);
                 }
                 return curve;
             }
@@ -42,7 +42,7 @@ namespace VAP.Editor {
                 if (clip == null) {
                     return null;
                 }
-                var doing = Enumerable.Range(0, targets.Length).Where(t => active[t] && Matches(clip, t)).ToArray();
+                var doing = Enumerable.Range(0, targets.Length).Where(step => active[step] && Matches(clip, step)).ToArray();
                 if (doing.Length == 0) {
                     return clip;
                 }
@@ -50,8 +50,8 @@ namespace VAP.Editor {
                 if (!patched.TryGetValue(key, out var copy)) {
                     copy = Object.Instantiate(clip);
                     copy.name = clip.name;
-                    foreach (int t in doing) {
-                        AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), targets[t]), FadeCurve(clip, t));
+                    foreach (int step in doing) {
+                        AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), targets[step]), FadeCurve(clip, step));
                     }
                     saveAsset?.Invoke(copy);
                     patched[key] = copy;
@@ -64,9 +64,9 @@ namespace VAP.Editor {
                     var result = Patch(clip, active);
                     if (result != clip) {
                         var bindings = AnimationUtility.GetCurveBindings(result);
-                        for (int t = 0; t < targets.Length; t++) {
-                            if (active[t] && bindings.Any(b => b.type == typeof(Animator) && b.propertyName == targets[t])) {
-                                written.Add(targets[t]);
+                        for (int step = 0; step < targets.Length; step++) {
+                            if (active[step] && bindings.Any(binding => binding.type == typeof(Animator) && binding.propertyName == targets[step])) {
+                                written.Add(targets[step]);
                             }
                         }
                     }
@@ -86,8 +86,8 @@ namespace VAP.Editor {
                     return motion;
                 }
                 var reset = new AnimationClip { name = "VAP Reset " + (written.Count == 1 ? written.First() : label), hideFlags = HideFlags.HideInHierarchy };
-                foreach (string p in written.OrderBy(p => p)) {
-                    AnimationUtility.SetEditorCurve(reset, EditorCurveBinding.FloatCurve("", typeof(Animator), p), new AnimationCurve(new Keyframe(0f, 0f)));
+                foreach (string parameter in written.OrderBy(parameterName => parameterName)) {
+                    AnimationUtility.SetEditorCurve(reset, EditorCurveBinding.FloatCurve("", typeof(Animator), parameter), new AnimationCurve(new Keyframe(0f, 0f)));
                 }
                 saveAsset?.Invoke(reset);
                 var resetChild = new ChildMotion { motion = reset, timeScale = 1f, directBlendParameter = Weight };
@@ -128,9 +128,9 @@ namespace VAP.Editor {
                 var layers = controller.layers;
                 var sides = layers.Select(layer => {
                     var clips = layer.syncedLayerIndex >= 0 ? new HashSet<AnimationClip>() : ControllerCopy.Clips(layer.stateMachine);
-                    return Enumerable.Range(0, targets.Length).Select(t => clips.Any(cl => Matches(cl, t))).ToArray();
+                    return Enumerable.Range(0, targets.Length).Select(step => clips.Any(cl => Matches(cl, step))).ToArray();
                 }).ToArray();
-                if (!sides.Any(s => s.Any(x => x))) {
+                if (!sides.Any(flags => flags.Any(flag => flag))) {
                     copies[controller] = null;
                     return null;
                 }
@@ -138,30 +138,30 @@ namespace VAP.Editor {
                 var copy = ControllerCopy.Clone(controller, map);
                 var names = new List<string>();
                 var copyLayers = copy.layers;
-                for (int i = 0; i < copyLayers.Length; i++) {
-                    if (!sides[i].Any(x => x)) {
+                for (int index = 0; index < copyLayers.Length; index++) {
+                    if (!sides[index].Any(flag => flag)) {
                         continue;
                     }
                     count++;
-                    SwapMachine(copyLayers[i].stateMachine, sides[i], new HashSet<Object>());
-                    for (int t = 0; t < targets.Length; t++) {
-                        if (!sides[i][t]) {
+                    SwapMachine(copyLayers[index].stateMachine, sides[index], new HashSet<Object>());
+                    for (int step = 0; step < targets.Length; step++) {
+                        if (!sides[index][step]) {
                             continue;
                         }
-                        if (copy.parameters.All(x => x.name != targets[t])) {
-                            copy.AddParameter(targets[t], AnimatorControllerParameterType.Float);
+                        if (copy.parameters.All(parameter => parameter.name != targets[step])) {
+                            copy.AddParameter(targets[step], AnimatorControllerParameterType.Float);
                         }
-                        if (!names.Contains(targets[t])) {
-                            names.Add(targets[t]);
+                        if (!names.Contains(targets[step])) {
+                            names.Add(targets[step]);
                         }
                     }
                 }
-                if (copy.parameters.All(x => x.name != Weight)) {
+                if (copy.parameters.All(parameter => parameter.name != Weight)) {
                     copy.AddParameter(new AnimatorControllerParameter { name = Weight, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
                 }
                 names.Add(Weight);
-                foreach (var o in map.Values) {
-                    saveAsset?.Invoke(o);
+                foreach (var asset in map.Values) {
+                    saveAsset?.Invoke(asset);
                 }
                 copies[controller] = copy;
                 added[copy] = names;
@@ -175,7 +175,7 @@ namespace VAP.Editor {
                 }
                 AnimationCombinerBuild.SwapControllers(component, Swap);
                 if (vfType != null && vfType.IsInstanceOfType(component)) {
-                    var globals = ControllerCopy.FullControllers(component).Where(added.ContainsKey).SelectMany(x => added[x]).ToList();
+                    var globals = ControllerCopy.FullControllers(component).Where(added.ContainsKey).SelectMany(controller => added[controller]).ToList();
                     if (globals.Count > 0) {
                         ControllerCopy.AddGlobals(component, globals);
                     }

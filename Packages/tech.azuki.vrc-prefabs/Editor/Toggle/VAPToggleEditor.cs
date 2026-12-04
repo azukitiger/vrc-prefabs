@@ -49,8 +49,8 @@ namespace VAP.Editor {
             row.Add(line);
             var toggle = new Toggle { tooltip = "Whether the toggle starts on.", style = { width = VAPMenuUI.CheckWidth, marginLeft = 0f, marginRight = 0f } };
             var slider = new Slider(0f, 100f) { showInputField = true, style = { width = VAPMenuUI.DefaultWidth } };
-            toggle.RegisterValueChangedCallback(e => SetValue(true, e.newValue, 0f));
-            slider.RegisterValueChangedCallback(e => SetValue(false, false, e.newValue / 100f));
+            toggle.RegisterValueChangedCallback(change => SetValue(true, change.newValue, 0f));
+            slider.RegisterValueChangedCallback(change => SetValue(false, false, change.newValue / 100f));
             VisualElement name = null;
             string key = null;
             VAPUI.ContextMenu(row, menu => {
@@ -78,7 +78,7 @@ namespace VAP.Editor {
                 bool on = Owner.overrideDefault ? Owner.defaultOn : ownOn;
                 float value = Owner.overrideDefault ? Owner.defaultValue : ownValue;
                 var (fullPath, icon, param) = Info();
-                var steps = MenuSection.CleanName(fullPath).Split('/').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+                var steps = MenuSection.CleanName(fullPath).Split('/').Select(itemName => itemName.Trim()).Where(itemName => itemName.Length > 0).ToList();
                 if (steps.Count > 0) {
                     steps.RemoveAt(steps.Count - 1);
                 }
@@ -150,7 +150,7 @@ namespace VAP.Editor {
             return ("Toggle", param, VRCFuryWrap.Changed(so.FindProperty("content")));
         }
 
-        internal static bool IsWrappable(Component c) => VRCFuryWrap.HasFeature(c, FeatureType);
+        internal static bool IsWrappable(Component component) => VRCFuryWrap.HasFeature(component, FeatureType);
 
         public override VisualElement CreateInspectorGUI() => wrap.Build(this, Wrapped != null && Owner != null ? Top() : new VisualElement(), WrappedInfo, null, true, "The VRCFury Toggle's own settings: what it turns on and off.");
     }

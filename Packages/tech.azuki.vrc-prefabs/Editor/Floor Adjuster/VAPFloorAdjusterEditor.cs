@@ -30,8 +30,8 @@ namespace VAP.Editor {
                 bool show = !prop.hasMultipleDifferentValues && Mathf.Abs(prop.floatValue) >= 0.0005f;
                 note.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
                 if (show) {
-                    float h = prop.floatValue;
-                    note.text = $"The armature moves {(h > 0 ? "up" : "down")} {Mathf.Abs(h) * 100f:0.0} cm at build time.";
+                    float currentHeight = prop.floatValue;
+                    note.text = $"The armature moves {(currentHeight > 0 ? "up" : "down")} {Mathf.Abs(currentHeight) * 100f:0.0} cm at build time.";
                 }
             }
             Refresh();

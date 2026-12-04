@@ -7,12 +7,12 @@ namespace VAP.Editor {
     internal static class OpenSubAssets {
         [OnOpenAsset(0)]
         static bool Open(int instanceId, int line) {
-            var o = EditorUtility.InstanceIDToObject(instanceId);
-            if (!(o is VRCExpressionParameters || o is VRCExpressionsMenu) || AssetDatabase.IsMainAsset(o)) {
+            var asset = EditorUtility.InstanceIDToObject(instanceId);
+            if (!(asset is VRCExpressionParameters || asset is VRCExpressionsMenu) || AssetDatabase.IsMainAsset(asset)) {
                 return false;
             }
 
-            Selection.activeObject = o;
+            Selection.activeObject = asset;
             return true;
         }
     }

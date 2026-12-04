@@ -11,11 +11,11 @@ namespace VAP.Editor {
 
         public override VisualElement CreateInspectorGUI() {
             var content = new VisualElement();
-            var c = target as VAPRemoveEmptySubMenus;
-            var root = VAPUI.OnlyOne("VRC Remove Empty SubMenus", () => c != null ? VAPAvatar.Other(c) : null, content);
+            var remover = target as VAPRemoveEmptySubMenus;
+            var root = VAPUI.OnlyOne("VRC Remove Empty SubMenus", () => remover != null ? VAPAvatar.Other(remover) : null, content);
             var label = new Label(Status.text) { tooltip = Status.tooltip, style = { fontSize = 10f } };
             content.Add(label);
-            void Refresh() => label.style.display = c != null && VAPAvatar.Descriptor(c) != null ? DisplayStyle.Flex : DisplayStyle.None;
+            void Refresh() => label.style.display = remover != null && VAPAvatar.Descriptor(remover) != null ? DisplayStyle.Flex : DisplayStyle.None;
             Refresh();
             VAPUI.Every(content, 500, Refresh);
             VAPInspectorHeader.Attach(root, "VRC Remove Empty SubMenus", this);

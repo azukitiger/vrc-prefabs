@@ -34,11 +34,11 @@ namespace VAP.Editor {
             var row = VAPUI.Row();
             row.style.overflow = Overflow.Hidden;
             row.style.paddingLeft = VAPUI.Indent;
-            for (int i = 0; i < steps.Count; i++) {
-                if (i > 0) {
+            for (int index = 0; index < steps.Count; index++) {
+                if (index > 0) {
                     row.Add(new Label("/") { style = { color = SlashColor, width = 10f, unityTextAlign = TextAnchor.MiddleCenter, marginLeft = 4f, marginRight = 4f, paddingLeft = 0f, paddingRight = 0f } });
                 }
-                var label = new Label(steps[i]) { style = { paddingLeft = 0f, paddingRight = 0f, flexShrink = 0f } };
+                var label = new Label(steps[index]) { style = { paddingLeft = 0f, paddingRight = 0f, flexShrink = 0f } };
                 if (bold) {
                     label.style.unityFontStyleAndWeight = FontStyle.Bold;
                 }
@@ -66,7 +66,7 @@ namespace VAP.Editor {
             string folder = "";
             bool locked = false;
             var update = VAPUI.Placeholder(field, () => locked ? "No common folder" : folder);
-            field.RegisterValueChangedCallback(e => {
+            field.RegisterValueChangedCallback(change => {
                 if (locked) {
                     return;
                 }
@@ -76,7 +76,7 @@ namespace VAP.Editor {
                     return;
                 }
                 serialized.Update();
-                prop.stringValue = MenuPaths.ValidChars(e.newValue);
+                prop.stringValue = MenuPaths.ValidChars(change.newValue);
                 serialized.ApplyModifiedProperties();
             });
             VAPUI.ContextMenu(field, menu => {
@@ -184,10 +184,10 @@ namespace VAP.Editor {
             var lines = new VisualElement { style = { width = 12f, height = 10f } };
             var color = EditorStyles.label.normal.textColor;
             color.a = 0.6f;
-            for (int i = 0; i < 3; i++) {
+            for (int index = 0; index < 3; index++) {
                 var line = VAPUI.Row();
                 line.style.position = Position.Absolute;
-                line.style.top = i * 4f;
+                line.style.top = index * 4f;
                 line.Add(new VisualElement { style = { width = 2f, height = 2f, backgroundColor = color } });
                 line.Add(new VisualElement { style = { width = 8f, height = 2f, marginLeft = 2f, backgroundColor = color } });
                 lines.Add(line);

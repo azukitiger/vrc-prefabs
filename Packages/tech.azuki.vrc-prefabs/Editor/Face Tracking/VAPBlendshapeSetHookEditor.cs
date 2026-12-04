@@ -69,21 +69,21 @@ namespace VAP.Editor {
             var shapes = FaceTrackingDebugSetFiller.BlendshapeNames(meshes);
             var keyNames = new HashSet<string>();
             int renamed = 0, stripped = 0;
-            for (int k = 0; k < (int)VRCAvatarDescriptor.FaceTrackingKey.Max; k++) {
-                string key = ((VRCAvatarDescriptor.FaceTrackingKey)k).ToString();
+            for (int index = 0; index < (int)VRCAvatarDescriptor.FaceTrackingKey.Max; index++) {
+                string key = ((VRCAvatarDescriptor.FaceTrackingKey)index).ToString();
                 string shape = FaceTrackingDebugSetFiller.FormatName(format, key);
                 keyNames.Add(shape);
                 if (!shapes.Contains(shape)) {
                     continue;
                 }
 
-                if (k < targetNames.Length && !string.IsNullOrEmpty(targetNames[k])) {
+                if (index < targetNames.Length && !string.IsNullOrEmpty(targetNames[index])) {
                     renamed++;
                 } else {
                     stripped++;
                 }
             }
-            var unknown = shapes.Where(s => FaceTrackingDebugSetFiller.Matches(format, s) && !keyNames.Contains(s)).OrderBy(s => s).ToList();
+            var unknown = shapes.Where(shape => FaceTrackingDebugSetFiller.Matches(format, shape) && !keyNames.Contains(shape)).OrderBy(shape => shape).ToList();
             string unknownText = unknown.Count == 0 ? ""
                 : $"\n{unknown.Count} blendshape{(unknown.Count == 1 ? "" : "s")} fit the format but aren't tracking key names, so they're left alone: " +
                   string.Join(", ", unknown.Take(8)) + (unknown.Count > 8 ? ", ..." : "");

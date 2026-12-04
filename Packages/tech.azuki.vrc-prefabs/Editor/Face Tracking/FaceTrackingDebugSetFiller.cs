@@ -67,10 +67,10 @@ namespace VAP.Editor {
         public static void EnsureArrays(SerializedProperty set) {
             int keyCount = (int)VRCAvatarDescriptor.FaceTrackingKey.Max;
             int visemeCount = (int)VRC_AvatarDescriptor.Viseme.Count;
-            Resize(set.FindPropertyRelative("faceTrackingBlendshapeNames"), keyCount, p => p.stringValue = "");
-            Resize(set.FindPropertyRelative("faceTrackingBlendshapeMultipliers"), keyCount, p => p.floatValue = 1f);
-            Resize(set.FindPropertyRelative("visemeBlendshapeNames"), visemeCount, p => p.stringValue = "");
-            Resize(set.FindPropertyRelative("visemeBlendshapeMultipliers"), visemeCount, p => p.floatValue = 1f);
+            Resize(set.FindPropertyRelative("faceTrackingBlendshapeNames"), keyCount, property => property.stringValue = "");
+            Resize(set.FindPropertyRelative("faceTrackingBlendshapeMultipliers"), keyCount, property => property.floatValue = 1f);
+            Resize(set.FindPropertyRelative("visemeBlendshapeNames"), visemeCount, property => property.stringValue = "");
+            Resize(set.FindPropertyRelative("visemeBlendshapeMultipliers"), visemeCount, property => property.floatValue = 1f);
         }
 
         public static int AutoFill(SerializedProperty set, string format, HashSet<string> available, List<string> missing = null) {
@@ -82,19 +82,19 @@ namespace VAP.Editor {
             var names = set.FindPropertyRelative("faceTrackingBlendshapeNames");
             var mults = set.FindPropertyRelative("faceTrackingBlendshapeMultipliers");
             int filled = 0;
-            for (int i = 0; i < names.arraySize; i++) {
-                var name = names.GetArrayElementAtIndex(i);
+            for (int index = 0; index < names.arraySize; index++) {
+                var name = names.GetArrayElementAtIndex(index);
                 if (!string.IsNullOrEmpty(name.stringValue)) {
                     continue;
                 }
 
-                string shape = FormatName(format, ((VRCAvatarDescriptor.FaceTrackingKey)i).ToString());
+                string shape = FormatName(format, ((VRCAvatarDescriptor.FaceTrackingKey)index).ToString());
                 if (!available.Contains(shape)) {
                     missing?.Add(shape);
                     continue;
                 }
                 name.stringValue = shape;
-                mults.GetArrayElementAtIndex(i).floatValue = 1f;
+                mults.GetArrayElementAtIndex(index).floatValue = 1f;
                 filled++;
             }
             return filled;
@@ -115,17 +115,17 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                int n = Math.Min(tNames.arraySize, sNames.arraySize);
-                for (int i = 0; i < n; i++) {
-                    var t = tNames.GetArrayElementAtIndex(i);
-                    string s = sNames.GetArrayElementAtIndex(i).stringValue;
-                    if (!string.IsNullOrEmpty(t.stringValue) || string.IsNullOrEmpty(s)) {
+                int count = Math.Min(tNames.arraySize, sNames.arraySize);
+                for (int index = 0; index < count; index++) {
+                    var property = tNames.GetArrayElementAtIndex(index);
+                    string text = sNames.GetArrayElementAtIndex(index).stringValue;
+                    if (!string.IsNullOrEmpty(property.stringValue) || string.IsNullOrEmpty(text)) {
                         continue;
                     }
 
-                    t.stringValue = s;
-                    if (tMults != null && sMults != null && i < tMults.arraySize && i < sMults.arraySize) {
-                        tMults.GetArrayElementAtIndex(i).floatValue = sMults.GetArrayElementAtIndex(i).floatValue;
+                    property.stringValue = text;
+                    if (tMults != null && sMults != null && index < tMults.arraySize && index < sMults.arraySize) {
+                        tMults.GetArrayElementAtIndex(index).floatValue = sMults.GetArrayElementAtIndex(index).floatValue;
                     }
 
                     filled++;
@@ -138,8 +138,8 @@ namespace VAP.Editor {
             EnsureArrays(set);
             foreach (var prop in new[] { "faceTrackingBlendshapeNames", "visemeBlendshapeNames" }) {
                 var names = set.FindPropertyRelative(prop);
-                for (int i = 0; i < names.arraySize; i++) {
-                    names.GetArrayElementAtIndex(i).stringValue = "";
+                for (int index = 0; index < names.arraySize; index++) {
+                    names.GetArrayElementAtIndex(index).stringValue = "";
                 }
             }
         }
@@ -153,8 +153,8 @@ namespace VAP.Editor {
             var allMeshes = new List<SkinnedMeshRenderer>();
             if (meshList != null) {
                 var present = new HashSet<UnityEngine.Object>();
-                for (int i = 0; i < meshList.arraySize; i++) {
-                    var obj = meshList.GetArrayElementAtIndex(i).objectReferenceValue;
+                for (int index = 0; index < meshList.arraySize; index++) {
+                    var obj = meshList.GetArrayElementAtIndex(index).objectReferenceValue;
                     present.Add(obj);
                     if (obj is SkinnedMeshRenderer existing) {
                         allMeshes.Add(existing);
@@ -184,10 +184,10 @@ namespace VAP.Editor {
 
             string setName = template.setName ?? "";
             SerializedProperty set = null;
-            for (int i = 0; i < sets.arraySize; i++) {
-                var s = sets.GetArrayElementAtIndex(i);
-                if (s.FindPropertyRelative("setName").stringValue == setName) {
-                    set = s;
+            for (int index = 0; index < sets.arraySize; index++) {
+                var property = sets.GetArrayElementAtIndex(index);
+                if (property.FindPropertyRelative("setName").stringValue == setName) {
+                    set = property;
                     break;
                 }
             }
@@ -203,8 +203,8 @@ namespace VAP.Editor {
             AutoFill(set, format, BlendshapeNames(allMeshes), result.missing);
             var names = set.FindPropertyRelative("faceTrackingBlendshapeNames");
             result.keyCount = names.arraySize;
-            for (int i = 0; i < names.arraySize; i++) {
-                if (!string.IsNullOrEmpty(names.GetArrayElementAtIndex(i).stringValue)) {
+            for (int index = 0; index < names.arraySize; index++) {
+                if (!string.IsNullOrEmpty(names.GetArrayElementAtIndex(index).stringValue)) {
                     result.mapped++;
                 }
             }
@@ -226,21 +226,21 @@ namespace VAP.Editor {
             return result;
         }
 
-        public static string Describe(Result r, string setName, string format, string avatarName) {
-            string msg = (r.created ? $"Created Blendshapes Set \"{setName}\" on {avatarName}: "
+        public static string Describe(Result result, string setName, string format, string avatarName) {
+            string msg = (result.created ? $"Created Blendshapes Set \"{setName}\" on {avatarName}: "
                              : $"Replaced the existing Blendshapes Set \"{setName}\" on {avatarName}: ") +
-                         $"{r.mapped} of {r.keyCount} tracking keys mapped.";
-            if (r.mapped == 0 && !HasFormat(format)) {
+                         $"{result.mapped} of {result.keyCount} tracking keys mapped.";
+            if (result.mapped == 0 && !HasFormat(format)) {
                 msg += "\n\nThe set has no mappings and no Auto-Fill Format is set.";
-            } else if (r.mapped == 0) {
+            } else if (result.mapped == 0) {
                 msg += $"\n\nNo mappings, and no {Normalize(format)} blendshapes were found on the Face Tracking Meshes.";
-            } else if (r.missing.Count > 0) {
-                msg += $"\n\nLeft empty, not found on any face tracking mesh ({r.missing.Count}): " +
-                       string.Join(", ", r.missing.Take(10)) + (r.missing.Count > 10 ? ", ..." : "");
+            } else if (result.missing.Count > 0) {
+                msg += $"\n\nLeft empty, not found on any face tracking mesh ({result.missing.Count}): " +
+                       string.Join(", ", result.missing.Take(10)) + (result.missing.Count > 10 ? ", ..." : "");
             }
 
-            foreach (var w in r.warnings) {
-                msg += "\n\n" + w;
+            foreach (var warning in result.warnings) {
+                msg += "\n\n" + warning;
             }
 
             return msg;
@@ -256,8 +256,8 @@ namespace VAP.Editor {
                 array.arraySize = size;
             }
 
-            for (int i = old; i < size; i++) {
-                init(array.GetArrayElementAtIndex(i));
+            for (int index = old; index < size; index++) {
+                init(array.GetArrayElementAtIndex(index));
             }
         }
     }

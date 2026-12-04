@@ -265,10 +265,10 @@ namespace VAP.Editor {
                 field.AddToClassList(BaseField<Object>.alignedFieldUssClassName);
                 field.style.marginTop = 1f;
                 field.style.marginBottom = 1f;
-                field.RegisterValueChangedCallback(e => {
+                field.RegisterValueChangedCallback(change => {
                     rendererSO.Update();
                     var element = rendererSO.FindProperty("m_Materials").GetArrayElementAtIndex(row.Index);
-                    element.objectReferenceValue = e.newValue;
+                    element.objectReferenceValue = change.newValue;
                     rendererSO.ApplyModifiedProperties();
                 });
                 row.Root.Add(field);
@@ -351,8 +351,8 @@ namespace VAP.Editor {
             shapeRows = shapeScroll.contentContainer;
             emptyLabel = new Label { style = { fontSize = 10f } };
             body.Add(shapeScroll);
-            resizer = VAPUI.Resizer(() => shapeScroll.resolvedStyle.height, h => {
-                EditorPrefs.SetFloat(HeightPref, Mathf.Clamp(h, MaxListHeight, Mathf.Clamp(ContentHeight(), MaxListHeight, MaxListHeight * 2f)));
+            resizer = VAPUI.Resizer(() => shapeScroll.resolvedStyle.height, height => {
+                EditorPrefs.SetFloat(HeightPref, Mathf.Clamp(height, MaxListHeight, Mathf.Clamp(ContentHeight(), MaxListHeight, MaxListHeight * 2f)));
                 UpdateHeight();
             });
             body.Add(resizer);
@@ -363,7 +363,7 @@ namespace VAP.Editor {
             var mesh = smr != null ? smr.sharedMesh : null;
             if (active == null && mesh != null) {
                 var headers = EmptyShapes(mesh);
-                active = Enumerable.Range(0, mesh.blendShapeCount).Where(i => !headers[i] && smr.GetBlendShapeWeight(i) > 0f).ToList();
+                active = Enumerable.Range(0, mesh.blendShapeCount).Where(index => !headers[index] && smr.GetBlendShapeWeight(index) > 0f).ToList();
             } else {
                 active = null;
                 RevealSelected();
@@ -394,19 +394,19 @@ namespace VAP.Editor {
             int count = mesh != null ? mesh.blendShapeCount : 0;
             var headers = count > 0 ? EmptyShapes(mesh) : new bool[0];
             int on = 0, shapes = 0;
-            for (int i = 0; i < count; i++) {
-                if (headers[i]) {
+            for (int position = 0; position < count; position++) {
+                if (headers[position]) {
                     continue;
                 }
                 shapes++;
-                if (smr.GetBlendShapeWeight(i) > 0f) {
+                if (smr.GetBlendShapeWeight(position) > 0f) {
                     on++;
                 }
             }
             shapesBox.SetHeader("BlendShapes", $"{on} of {shapes} Active", Changed("m_BlendShapeWeights"));
             bool any = count > 0;
-            foreach (var e in new VisualElement[] { shapeSearch.parent, shapeScroll }) {
-                e.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
+            foreach (var element in new VisualElement[] { shapeSearch.parent, shapeScroll }) {
+                element.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
             }
             if (!any) {
                 resizer.style.display = DisplayStyle.None;
@@ -436,7 +436,7 @@ namespace VAP.Editor {
             }
             if (reveal) {
                 reveal = false;
-                int at = rows.FindIndex(i => mesh.GetBlendShapeName(i) == selectedShape);
+                int at = rows.FindIndex(position => mesh.GetBlendShapeName(position) == selectedShape);
                 if (at >= 0) {
                     float height = shapeScroll.resolvedStyle.height;
                     shapeScroll.schedule.Execute(() => shapeScroll.scrollOffset = new Vector2(0f, Mathf.Max(0f, at * Step - (height - Step) * 0.5f)));
@@ -447,9 +447,9 @@ namespace VAP.Editor {
         List<int> Rows(Mesh mesh, bool[] headers) {
             var rows = new List<int>();
             bool filtered = active != null || !string.IsNullOrEmpty(search);
-            bool Matches(int i) => active != null
-                ? active.Contains(i)
-                : string.IsNullOrEmpty(search) || mesh.GetBlendShapeName(i).IndexOf(search, System.StringComparison.OrdinalIgnoreCase) >= 0;
+            bool Matches(int index) => active != null
+                ? active.Contains(index)
+                : string.IsNullOrEmpty(search) || mesh.GetBlendShapeName(index).IndexOf(search, System.StringComparison.OrdinalIgnoreCase) >= 0;
             int group = -1;
             var members = new List<int>();
             void Flush() {
@@ -470,12 +470,12 @@ namespace VAP.Editor {
                 }
                 members.Clear();
             }
-            for (int i = 0; i < headers.Length; i++) {
-                if (headers[i]) {
+            for (int index = 0; index < headers.Length; index++) {
+                if (headers[index]) {
                     Flush();
-                    group = i;
+                    group = index;
                 } else {
-                    members.Add(i);
+                    members.Add(index);
                 }
             }
             Flush();
@@ -490,23 +490,23 @@ namespace VAP.Editor {
                 emptyLabel.text = active != null ? "No active blendshapes" : "No matching blendshapes";
                 shapeRows.Add(emptyLabel);
             }
-            for (int r = 0; r < rows.Count; r++) {
-                int i = rows[r];
-                string name = mesh.GetBlendShapeName(i);
+            for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++) {
+                int position = rows[rowIndex];
+                string name = mesh.GetBlendShapeName(position);
                 var row = new VisualElement { style = { height = Step, justifyContent = Justify.Center, marginLeft = -4f, marginRight = -4f, paddingLeft = 4f, paddingRight = 4f } };
-                if (r % 2 == 1) {
+                if (rowIndex % 2 == 1) {
                     row.style.backgroundColor = VAPUI.Stripe;
                 }
-                if (headers[i]) {
-                    var group = new Foldout { text = name, value = filtered || GroupOpen(mesh, i) };
+                if (headers[position]) {
+                    var group = new Foldout { text = name, value = filtered || GroupOpen(mesh, position) };
                     group.contentContainer.style.display = DisplayStyle.None;
                     group.Q<Toggle>().style.marginLeft = 0f;
-                    int index = i;
-                    group.RegisterValueChangedCallback(e => {
-                        if (e.target != group || filtered) {
+                    int index = position;
+                    group.RegisterValueChangedCallback(change => {
+                        if (change.target != group || filtered) {
                             return;
                         }
-                        SessionState.SetBool(GroupKey(mesh, index), e.newValue);
+                        SessionState.SetBool(GroupKey(mesh, index), change.newValue);
                         rowsKey = null;
                         Refresh();
                     });
@@ -519,17 +519,17 @@ namespace VAP.Editor {
                 slider.labelElement.style.minWidth = 80f;
                 slider.labelElement.style.width = Length.Percent(50f);
                 slider.style.marginLeft = slider.style.marginRight = 0f;
-                int shape = i;
-                slider.labelElement.RegisterCallback<PointerDownEvent>(e => {
-                    if (e.button != 0) {
+                int shape = position;
+                slider.labelElement.RegisterCallback<PointerDownEvent>(pointerDown => {
+                    if (pointerDown.button != 0) {
                         return;
                     }
                     selectedShape = selectedShape == name ? null : name;
                     slider.Blur();
                     Refresh();
-                    e.StopPropagation();
+                    pointerDown.StopPropagation();
                 });
-                slider.RegisterValueChangedCallback(e => SetWeight(shape, e.newValue));
+                slider.RegisterValueChangedCallback(change => SetWeight(shape, change.newValue));
                 VAPUI.ContextMenu(row, menu => {
                     rendererSO.Update();
                     var weights = rendererSO.FindProperty("m_BlendShapeWeights");
@@ -539,56 +539,56 @@ namespace VAP.Editor {
                 });
                 row.Add(slider);
                 shapeRows.Add(row);
-                shapeSliders.Add((i, row, slider));
+                shapeSliders.Add((position, row, slider));
             }
         }
 
-        void SetWeight(int i, float value) {
+        void SetWeight(int index, float value) {
             if (!Prepare()) {
                 return;
             }
             var smr = Owner.wrapped;
             rendererSO.Update();
             var weights = rendererSO.FindProperty("m_BlendShapeWeights");
-            if (i >= weights.arraySize) {
+            if (index >= weights.arraySize) {
                 int size = weights.arraySize;
-                weights.arraySize = i + 1;
-                for (int k = size; k < i; k++) {
-                    weights.GetArrayElementAtIndex(k).floatValue = smr.GetBlendShapeWeight(k);
+                weights.arraySize = index + 1;
+                for (int keyIndex = size; keyIndex < index; keyIndex++) {
+                    weights.GetArrayElementAtIndex(keyIndex).floatValue = smr.GetBlendShapeWeight(keyIndex);
                 }
             }
-            weights.GetArrayElementAtIndex(i).floatValue = value;
+            weights.GetArrayElementAtIndex(index).floatValue = value;
             rendererSO.ApplyModifiedProperties();
         }
 
         void GroupMenu(DropdownMenu menu, Mesh mesh, bool[] headers, int index) {
-            var groups = Enumerable.Range(0, headers.Length).Where(k => headers[k]).ToList();
+            var groups = Enumerable.Range(0, headers.Length).Where(keyIndex => headers[keyIndex]).ToList();
             bool open = GroupOpen(mesh, index);
             void Item(string label, bool enabled, System.Func<int, bool?> state) {
                 if (!enabled) {
                     return;
                 }
                 menu.AppendAction(label, _ => {
-                    foreach (int g in groups) {
-                        var value = state(g);
+                    foreach (int group in groups) {
+                        var value = state(group);
                         if (value.HasValue) {
-                            SessionState.SetBool(GroupKey(mesh, g), value.Value);
+                            SessionState.SetBool(GroupKey(mesh, group), value.Value);
                         }
                     }
                     rowsKey = null;
                     Refresh();
                 });
             }
-            bool anyOpen = groups.Any(g => GroupOpen(mesh, g));
-            bool anyClosed = groups.Any(g => !GroupOpen(mesh, g));
-            bool others = groups.Any(g => GroupOpen(mesh, g) != (g == index));
-            Item(open ? "Collapse" : "Expand", true, g => g == index ? !open : (bool?)null);
+            bool anyOpen = groups.Any(group => GroupOpen(mesh, group));
+            bool anyClosed = groups.Any(group => !GroupOpen(mesh, group));
+            bool others = groups.Any(group => GroupOpen(mesh, group) != (group == index));
+            Item(open ? "Collapse" : "Expand", true, group => group == index ? !open : (bool?)null);
             if (anyOpen || anyClosed || others) {
                 menu.AppendSeparator();
             }
-            Item("Collapse All", anyOpen, g => false);
-            Item("Expand All", anyClosed, g => true);
-            Item("Collapse All But This One", others, g => g == index);
+            Item("Collapse All", anyOpen, group => false);
+            Item("Expand All", anyClosed, group => true);
+            Item("Collapse All But This One", others, group => group == index);
         }
 
         bool ShowNormals() {
@@ -622,7 +622,7 @@ namespace VAP.Editor {
                 VAPUI.Grow(field);
                 field.style.marginTop = field.style.marginBottom = 1f;
                 field.style.marginLeft = 0f;
-                field.RegisterValueChangedCallback(e => SetName(row.Index, e.newValue));
+                field.RegisterValueChangedCallback(change => SetName(row.Index, change.newValue));
                 VAPUI.FieldStatus(field);
                 var search = VAPUI.SearchButton("Pick a blendshape from the avatar", "Blendshape", "No blendshapes on this avatar", MeshBlendshapes, value => SetName(row.Index, value));
                 row.Root.Add(VAPUI.Row(field, search));
@@ -642,7 +642,7 @@ namespace VAP.Editor {
             body.Add(normals.Root);
             copyButton = new Button(() => {
                 var list = NormalNames();
-                EditorGUIUtility.systemCopyBuffer = string.Join("\n", Enumerable.Range(0, list.arraySize).Select(i => list.GetArrayElementAtIndex(i).stringValue).Where(n => !string.IsNullOrEmpty(n)));
+                EditorGUIUtility.systemCopyBuffer = string.Join("\n", Enumerable.Range(0, list.arraySize).Select(index => list.GetArrayElementAtIndex(index).stringValue).Where(name => !string.IsNullOrEmpty(name)));
             }) { text = CopyLabel.text, tooltip = CopyLabel.tooltip, style = { width = 50f, marginLeft = 0f, marginRight = 0f, borderTopRightRadius = 0f, borderBottomRightRadius = 0f } };
             pasteButton = new Button(() => {
                 var added = Added();
@@ -674,8 +674,8 @@ namespace VAP.Editor {
         HashSet<string> Added() {
             var list = NormalNames();
             var added = new HashSet<string>();
-            for (int i = 0; i < list.arraySize; i++) {
-                added.Add(list.GetArrayElementAtIndex(i).stringValue);
+            for (int index = 0; index < list.arraySize; index++) {
+                added.Add(list.GetArrayElementAtIndex(index).stringValue);
             }
             return added;
         }
@@ -724,19 +724,19 @@ namespace VAP.Editor {
             var vertices = new Vector3[mesh.vertexCount];
             var normals = new Vector3[mesh.vertexCount];
             var tangents = new Vector3[mesh.vertexCount];
-            for (int i = 0; i < empty.Length; i++) {
-                string name = mesh.GetBlendShapeName(i);
+            for (int index = 0; index < empty.Length; index++) {
+                string name = mesh.GetBlendShapeName(index);
                 if (IsSilence(name) || !StartsWithSymbol(name)) {
                     continue;
                 }
 
-                int frames = mesh.GetBlendShapeFrameCount(i);
+                int frames = mesh.GetBlendShapeFrameCount(index);
                 bool moves = false;
-                for (int f = 0; f < frames && !moves; f++) {
-                    mesh.GetBlendShapeFrameVertices(i, f, vertices, normals, tangents);
-                    moves = vertices.Any(v => v != Vector3.zero) || normals.Any(v => v != Vector3.zero) || tangents.Any(v => v != Vector3.zero);
+                for (int frame = 0; frame < frames && !moves; frame++) {
+                    mesh.GetBlendShapeFrameVertices(index, frame, vertices, normals, tangents);
+                    moves = vertices.Any(vector => vector != Vector3.zero) || normals.Any(vector => vector != Vector3.zero) || tangents.Any(vector => vector != Vector3.zero);
                 }
-                empty[i] = !moves;
+                empty[index] = !moves;
             }
             emptyShapes[mesh] = (dirty, empty);
             return empty;
@@ -765,12 +765,12 @@ namespace VAP.Editor {
             var smr = (SkinnedMeshRenderer)command.context;
             Undo.SetCurrentGroupName("Wrap with VAP");
             int group = Undo.GetCurrentGroup();
-            var w = Undo.AddComponent<VAPSkinnedMeshRenderer>(smr.gameObject);
-            w.wrapped = smr;
+            var skinnedMesh = Undo.AddComponent<VAPSkinnedMeshRenderer>(smr.gameObject);
+            skinnedMesh.wrapped = smr;
             var components = smr.GetComponents<Component>();
             int index = System.Array.IndexOf(components, smr);
-            for (int i = components.Length - 1; i > index; i--) {
-                if (!ComponentUtility.MoveComponentUp(w)) {
+            for (int position = components.Length - 1; position > index; position--) {
+                if (!ComponentUtility.MoveComponentUp(skinnedMesh)) {
                     break;
                 }
             }
@@ -778,7 +778,7 @@ namespace VAP.Editor {
             Undo.RecordObject(smr, "Wrap with VAP");
             SkinnedMeshRendererBuild.Enforce(smr);
             PrefabUtility.RecordPrefabInstancePropertyModifications(smr);
-            EditorUtility.SetDirty(w);
+            EditorUtility.SetDirty(skinnedMesh);
             WrappedToggles.Set(smr, true);
             Undo.CollapseUndoOperations(group);
             ActiveEditorTracker.sharedTracker.ForceRebuild();
@@ -786,15 +786,15 @@ namespace VAP.Editor {
 
         [MenuItem("CONTEXT/VAPSkinnedMeshRenderer/Unwrap", true)]
         static bool ValidateUnwrap(MenuCommand command) =>
-            command.context is VAPSkinnedMeshRenderer w && w.wrapped != null &&
-            (!PrefabUtility.IsPartOfPrefabInstance(w) || PrefabUtility.IsAddedComponentOverride(w));
+            command.context is VAPSkinnedMeshRenderer skinnedMesh && skinnedMesh.wrapped != null &&
+            (!PrefabUtility.IsPartOfPrefabInstance(skinnedMesh) || PrefabUtility.IsAddedComponentOverride(skinnedMesh));
 
         [MenuItem("CONTEXT/VAPSkinnedMeshRenderer/Unwrap")]
         static void Unwrap(MenuCommand command) {
-            var w = (VAPSkinnedMeshRenderer)command.context;
+            var skinnedMesh = (VAPSkinnedMeshRenderer)command.context;
             Undo.SetCurrentGroupName("Unwrap Skinned Mesh Renderer");
             int group = Undo.GetCurrentGroup();
-            WrappedToggles.Release(w, w.wrapped);
+            WrappedToggles.Release(skinnedMesh, skinnedMesh.wrapped);
             Undo.CollapseUndoOperations(group);
         }
     }

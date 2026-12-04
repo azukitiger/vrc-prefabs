@@ -45,7 +45,7 @@ namespace VAP.Editor {
             }
             Root.style.display = DisplayStyle.Flex;
             unsynced = owner.UnsyncedParameters();
-            string next = string.Join(";", asset.controls.Select((c, i) => Signature(c, i))) + "|" + SectionRemoved;
+            string next = string.Join(";", asset.controls.Select((control, index) => Signature(control, index))) + "|" + SectionRemoved;
             if (next != key) {
                 key = next;
                 Rebuild(asset);
@@ -56,24 +56,24 @@ namespace VAP.Editor {
             warning.style.display = Kept(asset) > VRCExpressionsMenu.MAX_CONTROLS ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        string Signature(VRCExpressionsMenu.Control c, int i) {
-            if (c == null) {
+        string Signature(VRCExpressionsMenu.Control control, int index) {
+            if (control == null) {
                 return "null";
             }
-            var related = Related(c);
-            return c.name + "|" + (c.icon != null ? c.icon.GetInstanceID() : 0) + "|" + c.type + "|" + c.value + "|" +
-                   string.Join(",", related.Select(n => Param(n) is VRCExpressionParameters.Parameter p ? p.name + p.valueType + p.networkSynced + unsynced.Contains(p.name) : n));
+            var related = Related(control);
+            return control.name + "|" + (control.icon != null ? control.icon.GetInstanceID() : 0) + "|" + control.type + "|" + control.value + "|" +
+                   string.Join(",", related.Select(name => Param(name) is VRCExpressionParameters.Parameter parameter ? parameter.name + parameter.valueType + parameter.networkSynced + unsynced.Contains(parameter.name) : name));
         }
 
         int Kept(VRCExpressionsMenu menu) {
-            int n = 0;
-            for (int i = 0; i < menu.controls.Count; i++) {
-                if (!owner.IsRemoved(menu, i)) {
-                    n++;
+            int count = 0;
+            for (int index = 0; index < menu.controls.Count; index++) {
+                if (!owner.IsRemoved(menu, index)) {
+                    count++;
                 }
             }
 
-            return n;
+            return count;
         }
 
         static string[] SubParamNames(ControlType type) =>
@@ -86,10 +86,10 @@ namespace VAP.Editor {
         List<(string axis, VRCExpressionParameters.Parameter param)> Axes(VRCExpressionsMenu.Control control) {
             var result = new List<(string, VRCExpressionParameters.Parameter)>();
             var names = SubParamNames(control.type);
-            for (int i = 0; i < names.Length && control.subParameters != null && i < control.subParameters.Length; i++) {
-                var p = Param(control.subParameters[i]?.name);
-                if (p != null) {
-                    result.Add((names[i], p));
+            for (int index = 0; index < names.Length && control.subParameters != null && index < control.subParameters.Length; index++) {
+                var parameter = Param(control.subParameters[index]?.name);
+                if (parameter != null) {
+                    result.Add((names[index], parameter));
                 }
             }
             return result;
@@ -100,8 +100,8 @@ namespace VAP.Editor {
             if (IsToggleLike(control.type) && Param(control.parameter?.name) != null) {
                 related.Add(control.parameter.name);
             }
-            foreach (var (_, p) in Axes(control)) {
-                related.Add(p.name);
+            foreach (var (_, parameter) in Axes(control)) {
+                related.Add(parameter.name);
             }
             return related;
         }
@@ -109,12 +109,12 @@ namespace VAP.Editor {
         void Rebuild(VRCExpressionsMenu menu) {
             list.Clear();
             updates.Clear();
-            for (int i = 0; i < menu.controls.Count; i++) {
-                var control = menu.controls[i];
+            for (int index = 0; index < menu.controls.Count; index++) {
+                var control = menu.controls[index];
                 if (control == null) {
                     continue;
                 }
-                list.Add(Control(menu, control, i, i < menu.controls.Count - 1));
+                list.Add(Control(menu, control, index, index < menu.controls.Count - 1));
             }
         }
 
@@ -127,7 +127,7 @@ namespace VAP.Editor {
             bool inline = axes.Count == 1;
             var main = VAPUI.Row();
             main.style.height = VAPMenuUI.RowHeight;
-            string tooltip = string.Join("\n", related.ConvertAll(n => ParamInfo(Param(n), hasValue && n == control.parameter.name ? control : null)));
+            string tooltip = string.Join("\n", related.ConvertAll(itemName => ParamInfo(Param(itemName), hasValue && itemName == control.parameter.name ? control : null)));
             var name = VAPMenuUI.Name(control.icon, CleanName(control.name), tooltip);
             name.style.marginRight = 8f;
             main.Add(name);
@@ -138,10 +138,10 @@ namespace VAP.Editor {
             }
             if (IsToggleLike(type) && Param(control.parameter?.name) is VRCExpressionParameters.Parameter p0) {
                 var toggle = new Toggle { tooltip = "Whether this item starts on.", style = { width = VAPMenuUI.CheckWidth, marginLeft = 0f, marginRight = 0f } };
-                toggle.RegisterValueChangedCallback(e => {
+                toggle.RegisterValueChangedCallback(change => {
                     bool isBool = p0.valueType == VRCExpressionParameters.ValueType.Bool;
-                    float v = isBool ? (e.newValue ? 1f : 0f) : (e.newValue ? control.value : 0f);
-                    ExpressionsOverrides.SetDefault(owner, p0.name, v, p0.defaultValue);
+                    float value = isBool ? (change.newValue ? 1f : 0f) : (change.newValue ? control.value : 0f);
+                    ExpressionsOverrides.SetDefault(owner, p0.name, value, p0.defaultValue);
                 });
                 main.Add(toggle);
                 updates.Add(() => {
@@ -157,14 +157,14 @@ namespace VAP.Editor {
             }
             row.Add(main);
             if (!inline) {
-                foreach (var (axis, p) in axes) {
+                foreach (var (axis, parameter) in axes) {
                     var line = VAPUI.Row();
                     line.style.height = VAPUI.Line;
                     line.style.marginTop = 2f;
-                    var label = new Label(axis) { tooltip = ParamInfo(p), style = { fontSize = 10f, marginLeft = VAPMenuUI.Indent } };
+                    var label = new Label(axis) { tooltip = ParamInfo(parameter), style = { fontSize = 10f, marginLeft = VAPMenuUI.Indent } };
                     VAPUI.Grow(label);
                     line.Add(label);
-                    var slider = Default(p, type == ControlType.RadialPuppet);
+                    var slider = Default(parameter, type == ControlType.RadialPuppet);
                     slider.style.width = VAPMenuUI.DefaultWidth;
                     line.Add(slider);
                     row.Add(line);
@@ -175,7 +175,7 @@ namespace VAP.Editor {
                 name.SetEnabled(!removed && !SectionRemoved);
                 check?.SetEnabled(!removed && !SectionRemoved);
                 VAPMenuUI.SetEdge(row, ExpressionsOverrides.RemovedChanged(owner, menu, index), removed ? VAPMenuUI.RemovedBar : ExpressionsOverrides.Bar, false);
-                VAPMenuUI.SetEdge(row, related.Exists(n => ExpressionsOverrides.DefaultChanged(owner, n)), ExpressionsOverrides.Bar, true);
+                VAPMenuUI.SetEdge(row, related.Exists(itemName => ExpressionsOverrides.DefaultChanged(owner, itemName)), ExpressionsOverrides.Bar, true);
             });
             VAPUI.ContextMenu(row, context => {
                 bool removed = owner.IsRemoved(menu, index);
@@ -184,11 +184,11 @@ namespace VAP.Editor {
                 } else {
                     ExpressionsOverrides.AddRemoveActions(context, owner, menu, index, type == ControlType.SubMenu);
                 }
-                if (related.Exists(n => ExpressionsOverrides.DefaultChanged(owner, n))) {
+                if (related.Exists(itemName => ExpressionsOverrides.DefaultChanged(owner, itemName))) {
                     context.AppendSeparator();
                     context.AppendAction("Revert Menu Item Default Value", _ => {
-                        foreach (var n in related) {
-                            ExpressionsOverrides.RevertDefault(owner, n);
+                        foreach (var itemName in related) {
+                            ExpressionsOverrides.RevertDefault(owner, itemName);
                         }
                     });
                 }
@@ -196,24 +196,24 @@ namespace VAP.Editor {
             return row;
         }
 
-        VisualElement Default(VRCExpressionParameters.Parameter p, bool radial) {
-            VAPExpressions.Range(p, out float min, out float max);
-            float Current() => owner.FindDefault(p.name)?.value ?? p.defaultValue;
-            void Set(float v) => ExpressionsOverrides.SetDefault(owner, p.name, v, p.defaultValue);
-            if (p.valueType == VRCExpressionParameters.ValueType.Int) {
+        VisualElement Default(VRCExpressionParameters.Parameter parameter, bool radial) {
+            VAPExpressions.Range(parameter, out float min, out float max);
+            float Current() => owner.FindDefault(parameter.name)?.value ?? parameter.defaultValue;
+            void Set(float value) => ExpressionsOverrides.SetDefault(owner, parameter.name, value, parameter.defaultValue);
+            if (parameter.valueType == VRCExpressionParameters.ValueType.Int) {
                 var slider = new SliderInt((int)min, (int)max) { showInputField = true };
-                slider.RegisterValueChangedCallback(e => Set(e.newValue));
+                slider.RegisterValueChangedCallback(change => Set(change.newValue));
                 updates.Add(() => VAPUI.Set(slider, Mathf.RoundToInt(Current())));
                 return slider;
             }
-            if (p.valueType == VRCExpressionParameters.ValueType.Bool) {
+            if (parameter.valueType == VRCExpressionParameters.ValueType.Bool) {
                 var toggle = new Toggle { tooltip = "The value this parameter starts at." };
-                toggle.RegisterValueChangedCallback(e => Set(e.newValue ? 1f : 0f));
+                toggle.RegisterValueChangedCallback(change => Set(change.newValue ? 1f : 0f));
                 updates.Add(() => toggle.SetValueWithoutNotify(Current() != 0f));
                 return toggle;
             }
             var floatSlider = new Slider(radial ? Mathf.Max(min, 0f) : min, max) { showInputField = true };
-            floatSlider.RegisterValueChangedCallback(e => Set(e.newValue));
+            floatSlider.RegisterValueChangedCallback(change => Set(change.newValue));
             updates.Add(() => VAPUI.Set(floatSlider, Current()));
             return floatSlider;
         }
@@ -221,14 +221,14 @@ namespace VAP.Editor {
         internal static string CleanName(string name) =>
             Regex.Replace(Regex.Replace(name ?? "", "<[^>]*>", ""), @"\s+", " ").Trim();
 
-        string ParamInfo(VRCExpressionParameters.Parameter p, VRCExpressionsMenu.Control control = null) {
-            bool synced = p.networkSynced && !unsynced.Contains(p.name);
-            string name = p.name;
-            if (control != null && p.valueType != VRCExpressionParameters.ValueType.Bool) {
-                float v = control.value;
-                name += " = " + (p.valueType == VRCExpressionParameters.ValueType.Int ? Mathf.RoundToInt(v).ToString() : v.ToString("0.###", CultureInfo.InvariantCulture));
+        string ParamInfo(VRCExpressionParameters.Parameter parameter, VRCExpressionsMenu.Control control = null) {
+            bool synced = parameter.networkSynced && !unsynced.Contains(parameter.name);
+            string name = parameter.name;
+            if (control != null && parameter.valueType != VRCExpressionParameters.ValueType.Bool) {
+                float value = control.value;
+                name += " = " + (parameter.valueType == VRCExpressionParameters.ValueType.Int ? Mathf.RoundToInt(value).ToString() : value.ToString("0.###", CultureInfo.InvariantCulture));
             }
-            return ParamInfo(name, p.valueType.ToString(), synced ? VAPExpressions.SyncedBits(p) : 0, synced);
+            return ParamInfo(name, parameter.valueType.ToString(), synced ? VAPExpressions.SyncedBits(parameter) : 0, synced);
         }
 
         internal static string ParamInfo(string name, string type, int bits, bool synced) =>

@@ -18,7 +18,7 @@ namespace VAP.Editor {
 
         static void OnMenu(GenericMenu menu, SerializedProperty property) {
             var target = property.serializedObject.targetObject;
-            GameObject owner = target is Component c ? c.gameObject : target as GameObject;
+            GameObject owner = target is Component component ? component.gameObject : target as GameObject;
             if (owner == null || EditorUtility.IsPersistent(target)) {
                 return;
             }
@@ -54,10 +54,10 @@ namespace VAP.Editor {
             return bindings;
         }
 
-        static bool SameProperty(string a, string b) => a == b || a.StartsWith(b + ".") || b.StartsWith(a + ".");
+        static bool SameProperty(string first, string second) => first == second || first.StartsWith(second + ".") || second.StartsWith(first + ".");
 
         static bool Animatable(GameObject owner, Type type, string property) =>
-            Bindings(owner).Any(b => b.type == type && SameProperty(b.propertyName, property));
+            Bindings(owner).Any(binding => binding.type == type && SameProperty(binding.propertyName, property));
 
         [MenuItem("CONTEXT/Component/Find Animations Using This Component")]
         static void FromComponent(MenuCommand command) {
@@ -69,7 +69,7 @@ namespace VAP.Editor {
         [MenuItem("CONTEXT/Component/Find Animations Using This Component", true)]
         static bool CanFromComponent(MenuCommand command) =>
             command.context is Component component && !EditorUtility.IsPersistent(component)
-            && Bindings(component.gameObject).Any(b => b.type == component.GetType() && b.propertyName != "m_Enabled");
+            && Bindings(component.gameObject).Any(binding => binding.type == component.GetType() && binding.propertyName != "m_Enabled");
 
         static void Run(GameObject owner, Type type, string path, string label) {
             var found = Find(owner, type, path);
@@ -81,18 +81,18 @@ namespace VAP.Editor {
         internal static List<(AnimationClip clip, string path, string property)> Find(GameObject owner, Type type, string property) {
             bool isRoot = owner.GetComponent<Animator>() != null;
             var guids = AssetDatabase.FindAssets("t:AnimationClip");
-            var assetPaths = guids.Select(AssetDatabase.GUIDToAssetPath).Distinct().Where(p => !IsBuildOutput(p)).ToList();
+            var assetPaths = guids.Select(AssetDatabase.GUIDToAssetPath).Distinct().Where(path => !IsBuildOutput(path)).ToList();
             var results = new List<(AnimationClip, string, string)>();
             try {
-                for (int i = 0; i < assetPaths.Count; i++) {
-                    if (i % 50 == 0 && EditorUtility.DisplayCancelableProgressBar("Find Animations Using This Property", assetPaths[i], (float)i / assetPaths.Count)) {
+                for (int index = 0; index < assetPaths.Count; index++) {
+                    if (index % 50 == 0 && EditorUtility.DisplayCancelableProgressBar("Find Animations Using This Property", assetPaths[index], (float)index / assetPaths.Count)) {
                         return null;
                     }
 
-                    foreach (var (clip, bindings) in Clips(assetPaths[i])) {
-                        foreach (var b in bindings) {
-                            if (Matches(b, owner.name, isRoot, type, property)) {
-                                results.Add((clip, b.path, b.propertyName));
+                    foreach (var (clip, bindings) in Clips(assetPaths[index])) {
+                        foreach (var binding in bindings) {
+                            if (Matches(binding, owner.name, isRoot, type, property)) {
+                                results.Add((clip, binding.path, binding.propertyName));
                             }
                         }
                     }
@@ -109,30 +109,30 @@ namespace VAP.Editor {
 
         static List<(AnimationClip clip, EditorCurveBinding[] bindings)> Clips(string assetPath) {
             long time = File.Exists(assetPath) ? File.GetLastWriteTimeUtc(assetPath).Ticks : 0;
-            if (cache.TryGetValue(assetPath, out var cached) && cached.time == time && cached.clips.All(x => x.clip != null)) {
+            if (cache.TryGetValue(assetPath, out var cached) && cached.time == time && cached.clips.All(item => item.clip != null)) {
                 return cached.clips;
             }
 
             var clips = AssetDatabase.LoadAllAssetsAtPath(assetPath)
                 .OfType<AnimationClip>()
-                .Where(c => !c.name.StartsWith("__preview__"))
-                .Select(c => (c, AnimationUtility.GetCurveBindings(c).Concat(AnimationUtility.GetObjectReferenceCurveBindings(c)).ToArray()))
+                .Where(clip => !clip.name.StartsWith("__preview__"))
+                .Select(clip => (clip, AnimationUtility.GetCurveBindings(clip).Concat(AnimationUtility.GetObjectReferenceCurveBindings(clip)).ToArray()))
                 .ToList();
             cache[assetPath] = (time, clips);
             return clips;
         }
 
-        static bool Matches(EditorCurveBinding b, string name, bool isRoot, Type type, string property) {
-            if (b.type == null || !b.type.IsAssignableFrom(type) || b.type == typeof(Object)) {
+        static bool Matches(EditorCurveBinding binding, string name, bool isRoot, Type type, string property) {
+            if (binding.type == null || !binding.type.IsAssignableFrom(type) || binding.type == typeof(Object)) {
                 return false;
             }
 
-            string last = b.path.Substring(b.path.LastIndexOf('/') + 1);
-            if (b.path.Length == 0 ? !isRoot : last != name) {
+            string last = binding.path.Substring(binding.path.LastIndexOf('/') + 1);
+            if (binding.path.Length == 0 ? !isRoot : last != name) {
                 return false;
             }
 
-            return property == null || SameProperty(b.propertyName, property);
+            return property == null || SameProperty(binding.propertyName, property);
         }
     }
 
@@ -168,30 +168,30 @@ namespace VAP.Editor {
 
         void OnGUI() {
             EditorGUILayout.LabelField(header ?? "", EditorStyles.boldLabel);
-            results.RemoveAll(r => r.clip == null);
-            var clips = results.GroupBy(r => r.clip).ToList();
+            results.RemoveAll(row => row.clip == null);
+            var clips = results.GroupBy(row => row.clip).ToList();
             if (clips.Count == 0) {
                 EditorGUILayout.LabelField("No animations found", EditorStyles.miniLabel);
                 return;
             }
-            var names = new HashSet<string>(clips.GroupBy(g => g.Key.name).Where(g => g.Count() > 1).Select(g => g.Key));
+            var names = new HashSet<string>(clips.GroupBy(group => group.Key.name).Where(group => group.Count() > 1).Select(group => group.Key));
             EditorGUILayout.LabelField(clips.Count == 1 ? "1 animation" : $"{clips.Count} animations", EditorStyles.miniLabel);
             scroll = EditorGUILayout.BeginScrollView(scroll);
             foreach (var group in clips) {
                 var clip = group.Key;
-                var properties = group.Select(r => r.property).Distinct().ToList();
-                string list = string.Join("\n", group.Select(r => $"{r.path} : {r.property}").Distinct());
+                var properties = group.Select(row => row.property).Distinct().ToList();
+                string list = string.Join("\n", group.Select(row => $"{row.path} : {row.property}").Distinct());
                 string folder = names.Contains(clip.name) ? System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(clip))?.Replace('\\', '/') + "\n" : "";
                 var rect = EditorGUILayout.GetControlRect();
-                var e = Event.current;
-                if (e.type == EventType.MouseDown && e.button == 0 && rect.Contains(e.mousePosition)) {
-                    if (e.clickCount > 1) {
+                var currentEvent = Event.current;
+                if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && rect.Contains(currentEvent.mousePosition)) {
+                    if (currentEvent.clickCount > 1) {
                         AssetDatabase.OpenAsset(clip);
                     } else {
                         Selection.activeObject = clip;
                         EditorGUIUtility.PingObject(clip);
                     }
-                    e.Use();
+                    currentEvent.Use();
                 }
                 float half = rect.width * 0.5f;
                 var content = new GUIContent(EditorGUIUtility.ObjectContent(clip, typeof(AnimationClip))) { tooltip = folder + list };

@@ -86,9 +86,9 @@ namespace VAP {
 
             foreach (var asset in ParameterAssets()) {
                 if (asset.parameters != null) {
-                    foreach (var p in asset.parameters) {
-                        if (p != null && p.name == name) {
-                            return p;
+                    foreach (var parameter in asset.parameters) {
+                        if (parameter != null && parameter.name == name) {
+                            return parameter;
                         }
                     }
                 }
@@ -119,19 +119,19 @@ namespace VAP {
             return result;
         }
 
-        public static IEnumerable<string> ControlParameters(VRCExpressionsMenu.Control c) {
-            if (c == null) {
+        public static IEnumerable<string> ControlParameters(VRCExpressionsMenu.Control control) {
+            if (control == null) {
                 yield break;
             }
 
-            if (!string.IsNullOrEmpty(c.parameter?.name)) {
-                yield return c.parameter.name;
+            if (!string.IsNullOrEmpty(control.parameter?.name)) {
+                yield return control.parameter.name;
             }
 
-            if (c.subParameters != null) {
-                foreach (var p in c.subParameters) {
-                    if (!string.IsNullOrEmpty(p?.name)) {
-                        yield return p.name;
+            if (control.subParameters != null) {
+                foreach (var parameter in control.subParameters) {
+                    if (!string.IsNullOrEmpty(parameter?.name)) {
+                        yield return parameter.name;
                     }
                 }
             }
@@ -142,9 +142,9 @@ namespace VAP {
                 return;
             }
 
-            for (int i = 0; i < menu.controls.Count; i++) {
-                var sub = menu.controls[i]?.subMenu;
-                if (sub == null || (skip != null && skip(menu, i)) || !seen.Add(sub)) {
+            for (int index = 0; index < menu.controls.Count; index++) {
+                var sub = menu.controls[index]?.subMenu;
+                if (sub == null || (skip != null && skip(menu, index)) || !seen.Add(sub)) {
                     continue;
                 }
 
@@ -169,20 +169,20 @@ namespace VAP {
                     continue;
                 }
 
-                for (int i = 0; i < menu.controls.Count; i++) {
-                    var c = menu.controls[i];
-                    if (c == null || (skip != null && skip(menu, i))) {
+                for (int index = 0; index < menu.controls.Count; index++) {
+                    var control = menu.controls[index];
+                    if (control == null || (skip != null && skip(menu, index))) {
                         continue;
                     }
 
-                    if (!string.IsNullOrEmpty(c.parameter?.name)) {
-                        result.Add(c.parameter.name);
+                    if (!string.IsNullOrEmpty(control.parameter?.name)) {
+                        result.Add(control.parameter.name);
                     }
 
-                    if (c.subParameters != null) {
-                        foreach (var p in c.subParameters) {
-                            if (!string.IsNullOrEmpty(p?.name)) {
-                                result.Add(p.name);
+                    if (control.subParameters != null) {
+                        foreach (var parameter in control.subParameters) {
+                            if (!string.IsNullOrEmpty(parameter?.name)) {
+                                result.Add(parameter.name);
                             }
                         }
                     }
@@ -199,48 +199,48 @@ namespace VAP {
 
 
         public DefaultOverride FindDefault(string name) =>
-            defaultOverrides.FirstOrDefault(o => o != null && o.name == name);
+            defaultOverrides.FirstOrDefault(defaultOverride => defaultOverride != null && defaultOverride.name == name);
 
         public ControlOverride FindControl(VRCExpressionsMenu menu, int control, int label) =>
-            controlOverrides.FirstOrDefault(o => o != null && o.menu == menu && o.control == control && o.label == label);
+            controlOverrides.FirstOrDefault(controlOverride => controlOverride != null && controlOverride.menu == menu && controlOverride.control == control && controlOverride.label == label);
 
         public VRCExpressionParameters.Parameter[] BuildParameters(VRCExpressionParameters asset) {
             var source = asset != null && asset.parameters != null
                 ? asset.parameters : new VRCExpressionParameters.Parameter[0];
             var unsynced = UnsyncedParameters();
-            return source.Where(p => p != null).Select(p => {
-                var copy = Copy(p);
-                if (unsynced.Contains(p.name)) {
+            return source.Where(parameter => parameter != null).Select(parameter => {
+                var copy = Copy(parameter);
+                if (unsynced.Contains(parameter.name)) {
                     copy.networkSynced = false;
                     copy.saved = false;
                 }
-                var o = FindDefault(p.name);
-                if (o != null) {
-                    Range(p, out float min, out float max);
-                    copy.defaultValue = Mathf.Clamp(o.value, min, max);
+                var defaultOverride = FindDefault(parameter.name);
+                if (defaultOverride != null) {
+                    Range(parameter, out float min, out float max);
+                    copy.defaultValue = Mathf.Clamp(defaultOverride.value, min, max);
                 }
                 return copy;
             }).ToArray();
         }
 
-        public static VRCExpressionParameters.Parameter Copy(VRCExpressionParameters.Parameter p) =>
-            JsonUtility.FromJson<VRCExpressionParameters.Parameter>(JsonUtility.ToJson(p));
+        public static VRCExpressionParameters.Parameter Copy(VRCExpressionParameters.Parameter parameter) =>
+            JsonUtility.FromJson<VRCExpressionParameters.Parameter>(JsonUtility.ToJson(parameter));
 
-        public static int SyncedBits(VRCExpressionParameters.Parameter p) =>
-            p != null && p.networkSynced ? p.GetBitWidthByType() : 0;
+        public static int SyncedBits(VRCExpressionParameters.Parameter parameter) =>
+            parameter != null && parameter.networkSynced ? parameter.GetBitWidthByType() : 0;
 
-        public static bool IsSigned(VRCExpressionParameters.Parameter p) =>
-            p.GetRepresentationByType() == VRCExpressionParameters.Parameter.ValueRepresentation.Signed;
+        public static bool IsSigned(VRCExpressionParameters.Parameter parameter) =>
+            parameter.GetRepresentationByType() == VRCExpressionParameters.Parameter.ValueRepresentation.Signed;
 
-        public static void Range(VRCExpressionParameters.Parameter p, out float min, out float max) {
-            bool signed = IsSigned(p);
-            switch (p.valueType) {
+        public static void Range(VRCExpressionParameters.Parameter parameter, out float min, out float max) {
+            bool signed = IsSigned(parameter);
+            switch (parameter.valueType) {
                 case VRCExpressionParameters.ValueType.Bool:
                     min = 0f;
                     max = 1f;
                     break;
                 case VRCExpressionParameters.ValueType.Int:
-                    int bits = p.GetBitWidthByType();
+                    int bits = parameter.GetBitWidthByType();
                     min = signed ? -(1 << (bits - 1)) : 0;
                     max = signed ? (1 << (bits - 1)) - 1 : (1 << bits) - 1;
                     break;
@@ -257,18 +257,18 @@ namespace VAP {
                 return result;
             }
 
-            for (int i = 0; i < menu.controls.Count; i++) {
-                if (IsRemoved(menu, i)) {
+            for (int index = 0; index < menu.controls.Count; index++) {
+                if (IsRemoved(menu, index)) {
                     continue;
                 }
 
-                result.Add(Copy(menu.controls[i]));
+                result.Add(Copy(menu.controls[index]));
             }
             return result;
         }
 
-        public static VRCExpressionsMenu.Control Copy(VRCExpressionsMenu.Control c) {
-            if (c == null) {
+        public static VRCExpressionsMenu.Control Copy(VRCExpressionsMenu.Control control) {
+            if (control == null) {
                 return new VRCExpressionsMenu.Control {
                     parameter = new VRCExpressionsMenu.Control.Parameter { name = "" },
                     subParameters = new VRCExpressionsMenu.Control.Parameter[0],
@@ -277,17 +277,17 @@ namespace VAP {
             }
 
             return new VRCExpressionsMenu.Control {
-                name = c.name,
-                icon = c.icon,
-                type = c.type,
-                parameter = new VRCExpressionsMenu.Control.Parameter { name = c.parameter?.name ?? "" },
-                value = c.value,
-                style = c.style,
-                subMenu = c.subMenu,
-                subParameters = (c.subParameters ?? new VRCExpressionsMenu.Control.Parameter[0])
-                    .Select(p => new VRCExpressionsMenu.Control.Parameter { name = p?.name ?? "" }).ToArray(),
-                labels = (c.labels ?? new VRCExpressionsMenu.Control.Label[0])
-                    .Select(l => new VRCExpressionsMenu.Control.Label { name = l.name, icon = l.icon }).ToArray(),
+                name = control.name,
+                icon = control.icon,
+                type = control.type,
+                parameter = new VRCExpressionsMenu.Control.Parameter { name = control.parameter?.name ?? "" },
+                value = control.value,
+                style = control.style,
+                subMenu = control.subMenu,
+                subParameters = (control.subParameters ?? new VRCExpressionsMenu.Control.Parameter[0])
+                    .Select(parameter => new VRCExpressionsMenu.Control.Parameter { name = parameter?.name ?? "" }).ToArray(),
+                labels = (control.labels ?? new VRCExpressionsMenu.Control.Label[0])
+                    .Select(label => new VRCExpressionsMenu.Control.Label { name = label.name, icon = label.icon }).ToArray(),
             };
         }
     }

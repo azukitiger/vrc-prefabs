@@ -37,9 +37,9 @@ namespace VAP.Editor {
         static IEnumerable<VRCExpressionParameters.Parameter> Valid(VRCExpressionParameters asset) =>
             asset == null || asset.parameters == null
                 ? Enumerable.Empty<VRCExpressionParameters.Parameter>()
-                : asset.parameters.Where(p => p != null && !string.IsNullOrEmpty(p.name));
+                : asset.parameters.Where(parameter => parameter != null && !string.IsNullOrEmpty(parameter.name));
 
-        static int Cost(VRCExpressionParameters.Parameter p) => VAPExpressions.SyncedBits(p);
+        static int Cost(VRCExpressionParameters.Parameter parameter) => VAPExpressions.SyncedBits(parameter);
 
         void OnGUI() {
             if (target == null) {
@@ -60,14 +60,14 @@ namespace VAP.Editor {
                 return;
             }
 
-            var existing = new HashSet<string>(Valid(target).Select(p => p.name));
+            var existing = new HashSet<string>(Valid(target).Select(parameter => parameter.name));
             var candidates = Valid(source).ToList();
 
             EditorGUILayout.Space(4f);
             using (new EditorGUILayout.HorizontalScope()) {
                 if (GUILayout.Button("All", EditorStyles.miniButtonLeft, GUILayout.Width(50f))) {
-                    foreach (var p in candidates.Where(p => !existing.Contains(p.name))) {
-                        picked.Add(p.name);
+                    foreach (var parameter in candidates.Where(expressionParameter => !existing.Contains(expressionParameter.name))) {
+                        picked.Add(parameter.name);
                     }
                 }
 
@@ -77,29 +77,29 @@ namespace VAP.Editor {
             }
 
             scroll = EditorGUILayout.BeginScrollView(scroll);
-            for (int i = 0; i < candidates.Count; i++) {
-                var p = candidates[i];
-                bool there = existing.Contains(p.name);
+            for (int index = 0; index < candidates.Count; index++) {
+                var parameter = candidates[index];
+                bool there = existing.Contains(parameter.name);
                 var rect = EditorGUILayout.GetControlRect();
-                if (i % 2 == 1 && Event.current.type == EventType.Repaint) {
+                if (index % 2 == 1 && Event.current.type == EventType.Repaint) {
                     EditorGUI.DrawRect(rect, RowTint);
                 }
 
                 using (new EditorGUI.DisabledScope(there)) {
-                    var label = new GUIContent(p.name, there ? "Already in this file." : null);
-                    bool on = EditorGUI.ToggleLeft(rect, label, !there && picked.Contains(p.name));
+                    var label = new GUIContent(parameter.name, there ? "Already in this file." : null);
+                    bool on = EditorGUI.ToggleLeft(rect, label, !there && picked.Contains(parameter.name));
                     if (!there) {
                         if (on) {
-                            picked.Add(p.name);
+                            picked.Add(parameter.name);
                         } else {
-                            picked.Remove(p.name);
+                            picked.Remove(parameter.name);
                         }
                     }
                 }
             }
             EditorGUILayout.EndScrollView();
 
-            var adding = candidates.Where(p => picked.Contains(p.name) && !existing.Contains(p.name)).ToList();
+            var adding = candidates.Where(parameter => picked.Contains(parameter.name) && !existing.Contains(parameter.name)).ToList();
             int total = Valid(target).Sum(Cost) + adding.Sum(Cost);
             bool over = total > VRCExpressionParameters.MAX_PARAMETER_COST;
             var bitsStyle = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleRight };
@@ -120,8 +120,8 @@ namespace VAP.Editor {
         void Add(List<VRCExpressionParameters.Parameter> adding) {
             Undo.RecordObject(target, "Add Parameters");
             var list = (target.parameters ?? new VRCExpressionParameters.Parameter[0]).ToList();
-            foreach (var p in adding) {
-                list.Add(VAPExpressions.Copy(p));
+            foreach (var parameter in adding) {
+                list.Add(VAPExpressions.Copy(parameter));
             }
 
             target.parameters = list.ToArray();

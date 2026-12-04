@@ -23,8 +23,8 @@ namespace VAP.Editor {
 
         internal static List<(string label, Action apply)> ApplyItems(IList<SerializedProperty> props) {
             var items = new List<(string, Action)>();
-            var changed = props.Where(p => p != null && p.prefabOverride).ToList();
-            var first = props.FirstOrDefault(p => p != null);
+            var changed = props.Where(property => property != null && property.prefabOverride).ToList();
+            var first = props.FirstOrDefault(property => property != null);
             if (first == null || changed.Count == 0) {
                 return items;
             }
@@ -36,13 +36,13 @@ namespace VAP.Editor {
                     paths.Add(path);
                 }
             }
-            for (int i = 0; i < paths.Count; i++) {
-                string path = paths[i];
+            for (int index = 0; index < paths.Count; index++) {
+                string path = paths[index];
                 string name = System.IO.Path.GetFileNameWithoutExtension(path);
-                items.Add(((i == paths.Count - 1 ? "Apply to Prefab '" : "Apply as Override in Prefab '") + name + "'", () => {
-                    foreach (var p in changed) {
-                        p.serializedObject.Update();
-                        var current = p.serializedObject.FindProperty(p.propertyPath);
+                items.Add(((index == paths.Count - 1 ? "Apply to Prefab '" : "Apply as Override in Prefab '") + name + "'", () => {
+                    foreach (var property in changed) {
+                        property.serializedObject.Update();
+                        var current = property.serializedObject.FindProperty(property.propertyPath);
                         if (current != null && current.prefabOverride) {
                             PrefabUtility.ApplyPropertyOverride(current, path, InteractionMode.UserAction);
                         }
@@ -101,8 +101,8 @@ namespace VAP.Editor {
             }
 
             var sets = ParameterBehaviorsBuild.ReadSets(descriptor);
-            foreach (var c in descriptor.GetComponentsInChildren<VAPFaceTrackingDebug>(true)) {
-                using (var so = new SerializedObject(c)) {
+            foreach (var debug in descriptor.GetComponentsInChildren<VAPFaceTrackingDebug>(true)) {
+                using (var so = new SerializedObject(debug)) {
                     var set = so.FindProperty("blendshapesSet");
                     if (set != null) {
                         ParameterBehaviorsBuild.AddSet(sets, set);
@@ -121,8 +121,8 @@ namespace VAP.Editor {
             }
 
             var names = new string[mesh.blendShapeCount];
-            for (int i = 0; i < names.Length; i++) {
-                names[i] = mesh.GetBlendShapeName(i);
+            for (int index = 0; index < names.Length; index++) {
+                names[index] = mesh.GetBlendShapeName(index);
             }
 
             return names;

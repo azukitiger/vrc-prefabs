@@ -22,8 +22,8 @@ namespace VAP.Editor {
             }
 
             var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
-            var conflicts = components.Select(c => BlendshapeSetNameCheck.Conflict(c, descriptor))
-                .Where(m => m != null).Distinct().ToList();
+            var conflicts = components.Select(debug => BlendshapeSetNameCheck.Conflict(debug, descriptor))
+                .Where(item => item != null).Distinct().ToList();
             if (conflicts.Count > 0) {
                 string error = $"{avatarRoot.name} can't be built: a BlendShape Set component uses a Blendshapes Set name " +
                                "that is already taken. Rename it.\n\n" + string.Join("\n", conflicts);
@@ -34,18 +34,18 @@ namespace VAP.Editor {
             if (descriptor == null) {
                 Debug.LogWarning("[VAP Face Tracking Debug] No VRC Avatar Descriptor on the avatar root; skipped.", avatarRoot);
             } else {
-                foreach (var c in components) {
-                    string format = FaceTrackingDebugSetFiller.Normalize(c.nameFormat);
-                    var set = c.blendshapesSet ?? new VRCAvatarDescriptor.FaceTrackingBlendshapesSet { setWeight = 1f };
+                foreach (var debug in components) {
+                    string format = FaceTrackingDebugSetFiller.Normalize(debug.nameFormat);
+                    var set = debug.blendshapesSet ?? new VRCAvatarDescriptor.FaceTrackingBlendshapesSet { setWeight = 1f };
                     if (string.IsNullOrEmpty(set.setName)) {
                         set.setName = FaceTrackingDebugSetFiller.DefaultSetName;
                     }
 
                     string setName = set.setName;
-                    var meshes = MeshesFor(c, format);
-                    var r = FaceTrackingDebugSetFiller.Apply(descriptor, meshes, set, format, false);
-                    string msg = FaceTrackingDebugSetFiller.Describe(r, setName, format, avatarRoot.name).Replace("\n\n", " ");
-                    if (r.mapped == 0) {
+                    var meshes = MeshesFor(debug, format);
+                    var result = FaceTrackingDebugSetFiller.Apply(descriptor, meshes, set, format, false);
+                    string msg = FaceTrackingDebugSetFiller.Describe(result, setName, format, avatarRoot.name).Replace("\n\n", " ");
+                    if (result.mapped == 0) {
                         Debug.LogWarning("[VAP Face Tracking Debug] " + msg, avatarRoot);
                     } else {
                         Debug.Log("[VAP Face Tracking Debug] " + msg, avatarRoot);
@@ -53,25 +53,25 @@ namespace VAP.Editor {
                 }
             }
 
-            foreach (var c in components) {
-                Object.DestroyImmediate(c);
+            foreach (var debug in components) {
+                Object.DestroyImmediate(debug);
             }
 
             return null;
         }
 
-        internal static IEnumerable<SkinnedMeshRenderer> MeshesFor(VAPBlendshapeSetBase c, string format) {
-            var listed = (c.meshes ?? new SkinnedMeshRenderer[0]).Where(m => m != null).ToList();
+        internal static IEnumerable<SkinnedMeshRenderer> MeshesFor(VAPBlendshapeSetBase set, string format) {
+            var listed = (set.meshes ?? new SkinnedMeshRenderer[0]).Where(renderer => renderer != null).ToList();
             if (listed.Count > 0) {
                 return listed;
             }
 
             var used = new HashSet<string>();
-            if (c.blendshapesSet?.faceTrackingBlendshapeNames != null) {
-                used.UnionWith(c.blendshapesSet.faceTrackingBlendshapeNames.Where(n => !string.IsNullOrEmpty(n)));
+            if (set.blendshapesSet?.faceTrackingBlendshapeNames != null) {
+                used.UnionWith(set.blendshapesSet.faceTrackingBlendshapeNames.Where(name => !string.IsNullOrEmpty(name)));
             }
 
-            return c.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+            return set.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                 .Where(smr => Blendshapes.Names(smr.sharedMesh).Any(name => used.Contains(name) || FaceTrackingDebugSetFiller.Matches(format, name)))
                 .ToList();
         }

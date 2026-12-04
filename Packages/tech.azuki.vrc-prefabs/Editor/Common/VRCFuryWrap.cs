@@ -12,14 +12,14 @@ namespace VAP.Editor {
         internal const string VRCFuryType = "VF.Model.VRCFury";
 
         internal static Type FindType(string fullName) =>
-            AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType(fullName, false)).FirstOrDefault(t => t != null);
+            AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(fullName, false)).FirstOrDefault(type => type != null);
 
-        internal static bool HasFeature(Component c, string featureType) {
-            if (c == null || c.GetType().FullName != VRCFuryType) {
+        internal static bool HasFeature(Component component, string featureType) {
+            if (component == null || component.GetType().FullName != VRCFuryType) {
                 return false;
             }
 
-            using var so = new SerializedObject(c);
+            using var so = new SerializedObject(component);
             var content = so.FindProperty("content");
             return content != null && content.propertyType == SerializedPropertyType.ManagedReference &&
                    content.managedReferenceFullTypename.EndsWith(featureType);
@@ -57,8 +57,8 @@ namespace VAP.Editor {
             return created;
         }
 
-        static void Hide(Component c) {
-            if (WrappedToggles.Set(c, true)) {
+        static void Hide(Component component) {
+            if (WrappedToggles.Set(component, true)) {
                 EditorApplication.delayCall += () => ActiveEditorTracker.sharedTracker.ForceRebuild();
             }
         }
@@ -177,8 +177,8 @@ namespace VAP.Editor {
                 if (this.wrapped == null) {
                     return;
                 }
-                var (l, r, changed) = info();
-                box.SetHeader(l, r, changed);
+                var (leftText, rightText, changed) = info();
+                box.SetHeader(leftText, rightText, changed);
                 if (box.Open && !built) {
                     built = true;
                     var scroll = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, style = { maxHeight = MaxBodyHeight } };

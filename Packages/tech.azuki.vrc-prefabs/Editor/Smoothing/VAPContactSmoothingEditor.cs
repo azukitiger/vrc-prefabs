@@ -77,9 +77,9 @@ namespace VAP.Editor {
                 if (!Single) {
                     return null;
                 }
-                var c = (VAPSmoothing)target;
-                string i = ContactSmoothingBuild.Input(c);
-                return i == null ? null : i + "_Timer";
+                var smoothing = (VAPSmoothing)target;
+                string input = ContactSmoothingBuild.Input(smoothing);
+                return input == null ? null : input + "_Timer";
             });
             timerBody.Add(timerParameter);
             var start = new FloatField(TimerStartLabel.text) { bindingPath = nameof(VAPSmoothing.timerStart), tooltip = TimerStartLabel.tooltip };
@@ -122,7 +122,7 @@ namespace VAP.Editor {
                 serializedObject.ApplyModifiedProperties();
                 Refresh();
             }, () => false, () => Prop(path).hasMultipleDifferentValues, "Counts how many seconds the input stays above Start Above Value.");
-            box.Overrides = () => paths.Select(p => serializedObject.FindProperty(p)).ToArray();
+            box.Overrides = () => paths.Select(parameter => serializedObject.FindProperty(parameter)).ToArray();
             box.AfterRevert = Refresh;
             return box;
         }
@@ -133,7 +133,7 @@ namespace VAP.Editor {
             box.SetAllowed(on);
             box.SetExpanded(on && open);
             refresh();
-            box.SetHeader(label.text, null, paths.Any(p => VRCFuryWrap.Changed(serializedObject.FindProperty(p))));
+            box.SetHeader(label.text, null, paths.Any(parameter => VRCFuryWrap.Changed(serializedObject.FindProperty(parameter))));
         }
 
         static Button LinkButton(VisualElement label, System.Action click) {
@@ -191,7 +191,7 @@ namespace VAP.Editor {
                 this.empty = empty;
                 popup = new PopupField<string>(label.text, new List<string> { "" }, 0) { tooltip = label.tooltip };
                 popup.AddToClassList(BaseField<string>.alignedFieldUssClassName);
-                popup.RegisterValueChangedCallback(e => {
+                popup.RegisterValueChangedCallback(change => {
                     int index = popup.index;
                     if (index < 0 || index >= found.Count) {
                         return;
@@ -244,7 +244,7 @@ namespace VAP.Editor {
                 this.customPath = customPath;
                 popup = new PopupField<string>(SmoothingLabel.text, new List<string> { "" }, 0);
                 popup.AddToClassList(BaseField<string>.alignedFieldUssClassName);
-                popup.RegisterValueChangedCallback(e => {
+                popup.RegisterValueChangedCallback(change => {
                     int index = popup.index;
                     if (index < 0 || index >= values.Count) {
                         return;
@@ -268,7 +268,7 @@ namespace VAP.Editor {
                 popup.label = label.text;
                 popup.tooltip = label.tooltip;
                 var smoothing = editor.serializedObject.FindProperty(path);
-                values = SmoothingSpeeds.Entries.Select(e => e.name).Append("").ToList();
+                values = SmoothingSpeeds.Entries.Select(entry => entry.name).Append("").ToList();
                 if (allowNone) {
                     values.Add(VAPSmoothing.None);
                 }
@@ -310,11 +310,11 @@ namespace VAP.Editor {
                 return;
             }
             serializedObject.Update();
-            var c = (VAPSmoothing)target;
+            var smoothing = (VAPSmoothing)target;
             content.SetEnabled(!targets.Any(VAPPrefabLock.IsFromPrefab));
             input.Root.style.display = Single ? DisplayStyle.Flex : DisplayStyle.None;
             if (Single) {
-                input.Refresh(ContactSmoothingBuild.Parameters(c), ContactSmoothingBuild.Input(c));
+                input.Refresh(ContactSmoothingBuild.Parameters(smoothing), ContactSmoothingBuild.Input(smoothing));
             }
             var split = serializedObject.FindProperty(nameof(VAPSmoothing.splitSmoothing));
             bool splitOn = split.boolValue && !split.hasMultipleDifferentValues;
@@ -331,23 +331,23 @@ namespace VAP.Editor {
             SetLink(timerLink, splitTimer, TimerLinkedTip, TimerUnlinkedTip);
             resetRow.style.display = splitTimer.boolValue && !splitTimer.hasMultipleDifferentValues ? DisplayStyle.Flex : DisplayStyle.None;
 
-            RefreshMessages(c);
+            RefreshMessages(smoothing);
         }
 
-        void RefreshMessages(VAPSmoothing c) {
+        void RefreshMessages(VAPSmoothing smoothing) {
             var list = new List<(string text, HelpBoxMessageType type)>();
             if (Single) {
-                if (VAPAvatar.Descriptor(c) != null && ContactSmoothingBuild.SmoothedBy(c) is VAPSmoothing owner) {
-                    list.Add(($"This does nothing because {ContactSmoothingBuild.Input(c)} is already smoothed on {owner.name}.", HelpBoxMessageType.Error));
-                } else if (ContactSmoothingBuild.Problem(c, ContactSmoothingBuild.Resolve(c)) is string problem) {
+                if (VAPAvatar.Descriptor(smoothing) != null && ContactSmoothingBuild.SmoothedBy(smoothing) is VAPSmoothing owner) {
+                    list.Add(($"This does nothing because {ContactSmoothingBuild.Input(smoothing)} is already smoothed on {owner.name}.", HelpBoxMessageType.Error));
+                } else if (ContactSmoothingBuild.Problem(smoothing, ContactSmoothingBuild.Resolve(smoothing)) is string problem) {
                     list.Add((problem, HelpBoxMessageType.Warning));
                 } else {
-                    foreach (var (name, by) in ContactSmoothingBuild.Repeats(c)) {
+                    foreach (var (name, by) in ContactSmoothingBuild.Repeats(smoothing)) {
                         list.Add((ContactSmoothingBuild.RepeatMessage(name, by), HelpBoxMessageType.Error));
                     }
                 }
             }
-            string key = string.Join("|", list.Select(x => x.type + x.text));
+            string key = string.Join("|", list.Select(item => item.type + item.text));
             if (key == messagesKey) {
                 return;
             }

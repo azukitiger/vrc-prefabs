@@ -64,12 +64,12 @@ namespace VAP.Editor {
             handler = new HumanPoseHandler(target.avatar, skeleton.transform);
             eyes = new[] { HumanBodyBones.LeftEye, HumanBodyBones.RightEye }
                 .Select(bone => target.GetBoneTransform(bone))
-                .Where(t => t != null)
-                .Select(t => {
-                    string path = AnimationUtility.CalculateTransformPath(t, target.transform);
+                .Where(transform => transform != null)
+                .Select(transform => {
+                    string path = AnimationUtility.CalculateTransformPath(transform, target.transform);
                     return (skeleton.transform.Find(path), path);
                 })
-                .Where(e => e.Item1 != null)
+                .Where(entry => entry.Item1 != null)
                 .ToArray();
             foreach (var (copy, path) in eyes) {
                 restRotations[path] = copy.localRotation;
@@ -86,8 +86,8 @@ namespace VAP.Editor {
             previewShapes = names.Values.Distinct().ToArray();
             var meshes = EyeLookBuild.ShapeMeshes(target.gameObject, names.Values);
             var controller = EyeLookBuild.PreviewShapes(made, meshes, names, out raw, out looks, out fades);
-            foreach (var o in made) {
-                o.hideFlags = HideFlags.HideAndDontSave;
+            foreach (var asset in made) {
+                asset.hideFlags = HideFlags.HideAndDontSave;
             }
             shapeRoot = new GameObject("VAP Eye Look Preview") { hideFlags = HideFlags.HideAndDontSave };
             var shapeAnimator = shapeRoot.AddComponent<Animator>();
@@ -126,18 +126,18 @@ namespace VAP.Editor {
             if (!graph.IsValid()) {
                 return limited;
             }
-            for (int i = 0; i < raw.Length && i < look.Length; i++) {
-                playable.SetFloat(raw[i], look[i]);
+            for (int index = 0; index < raw.Length && index < look.Length; index++) {
+                playable.SetFloat(raw[index], look[index]);
             }
-            playable.SetFloat(fades[0], Mathf.Clamp01(tests.Where(t => !t.all).Sum(t => t.left)));
-            playable.SetFloat(fades[1], Mathf.Clamp01(tests.Where(t => !t.all).Sum(t => t.right)));
-            playable.SetFloat(fades[2], Mathf.Clamp01(tests.Where(t => t.all).Sum(t => t.left)));
-            playable.SetFloat(fades[3], Mathf.Clamp01(tests.Where(t => t.all).Sum(t => t.right)));
-            for (int i = 0; i < 3; i++) {
+            playable.SetFloat(fades[0], Mathf.Clamp01(tests.Where(shapeEntry => !shapeEntry.all).Sum(shapeEntry => shapeEntry.left)));
+            playable.SetFloat(fades[1], Mathf.Clamp01(tests.Where(shapeEntry => !shapeEntry.all).Sum(shapeEntry => shapeEntry.right)));
+            playable.SetFloat(fades[2], Mathf.Clamp01(tests.Where(shapeEntry => shapeEntry.all).Sum(shapeEntry => shapeEntry.left)));
+            playable.SetFloat(fades[3], Mathf.Clamp01(tests.Where(shapeEntry => shapeEntry.all).Sum(shapeEntry => shapeEntry.right)));
+            for (int index = 0; index < 3; index++) {
                 graph.Evaluate(0f);
             }
-            for (int i = 0; i < looks.Length && i < limited.Length; i++) {
-                limited[i] = playable.GetFloat(looks[i]);
+            for (int index = 0; index < looks.Length && index < limited.Length; index++) {
+                limited[index] = playable.GetFloat(looks[index]);
             }
             foreach (var (path, copy, _) in shapeMeshes) {
                 var values = new Dictionary<string, float>();
@@ -152,19 +152,19 @@ namespace VAP.Editor {
             return limited;
         }
 
-        internal static string TestKey => string.Join("|", tests.Select(t => $"{t.shape}:{t.left}:{t.right}:{t.all}"));
+        internal static string TestKey => string.Join("|", tests.Select(shapeEntry => $"{shapeEntry.shape}:{shapeEntry.left}:{shapeEntry.right}:{shapeEntry.all}"));
 
         internal static void Test(IEnumerable<(string shape, float left, float right, bool all)> next) {
             if (!Active) {
                 return;
             }
             bool had = tests.Count > 0;
-            tests = next.Where(t => !string.IsNullOrEmpty(t.shape)).Select(t => (t.shape, Mathf.Clamp01(t.left), Mathf.Clamp01(t.right), t.all)).ToList();
-            var shapes = tests.Select(t => t.shape).Distinct().ToList();
+            tests = next.Where(shapeEntry => !string.IsNullOrEmpty(shapeEntry.shape)).Select(shapeEntry => (shapeEntry.shape, Mathf.Clamp01(shapeEntry.left), Mathf.Clamp01(shapeEntry.right), shapeEntry.all)).ToList();
+            var shapes = tests.Select(shapeEntry => shapeEntry.shape).Distinct().ToList();
             testMeshes = shapes.Count == 0 ? new List<(SkinnedMeshRenderer, string[])>() : animator.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                .Where(r => r.sharedMesh != null)
-                .Select(r => (r, shapes.Where(x => r.sharedMesh.GetBlendShapeIndex(x) >= 0).ToArray()))
-                .Where(x => x.Item2.Length > 0).ToList();
+                .Where(renderer => renderer.sharedMesh != null)
+                .Select(renderer => (renderer, shapes.Where(text => renderer.sharedMesh.GetBlendShapeIndex(text) >= 0).ToArray()))
+                .Where(item => item.Item2.Length > 0).ToList();
             if (had) {
                 StopAnimationModeSamples();
             }
@@ -179,7 +179,7 @@ namespace VAP.Editor {
                 return;
             }
             weights = weights ?? new Dictionary<string, float>();
-            if (pupils.Keys.Any(k => !weights.ContainsKey(k))) {
+            if (pupils.Keys.Any(key => !weights.ContainsKey(key))) {
                 StopAnimationModeSamples();
             }
             pupils = weights;
@@ -194,15 +194,15 @@ namespace VAP.Editor {
 
         static GameObject Copy(Transform source, Transform parent) {
             var go = new GameObject(source.name) { hideFlags = HideFlags.HideAndDontSave };
-            var t = go.transform;
+            var transform = go.transform;
             if (parent != null) {
-                t.SetParent(parent, false);
+                transform.SetParent(parent, false);
             }
-            t.localPosition = source.localPosition;
-            t.localRotation = source.localRotation;
-            t.localScale = source.localScale;
+            transform.localPosition = source.localPosition;
+            transform.localRotation = source.localRotation;
+            transform.localScale = source.localScale;
             foreach (Transform child in source) {
-                Copy(child, t);
+                Copy(child, transform);
             }
             return go;
         }
@@ -227,11 +227,11 @@ namespace VAP.Editor {
                 if (eye == null) {
                     continue;
                 }
-                var q = copy.localRotation;
-                float[] values = { q.x, q.y, q.z, q.w };
+                var rotation = copy.localRotation;
+                float[] values = { rotation.x, rotation.y, rotation.z, rotation.w };
                 clip.ClearCurves();
-                for (int i = 0; i < Rotation.Length; i++) {
-                    AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Transform), Rotation[i]), AnimationCurve.Constant(0f, 1f, values[i]));
+                for (int index = 0; index < Rotation.Length; index++) {
+                    AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Transform), Rotation[index]), AnimationCurve.Constant(0f, 1f, values[index]));
                 }
                 AnimationMode.SampleAnimationClip(eye.gameObject, clip, 0f);
             }
@@ -330,9 +330,9 @@ namespace VAP.Editor {
                 Object.DestroyImmediate(shapeClip);
             }
             shapeClip = null;
-            foreach (var o in made) {
-                if (o != null) {
-                    Object.DestroyImmediate(o, true);
+            foreach (var asset in made) {
+                if (asset != null) {
+                    Object.DestroyImmediate(asset, true);
                 }
             }
             made.Clear();

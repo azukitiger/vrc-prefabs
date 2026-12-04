@@ -53,9 +53,9 @@ namespace VAP.Editor {
             RefreshCache();
             EditorApplication.hierarchyChanged += RefreshCache;
             Selection.selectionChanged += RefreshSelected;
-            EditorSceneManager.sceneOpened += (s, m) => RefreshCache();
-            PrefabStage.prefabStageOpened += s => RefreshCache();
-            PrefabStage.prefabStageClosing += s => EditorApplication.delayCall += RefreshCache;
+            EditorSceneManager.sceneOpened += (scene, openMode) => RefreshCache();
+            PrefabStage.prefabStageOpened += stage => RefreshCache();
+            PrefabStage.prefabStageClosing += stage => EditorApplication.delayCall += RefreshCache;
             EditorApplication.delayCall += () => {
                 FindSdkDraw();
                 SceneView.RepaintAll();
@@ -83,35 +83,35 @@ namespace VAP.Editor {
         }
 
         static IEnumerable<Component> Find(GameObject go) =>
-            Types.SelectMany(t => go.GetComponentsInChildren(t, true));
+            Types.SelectMany(type => go.GetComponentsInChildren(type, true));
 
-        static string Path(Transform t) {
-            var s = t.name;
-            while (t.parent != null) {
-                t = t.parent;
-                s = t.name + "/" + s;
+        static string Path(Transform transform) {
+            var label = transform.name;
+            while (transform.parent != null) {
+                transform = transform.parent;
+                label = transform.name + "/" + label;
             }
-            return s;
+            return label;
         }
 
-        static string Id(Component c) {
-            int index = Array.IndexOf(c.GetComponents(c.GetType()), c);
-            string id = c.gameObject.scene.name + ":" + Path(c.transform) + "#" + index;
-            return c is VRCPhysBone ? id : c.GetType().Name + "|" + id;
+        static string Id(Component component) {
+            int index = Array.IndexOf(component.GetComponents(component.GetType()), component);
+            string id = component.gameObject.scene.name + ":" + Path(component.transform) + "#" + index;
+            return component is VRCPhysBone ? id : component.GetType().Name + "|" + id;
         }
 
-        static Transform Root(Component c) {
-            var root = c is VRCPhysBoneBase pb ? pb.rootTransform
-                : c is VRCPhysBoneColliderBase collider ? collider.rootTransform
-                : c is ContactBase contact ? contact.rootTransform : null;
-            return root != null ? root : c.transform;
+        static Transform Root(Component component) {
+            var root = component is VRCPhysBoneBase pb ? pb.rootTransform
+                : component is VRCPhysBoneColliderBase collider ? collider.rootTransform
+                : component is ContactBase contact ? contact.rootTransform : null;
+            return root != null ? root : component.transform;
         }
 
         static void LoadPins() {
             pins.Clear();
-            foreach (var s in EditorPrefs.GetString(PinsKey, "").Split('\n')) {
-                if (!string.IsNullOrEmpty(s)) {
-                    pins.Add(s);
+            foreach (var label in EditorPrefs.GetString(PinsKey, "").Split('\n')) {
+                if (!string.IsNullOrEmpty(label)) {
+                    pins.Add(label);
                 }
             }
         }
@@ -128,19 +128,19 @@ namespace VAP.Editor {
             bool inStage = stage != null && stage.prefabContentsRoot != null;
             cache = inStage
                 ? Find(stage.prefabContentsRoot).ToArray()
-                : Types.SelectMany(t => Object.FindObjectsByType(t, FindObjectsInactive.Include, FindObjectsSortMode.None)).Cast<Component>().ToArray();
+                : Types.SelectMany(type => Object.FindObjectsByType(type, FindObjectsInactive.Include, FindObjectsSortMode.None)).Cast<Component>().ToArray();
             descriptors = inStage
                 ? stage.prefabContentsRoot.GetComponentsInChildren<VRCAvatarDescriptor>(true)
                 : Object.FindObjectsByType<VRCAvatarDescriptor>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             RefreshSelected();
-            pinnedCache.RemoveWhere(c => c == null);
+            pinnedCache.RemoveWhere(component => component == null);
             if (pins.Count == 0) {
                 return;
             }
 
-            foreach (var c in cache) {
-                if (c != null && !pinnedCache.Contains(c) && pins.Contains(Id(c))) {
-                    pinnedCache.Add(c);
+            foreach (var component in cache) {
+                if (component != null && !pinnedCache.Contains(component) && pins.Contains(Id(component))) {
+                    pinnedCache.Add(component);
                 }
             }
         }
@@ -149,20 +149,20 @@ namespace VAP.Editor {
             selectedCache.Clear();
             var selected = Selection.transforms;
             if (selected.Length > 0) {
-                foreach (var c in cache) {
-                    if (c == null) {
+                foreach (var component in cache) {
+                    if (component == null) {
                         continue;
                     }
 
-                    var root = Root(c);
-                    if (selected.Any(t => t == c.transform || (c is VRCPhysBone ? t.IsChildOf(root) : t == root))) {
-                        selectedCache.Add(c);
+                    var root = Root(component);
+                    if (selected.Any(transform => transform == component.transform || (component is VRCPhysBone ? transform.IsChildOf(root) : transform == root))) {
+                        selectedCache.Add(component);
                     }
                 }
             }
 
             targets.Clear();
-            targets.AddRange(cache.Where(selectedCache.Contains).OrderBy(c => Array.IndexOf(Types, c.GetType())).ThenBy(c => c.name));
+            targets.AddRange(cache.Where(selectedCache.Contains).OrderBy(component => Array.IndexOf(Types, component.GetType())).ThenBy(component => component.name));
             targetsChanged?.Invoke();
             SceneView.RepaintAll();
         }
@@ -173,11 +173,11 @@ namespace VAP.Editor {
             var methods = TypeCache.GetMethodsWithAttribute<DrawGizmo>();
             foreach (var type in Types) {
                 foreach (var method in methods) {
-                    var p = method.GetParameters();
-                    if (method.IsStatic && method.DeclaringType != typeof(VRCGizmos) && p.Length == 2 &&
-                        p[0].ParameterType != typeof(Object) && p[0].ParameterType != typeof(Component) &&
-                        p[0].ParameterType != typeof(Behaviour) && p[0].ParameterType != typeof(MonoBehaviour) &&
-                        p[0].ParameterType.IsAssignableFrom(type)) {
+                    var parameters = method.GetParameters();
+                    if (method.IsStatic && method.DeclaringType != typeof(VRCGizmos) && parameters.Length == 2 &&
+                        parameters[0].ParameterType != typeof(Object) && parameters[0].ParameterType != typeof(Component) &&
+                        parameters[0].ParameterType != typeof(Behaviour) && parameters[0].ParameterType != typeof(MonoBehaviour) &&
+                        parameters[0].ParameterType.IsAssignableFrom(type)) {
                         sdkDraw[type] = method;
                         break;
                     }
@@ -186,8 +186,8 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                for (var t = type; t != null && t != typeof(MonoBehaviour); t = t.BaseType) {
-                    var self = t.GetMethod("OnDrawGizmosSelected", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
+                for (var currentType = type; currentType != null && currentType != typeof(MonoBehaviour); currentType = currentType.BaseType) {
+                    var self = currentType.GetMethod("OnDrawGizmosSelected", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
                     if (self != null) {
                         selfDraw[type] = self;
                         break;
@@ -199,48 +199,48 @@ namespace VAP.Editor {
             }
         }
 
-        static void Draw(Component c) {
-            if (!(c is Behaviour b) || !b.isActiveAndEnabled) {
+        static void Draw(Component component) {
+            if (!(component is Behaviour behaviour) || !behaviour.isActiveAndEnabled) {
                 return;
             }
 
-            bool isStatic = sdkDraw.TryGetValue(c.GetType(), out var method);
-            if (!isStatic && !selfDraw.TryGetValue(c.GetType(), out method)) {
+            bool isStatic = sdkDraw.TryGetValue(component.GetType(), out var method);
+            if (!isStatic && !selfDraw.TryGetValue(component.GetType(), out method)) {
                 return;
             }
 
-            if (selectedOnly && !selectedCache.Contains(c) && (!showPinned || !pinnedCache.Contains(c))) {
+            if (selectedOnly && !selectedCache.Contains(component) && (!showPinned || !pinnedCache.Contains(component))) {
                 return;
             }
 
             try {
                 if (isStatic) {
-                    method.Invoke(null, new object[] { c, GizmoType.Selected | GizmoType.Active });
+                    method.Invoke(null, new object[] { component, GizmoType.Selected | GizmoType.Active });
                 } else {
                     var matrix = Gizmos.matrix;
                     var color = Gizmos.color;
-                    method.Invoke(c, null);
+                    method.Invoke(component, null);
                     Gizmos.matrix = matrix;
                     Gizmos.color = color;
                 }
-            } catch (Exception e) {
-                sdkDraw.Remove(c.GetType());
-                selfDraw.Remove(c.GetType());
-                Debug.LogWarning(Log + $"Couldn't draw the VRChat SDK gizmos for {c.GetType().Name}. " + (e.InnerException ?? e).Message);
+            } catch (Exception exception) {
+                sdkDraw.Remove(component.GetType());
+                selfDraw.Remove(component.GetType());
+                Debug.LogWarning(Log + $"Couldn't draw the VRChat SDK gizmos for {component.GetType().Name}. " + (exception.InnerException ?? exception).Message);
             }
         }
 
         [DrawGizmo(GizmoType.NotInSelectionHierarchy)]
-        static void DrawPhysBone(VRCPhysBone c, GizmoType type) => Draw(c);
+        static void DrawPhysBone(VRCPhysBone physBone, GizmoType type) => Draw(physBone);
 
         [DrawGizmo(GizmoType.NotInSelectionHierarchy)]
-        static void DrawCollider(VRCPhysBoneCollider c, GizmoType type) => Draw(c);
+        static void DrawCollider(VRCPhysBoneCollider collider, GizmoType type) => Draw(collider);
 
         [DrawGizmo(GizmoType.NotInSelectionHierarchy)]
-        static void DrawReceiver(VRCContactReceiver c, GizmoType type) => Draw(c);
+        static void DrawReceiver(VRCContactReceiver receiver, GizmoType type) => Draw(receiver);
 
         [DrawGizmo(GizmoType.NotInSelectionHierarchy)]
-        static void DrawSender(VRCContactSender c, GizmoType type) => Draw(c);
+        static void DrawSender(VRCContactSender sender, GizmoType type) => Draw(sender);
 
         static void SetAvatarColliders(bool on) {
             avatarColliders = on;
@@ -257,51 +257,51 @@ namespace VAP.Editor {
             var matrix = Handles.matrix;
             var color = Handles.color;
             Handles.color = AvatarColliderColor;
-            foreach (var d in descriptors) {
-                if (d == null || !d.isActiveAndEnabled) {
+            foreach (var descriptor in descriptors) {
+                if (descriptor == null || !descriptor.isActiveAndEnabled) {
                     continue;
                 }
 
-                DrawAvatarCollider(d.collider_head, false);
-                DrawAvatarCollider(d.collider_torso, false);
-                DrawAvatarCollider(d.collider_handL, false);
-                DrawAvatarCollider(d.collider_handR, false);
-                DrawAvatarCollider(d.collider_footL, false);
-                DrawAvatarCollider(d.collider_footR, false);
-                DrawAvatarCollider(d.collider_fingerIndexL, true);
-                DrawAvatarCollider(d.collider_fingerIndexR, true);
-                DrawAvatarCollider(d.collider_fingerMiddleL, true);
-                DrawAvatarCollider(d.collider_fingerMiddleR, true);
-                DrawAvatarCollider(d.collider_fingerRingL, true);
-                DrawAvatarCollider(d.collider_fingerRingR, true);
-                DrawAvatarCollider(d.collider_fingerLittleL, true);
-                DrawAvatarCollider(d.collider_fingerLittleR, true);
+                DrawAvatarCollider(descriptor.collider_head, false);
+                DrawAvatarCollider(descriptor.collider_torso, false);
+                DrawAvatarCollider(descriptor.collider_handL, false);
+                DrawAvatarCollider(descriptor.collider_handR, false);
+                DrawAvatarCollider(descriptor.collider_footL, false);
+                DrawAvatarCollider(descriptor.collider_footR, false);
+                DrawAvatarCollider(descriptor.collider_fingerIndexL, true);
+                DrawAvatarCollider(descriptor.collider_fingerIndexR, true);
+                DrawAvatarCollider(descriptor.collider_fingerMiddleL, true);
+                DrawAvatarCollider(descriptor.collider_fingerMiddleR, true);
+                DrawAvatarCollider(descriptor.collider_fingerRingL, true);
+                DrawAvatarCollider(descriptor.collider_fingerRingR, true);
+                DrawAvatarCollider(descriptor.collider_fingerLittleL, true);
+                DrawAvatarCollider(descriptor.collider_fingerLittleR, true);
             }
             Handles.matrix = matrix;
             Handles.color = color;
         }
 
-        static void DrawAvatarCollider(VRCAvatarDescriptor.ColliderConfig c, bool finger) {
-            var t = c.transform;
-            if (t == null || c.state.ToString() == "Disabled" || c.radius <= 0f) {
+        static void DrawAvatarCollider(VRCAvatarDescriptor.ColliderConfig config, bool finger) {
+            var transform = config.transform;
+            if (transform == null || config.state.ToString() == "Disabled" || config.radius <= 0f) {
                 return;
             }
 
             if (finger) {
-                var start = t.parent != null ? t.parent.position : t.position;
-                var dir = t.position - start;
-                if (c.height <= c.radius * 2f || dir.sqrMagnitude < 1e-10f) {
-                    Handles.matrix = Matrix4x4.TRS(t.position, Quaternion.identity, Vector3.one);
-                    WireCapsule(c.radius, 0f);
+                var start = transform.parent != null ? transform.parent.position : transform.position;
+                var dir = transform.position - start;
+                if (config.height <= config.radius * 2f || dir.sqrMagnitude < 1e-10f) {
+                    Handles.matrix = Matrix4x4.TRS(transform.position, Quaternion.identity, Vector3.one);
+                    WireCapsule(config.radius, 0f);
                     return;
                 }
                 dir.Normalize();
-                Handles.matrix = Matrix4x4.TRS(start + dir * (c.height * 0.5f), Quaternion.FromToRotation(Vector3.up, dir), Vector3.one);
-                WireCapsule(c.radius, c.height);
+                Handles.matrix = Matrix4x4.TRS(start + dir * (config.height * 0.5f), Quaternion.FromToRotation(Vector3.up, dir), Vector3.one);
+                WireCapsule(config.radius, config.height);
                 return;
             }
-            Handles.matrix = Matrix4x4.TRS(t.position + t.rotation * c.position, t.rotation * c.rotation, Vector3.one);
-            WireCapsule(c.radius, c.height);
+            Handles.matrix = Matrix4x4.TRS(transform.position + transform.rotation * config.position, transform.rotation * config.rotation, Vector3.one);
+            WireCapsule(config.radius, config.height);
         }
 
         static void WireCapsule(float radius, float height) {
@@ -326,53 +326,53 @@ namespace VAP.Editor {
             Handles.DrawWireArc(bottom, Vector3.right, Vector3.forward, 180f, radius);
         }
 
-        static string TypeLabel(Component c) =>
-            c is VRCPhysBone ? "PhysBone" : c is VRCPhysBoneCollider ? "Collider" : c is VRCContactReceiver ? "Receiver" : "Sender";
+        static string TypeLabel(Component component) =>
+            component is VRCPhysBone ? "PhysBone" : component is VRCPhysBoneCollider ? "Collider" : component is VRCContactReceiver ? "Receiver" : "Sender";
 
-        static bool IsPinned(Component c) => pinnedCache.Contains(c);
+        static bool IsPinned(Component component) => pinnedCache.Contains(component);
 
         static readonly Dictionary<Type, Texture2D> typeIcons = new Dictionary<Type, Texture2D>();
 
-        static Texture2D TypeIcon(Component c) {
-            var type = c.GetType();
+        static Texture2D TypeIcon(Component component) {
+            var type = component.GetType();
             if (typeIcons.TryGetValue(type, out var icon) && icon != null) {
                 return icon;
             }
 
-            icon = c is VRCPhysBone ? VAPIcons.Make(InBone)
-                : c is VRCPhysBoneCollider ? VAPIcons.Make(InCollider)
-                : c is VRCContactReceiver ? VAPIcons.Make(InReceiver)
+            icon = component is VRCPhysBone ? VAPIcons.Make(InBone)
+                : component is VRCPhysBoneCollider ? VAPIcons.Make(InCollider)
+                : component is VRCContactReceiver ? VAPIcons.Make(InReceiver)
                 : VAPIcons.Make(InSender);
             typeIcons[type] = icon;
             return icon;
         }
 
         static bool InBone(float px, float py) {
-            var p = new Vector2(px, py);
-            var a = new Vector2(10f, 10f);
-            var b = new Vector2(22f, 22f);
-            var d = (b - a).normalized;
-            var n = new Vector2(-d.y, d.x) * 3.2f;
+            var point = new Vector2(px, py);
+            var start = new Vector2(10f, 10f);
+            var end = new Vector2(22f, 22f);
+            var direction = (end - start).normalized;
+            var normal = new Vector2(-direction.y, direction.x) * 3.2f;
             const float knob = 3.8f;
-            return VAPIcons.Segment(p, a, b) <= 2.6f
-                || Vector2.Distance(p, a - d + n) <= knob || Vector2.Distance(p, a - d - n) <= knob
-                || Vector2.Distance(p, b + d + n) <= knob || Vector2.Distance(p, b + d - n) <= knob;
+            return VAPIcons.Segment(point, start, end) <= 2.6f
+                || Vector2.Distance(point, start - direction + normal) <= knob || Vector2.Distance(point, start - direction - normal) <= knob
+                || Vector2.Distance(point, end + direction + normal) <= knob || Vector2.Distance(point, end + direction - normal) <= knob;
         }
 
         static bool InContact(float px, float py, float ringX, float gapAngle, float fromX, float toX) {
-            const float w = 1.6f;
-            var p = new Vector2(px, py);
-            float r = Vector2.Distance(p, new Vector2(ringX, 16f));
+            const float lineWidth = 1.6f;
+            var point = new Vector2(px, py);
+            float radius = Vector2.Distance(point, new Vector2(ringX, 16f));
             float angle = Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(py - 16f, px - ringX) * Mathf.Rad2Deg, gapAngle));
-            if (Mathf.Abs(r - 11f) <= w && angle > 42f) {
+            if (Mathf.Abs(radius - 11f) <= lineWidth && angle > 42f) {
                 return true;
             }
 
             var tip = new Vector2(toX, 16f);
             float back = toX > fromX ? -5.5f : 5.5f;
-            return VAPIcons.Segment(p, new Vector2(fromX, 16f), tip) <= w
-                || VAPIcons.Segment(p, tip, new Vector2(toX + back, 10.5f)) <= w
-                || VAPIcons.Segment(p, tip, new Vector2(toX + back, 21.5f)) <= w;
+            return VAPIcons.Segment(point, new Vector2(fromX, 16f), tip) <= lineWidth
+                || VAPIcons.Segment(point, tip, new Vector2(toX + back, 10.5f)) <= lineWidth
+                || VAPIcons.Segment(point, tip, new Vector2(toX + back, 21.5f)) <= lineWidth;
         }
 
         static bool InSender(float px, float py) => InContact(px, py, 14f, 0f, 13f, 29f);
@@ -415,9 +415,9 @@ namespace VAP.Editor {
             GUI.color = pinned ? PinnedColor : UnpinnedColor;
             iconButton ??= GUI.skin.FindStyle("IconButton") ?? GUIStyle.none;
             if (GUI.Button(rect, headerPin, iconButton)) {
-                foreach (var t in targets) {
-                    if (t is Component c && IsPinned(c) == pinned) {
-                        TogglePin(c);
+                foreach (var asset in targets) {
+                    if (asset is Component component && IsPinned(component) == pinned) {
+                        TogglePin(component);
                     }
                 }
 
@@ -427,16 +427,16 @@ namespace VAP.Editor {
             return true;
         }
 
-        static void TogglePin(Component c) {
-            if (c == null) {
+        static void TogglePin(Component component) {
+            if (component == null) {
                 return;
             }
 
-            if (pinnedCache.Remove(c)) {
-                pins.Remove(Id(c));
+            if (pinnedCache.Remove(component)) {
+                pins.Remove(Id(component));
             } else {
-                pinnedCache.Add(c);
-                pins.Add(Id(c));
+                pinnedCache.Add(component);
+                pins.Add(Id(component));
             }
             AfterPinChange();
         }
@@ -461,9 +461,9 @@ namespace VAP.Editor {
             modeChanged?.Invoke();
         }
 
-        static void StyleIcon(VisualElement e, bool on) {
-            e.Query<Image>().ForEach(i => {
-                i.tintColor = on ? IconOn : IconOff;
+        static void StyleIcon(VisualElement element, bool on) {
+            element.Query<Image>().ForEach(image => {
+                image.tintColor = on ? IconOn : IconOff;
             });
         }
 
@@ -497,12 +497,12 @@ namespace VAP.Editor {
         };
 
         static bool InCursor(float px, float py) {
-            float x = px, y = 32f - py;
+            float horizontal = px, vertical = 32f - py;
             bool inside = false;
-            for (int i = 0, j = CursorShape.Length - 1; i < CursorShape.Length; j = i++) {
-                var a = CursorShape[i];
-                var b = CursorShape[j];
-                if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) {
+            for (int index = 0, inner = CursorShape.Length - 1; index < CursorShape.Length; inner = index++) {
+                var point = CursorShape[index];
+                var corner = CursorShape[inner];
+                if ((point.y > vertical) != (corner.y > vertical) && horizontal < (corner.x - point.x) * (vertical - point.y) / (corner.y - point.y) + point.x) {
                     inside = !inside;
                 }
             }
@@ -510,72 +510,72 @@ namespace VAP.Editor {
         }
 
         static bool InAvatar(float px, float py) {
-            var p = new Vector2(px, 32f - py);
-            const float w = 1.25f;
-            return (p - new Vector2(16f, 6.5f)).sqrMagnitude <= 3.6f * 3.6f
-                || VAPIcons.Segment(p, new Vector2(16f, 11f), new Vector2(16f, 20f)) <= w
-                || VAPIcons.Segment(p, new Vector2(16f, 13.5f), new Vector2(8.5f, 18f)) <= w
-                || VAPIcons.Segment(p, new Vector2(16f, 13.5f), new Vector2(23.5f, 18f)) <= w
-                || VAPIcons.Segment(p, new Vector2(16f, 20f), new Vector2(10f, 29.5f)) <= w
-                || VAPIcons.Segment(p, new Vector2(16f, 20f), new Vector2(22f, 29.5f)) <= w;
+            var point = new Vector2(px, 32f - py);
+            const float lineWidth = 1.25f;
+            return (point - new Vector2(16f, 6.5f)).sqrMagnitude <= 3.6f * 3.6f
+                || VAPIcons.Segment(point, new Vector2(16f, 11f), new Vector2(16f, 20f)) <= lineWidth
+                || VAPIcons.Segment(point, new Vector2(16f, 13.5f), new Vector2(8.5f, 18f)) <= lineWidth
+                || VAPIcons.Segment(point, new Vector2(16f, 13.5f), new Vector2(23.5f, 18f)) <= lineWidth
+                || VAPIcons.Segment(point, new Vector2(16f, 20f), new Vector2(10f, 29.5f)) <= lineWidth
+                || VAPIcons.Segment(point, new Vector2(16f, 20f), new Vector2(22f, 29.5f)) <= lineWidth;
         }
 
         static bool InCollider(float px, float py) {
-            const float w = 1.3f, a2 = 144f, b2 = 20f;
+            const float lineWidth = 1.3f, a2 = 144f, b2 = 20f;
             float dx = px - 16f, dy = py - 16f;
-            float r = Mathf.Sqrt(dx * dx + dy * dy);
-            if (Mathf.Abs(r - 12f) <= w) {
+            float radius = Mathf.Sqrt(dx * dx + dy * dy);
+            if (Mathf.Abs(radius - 12f) <= lineWidth) {
                 return true;
             }
 
-            if (r > 12f || Mathf.Abs(dx) <= w) {
-                return r <= 12f;
+            if (radius > 12f || Mathf.Abs(dx) <= lineWidth) {
+                return radius <= 12f;
             }
 
-            float e = Mathf.Sqrt(dx * dx / a2 + dy * dy / b2);
-            float g = Mathf.Sqrt(dx * dx / (a2 * a2) + dy * dy / (b2 * b2)) / Mathf.Max(e, 0.0001f);
-            return Mathf.Abs(e - 1f) / g <= w;
+            float ellipse = Mathf.Sqrt(dx * dx / a2 + dy * dy / b2);
+            float gradient = Mathf.Sqrt(dx * dx / (a2 * a2) + dy * dy / (b2 * b2)) / Mathf.Max(ellipse, 0.0001f);
+            return Mathf.Abs(ellipse - 1f) / gradient <= lineWidth;
         }
 
         static Func<float, float, bool> WithCollider(Func<float, float, bool> main, float shiftX, float shiftY) {
             const float bx = 23.5f, by = 8.5f, br = 8.5f;
             return (px, py) => {
-                float d = Mathf.Sqrt((px - bx) * (px - bx) + (py - by) * (py - by));
-                if (d <= br) {
-                    float s = br / 13.6f;
-                    return InCollider(16f + (px - bx) / s, 16f + (py - by) / s);
+                float distance = Mathf.Sqrt((px - bx) * (px - bx) + (py - by) * (py - by));
+                if (distance <= br) {
+                    float scale = br / 13.6f;
+                    return InCollider(16f + (px - bx) / scale, 16f + (py - by) / scale);
                 }
-                return d > br + 2f && main(px - shiftX, py - shiftY);
+                return distance > br + 2f && main(px - shiftX, py - shiftY);
             };
         }
 
         static bool InPin(float px, float py) {
-            const float c = 0.7071f;
+            const float diagonal = 0.7071f;
             float dx = px - 16f, dy = py - 16f;
-            float x = 16f + dx * c + dy * c;
-            float y = 16f - dx * c + dy * c;
-            if ((x - 16f) * (x - 16f) + (y - 23f) * (y - 23f) <= 6f * 6f) {
+            float horizontal = 16f + dx * diagonal + dy * diagonal;
+            float vertical = 16f - dx * diagonal + dy * diagonal;
+            if ((horizontal - 16f) * (horizontal - 16f) + (vertical - 23f) * (vertical - 23f) <= 6f * 6f) {
                 return true;
             }
 
-            if (x >= 12.5f && x <= 19.5f && y >= 14f && y <= 23f) {
+            if (horizontal >= 12.5f && horizontal <= 19.5f && vertical >= 14f && vertical <= 23f) {
                 return true;
             }
 
-            if (x >= 9f && x <= 23f && y >= 12f && y <= 15f) {
+            if (horizontal >= 9f && horizontal <= 23f && vertical >= 12f && vertical <= 15f) {
                 return true;
             }
 
-            return Mathf.Abs(x - 16f) <= 1f && y >= 2f && y <= 12f;
+            return Mathf.Abs(horizontal - 16f) <= 1f && vertical >= 2f && vertical <= 12f;
         }
 
         const string ToolbarId = "VAP/VRCGizmos/";
 
         static List<Component> Listed() {
-            targets.RemoveAll(c => c == null);
+            targets.RemoveAll(component => component == null);
             var items = new List<Component>(targets);
-            items.AddRange(pinnedCache.Where(c => c != null && !targets.Contains(c))
-                .OrderBy(c => Array.IndexOf(Types, c.GetType())).ThenBy(c => c.name));
+            items.AddRange(pinnedCache.Where(component => component != null && !targets.Contains(component))
+                .OrderBy(component => Array.IndexOf(Types, component.GetType())).ThenBy(component => component.name));
             return items;
         }
 
@@ -590,9 +590,9 @@ namespace VAP.Editor {
                     list.Add(new Label("Nothing selected or pinned") { style = { marginLeft = 4, marginTop = 2 } });
                 }
 
-                foreach (var c in items) {
-                    var component = c;
-                    bool isPinned = IsPinned(c);
+                foreach (var item in items) {
+                    var component = item;
+                    bool isPinned = IsPinned(item);
                     var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
                     var pin = IconButton(PinIcon(), "Pin", isPinned ? "Unpin" : "Pin", () => TogglePin(component),
                         isPinned ? Color.white : UnpinnedColor);
@@ -602,14 +602,14 @@ namespace VAP.Editor {
 
                     row.Add(pin);
                     row.Add(new Image {
-                        image = TypeIcon(c),
+                        image = TypeIcon(item),
                         scaleMode = ScaleMode.ScaleToFit,
                         tintColor = IconOn,
-                        tooltip = TypeLabel(c),
+                        tooltip = TypeLabel(item),
                         style = { width = 16, height = 16, marginLeft = 4, flexShrink = 0 },
                     });
-                    row.Add(new Label(c.name) {
-                        tooltip = $"{TypeLabel(c)}: {Path(c.transform)}",
+                    row.Add(new Label(item.name) {
+                        tooltip = $"{TypeLabel(item)}: {Path(item.transform)}",
                         style =
                         {
                             flexGrow = 1, height = 18, marginLeft = 4, marginTop = 0, marginBottom = 0,
@@ -620,7 +620,7 @@ namespace VAP.Editor {
                     list.Add(row);
                 }
                 var clear = new Button(ClearPins) { text = "Clear Pins", tooltip = "Unpin everything", style = { marginTop = 4, height = 20 } };
-                clear.SetEnabled(pinnedCache.Any(c => c != null));
+                clear.SetEnabled(pinnedCache.Any(component => component != null));
                 list.Add(clear);
             }
 
@@ -641,7 +641,7 @@ namespace VAP.Editor {
         class ListPopup : PopupWindowContent {
             public override Vector2 GetWindowSize() {
                 var items = Listed();
-                float label = items.Count == 0 ? 180f : items.Max(c => EditorStyles.label.CalcSize(new GUIContent(c.name)).x + 20f);
+                float label = items.Count == 0 ? 180f : items.Max(component => EditorStyles.label.CalcSize(new GUIContent(component.name)).x + 20f);
                 return new Vector2(Mathf.Clamp(label + 90f, 240f, 700f), Mathf.Clamp(items.Count, 1, 20) * 20f + 38f);
             }
 
@@ -675,9 +675,9 @@ namespace VAP.Editor {
                 }
                 EditorToolbarUtility.SetupChildrenAsButtonStrip(this);
                 RegisterCallback<AttachToPanelEvent>(_ => {
-                    for (var p = parent; p != null; p = p.parent) {
-                        if (p.ClassListContains("unity-overlay")) {
-                            p.Query<Label>(className: "overlay-header__title").ForEach(l => l.style.display = DisplayStyle.None);
+                    for (var element = parent; element != null; element = element.parent) {
+                        if (element.ClassListContains("unity-overlay")) {
+                            element.Query<Label>(className: "overlay-header__title").ForEach(label => label.style.display = DisplayStyle.None);
                             break;
                         }
                     }
@@ -692,7 +692,7 @@ namespace VAP.Editor {
                 this.get = get;
                 icon = image;
                 tooltip = tip;
-                this.RegisterValueChangedCallback(e => set(e.newValue));
+                this.RegisterValueChangedCallback(change => set(change.newValue));
                 RegisterCallback<AttachToPanelEvent>(_ => {
                     modeChanged += Refresh;
                     avatarCollidersChanged += Refresh;
@@ -743,20 +743,20 @@ namespace VAP.Editor {
                 };
                 arrow.Add(new Image { image = ArrowIcon(), scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore, style = { width = ArrowWidth, height = ArrowWidth } });
                 Add(arrow);
-                RegisterCallback<PointerDownEvent>(e => {
-                    if (e.button != 0 || e.localPosition.x < layout.width - ArrowWidth) {
+                RegisterCallback<PointerDownEvent>(pointerDown => {
+                    if (pointerDown.button != 0 || pointerDown.localPosition.x < layout.width - ArrowWidth) {
                         return;
                     }
 
-                    e.StopImmediatePropagation();
+                    pointerDown.StopImmediatePropagation();
 #if !UNITY_2023_2_OR_NEWER
                     e.PreventDefault();
 #endif
                     UnityEditor.PopupWindow.Show(worldBound, new ListPopup());
                 }, TrickleDown.TrickleDown);
-                RegisterCallback<MouseDownEvent>(e => {
-                    if (e.button == 0 && e.localMousePosition.x >= layout.width - ArrowWidth) {
-                        e.StopImmediatePropagation();
+                RegisterCallback<MouseDownEvent>(mouseDown => {
+                    if (mouseDown.button == 0 && mouseDown.localMousePosition.x >= layout.width - ArrowWidth) {
+                        mouseDown.StopImmediatePropagation();
                     }
                 }, TrickleDown.TrickleDown);
             }
@@ -764,7 +764,7 @@ namespace VAP.Editor {
             protected override void Refresh() {
                 base.Refresh();
                 if (!selectedOnly) {
-                    this.Query<Image>().ForEach(i => i.tintColor = new Color(IconOff.r, IconOff.g, IconOff.b, 0.4f));
+                    this.Query<Image>().ForEach(image => image.tintColor = new Color(IconOff.r, IconOff.g, IconOff.b, 0.4f));
                 }
             }
         }
@@ -772,8 +772,8 @@ namespace VAP.Editor {
         static Texture2D arrowIcon;
 
         static Texture2D ArrowIcon() => arrowIcon != null ? arrowIcon : arrowIcon = VAPIcons.Make((px, py) => {
-            float y = 32f - py;
-            return y >= 12f && y <= 20f && Mathf.Abs(px - 16f) <= 20f - y;
+            float vertical = 32f - py;
+            return vertical >= 12f && vertical <= 20f && Mathf.Abs(px - 16f) <= 20f - vertical;
         });
 
         [EditorToolbarElement(ToolbarId + "AvatarColliders", typeof(SceneView))]
