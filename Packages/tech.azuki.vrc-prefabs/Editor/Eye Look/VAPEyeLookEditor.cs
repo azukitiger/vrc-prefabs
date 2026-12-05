@@ -40,6 +40,7 @@ namespace VAP.Editor {
         VAPList fades, blinks;
         (string name, float min, float max)[] limits, rig;
         List<(string field, VisualElement row, FloatField min, FloatField max)> rangeFields;
+        readonly HashSet<FloatField> focusedRanges = new HashSet<FloatField>();
         HashSet<string> avatarShapes;
         string avatarShapesKey;
         Label[] previewAngles;
@@ -465,7 +466,10 @@ namespace VAP.Editor {
             var overrides = EyeLookBuild.RangeOverrides(eyeLook);
             var current = currentRig.Select(limit => {
                 int offset = Array.FindIndex(overrides, candidate => candidate.muscle == limit.name);
-                return offset >= 0 ? (limit.name, overrides[offset].min, overrides[offset].max) : limit;
+                if (offset < 0) {
+                    return limit;
+                }
+                return (limit.name, overrides[offset].min ?? limit.min, overrides[offset].max ?? limit.max);
             }).ToArray();
             string Text((string name, float min, float max)[] limit) => string.Join(",", limit.Select(candidate => $"{candidate.name}:{candidate.min:0.#}:{candidate.max:0.#}"));
             string key = string.Join("|", descriptor != null ? descriptor.GetInstanceID() : 0, human, Previewing, EditorApplication.isPlayingOrWillChangePlaymode, Text(currentRig));
@@ -530,6 +534,7 @@ namespace VAP.Editor {
             table.Add(header);
             table.Add(new VisualElement { style = { height = 1f, backgroundColor = VAPUI.Separator, marginBottom = 1f } });
             rangeFields = new List<(string field, VisualElement row, FloatField min, FloatField max)>();
+            focusedRanges.Clear();
             var names = rig.Length > 0 ? rig.Select(limit => limit.name).ToArray() : EyeLookBuild.Ranges.Select(limit => limit.muscle).ToArray();
             int count = previewing ? Mathf.Min(names.Length, preview.Length) : names.Length;
             if (previewing) {
@@ -547,6 +552,30 @@ namespace VAP.Editor {
                     VAPUI.Grow(floatField);
                     floatField.style.marginLeft = floatField.style.marginRight = 0f;
                     floatField.RegisterValueChangedCallback(change => SetRange(field, isMax, change.newValue));
+                    void ClearIfEmpty() {
+                        string text = floatField.text?.Trim() ?? "";
+                        if (text != "" && text != "-") {
+                            return;
+                        }
+                        var limit = RigRange(field);
+                        float rigValue = isMax ? limit.max : limit.min;
+                        floatField.SetValueWithoutNotify(rigValue);
+                        SetRange(field, isMax, rigValue);
+                    }
+                    floatField.RegisterCallback<KeyDownEvent>(keyDown => {
+                        if (keyDown.keyCode == KeyCode.Return || keyDown.keyCode == KeyCode.KeypadEnter) {
+                            ClearIfEmpty();
+                        }
+                    }, TrickleDown.TrickleDown);
+                    floatField.RegisterCallback<FocusInEvent>(focusIn => {
+                        focusedRanges.Add(floatField);
+                        floatField.style.opacity = 1f;
+                    });
+                    floatField.RegisterCallback<FocusOutEvent>(focusOut => {
+                        ClearIfEmpty();
+                        focusedRanges.Remove(floatField);
+                        UpdateRanges();
+                    }, TrickleDown.TrickleDown);
                     row[column].Clear();
                     row[column].Add(floatField);
                     return floatField;
@@ -583,15 +612,24 @@ namespace VAP.Editor {
             serializedObject.Update();
             foreach (var (field, row, min, max) in rangeFields) {
                 var prop = serializedObject.FindProperty(field);
-                bool set = prop.FindPropertyRelative(nameof(VAPEyeLook.EyeRange.overridden)).boolValue;
                 var limit = RigRange(field);
-                VAPUI.Set(min, set ? prop.FindPropertyRelative(nameof(VAPEyeLook.EyeRange.min)).floatValue : limit.min);
-                VAPUI.Set(max, set ? prop.FindPropertyRelative(nameof(VAPEyeLook.EyeRange.max)).floatValue : limit.max);
-                foreach (var floatField in new[] { min, max }) {
-                    floatField.style.opacity = set ? 1f : 0.6f;
-                    VAPUI.SetOverride(floatField, prop.prefabOverride);
+                bool anyOverride = false;
+                foreach (bool isMax in new[] { false, true }) {
+                    var floatField = isMax ? max : min;
+                    var value = prop.FindPropertyRelative(isMax ? nameof(VAPEyeLook.EyeRange.max) : nameof(VAPEyeLook.EyeRange.min));
+                    var flag = prop.FindPropertyRelative(isMax ? nameof(VAPEyeLook.EyeRange.maxOverridden) : nameof(VAPEyeLook.EyeRange.minOverridden));
+                    float rigValue = isMax ? limit.max : limit.min;
+                    VAPUI.Set(floatField, flag.boolValue ? value.floatValue : rigValue);
+                    if (flag.boolValue || focusedRanges.Contains(floatField)) {
+                        floatField.style.opacity = 1f;
+                    } else {
+                        floatField.style.opacity = 0.6f;
+                    }
+                    bool fieldOverride = value.prefabOverride || flag.prefabOverride;
+                    VAPUI.SetOverride(floatField, fieldOverride);
+                    anyOverride |= fieldOverride;
                 }
-                VAPUI.SetBar(row, prop.prefabOverride);
+                VAPUI.SetBar(row, anyOverride);
             }
         }
 
@@ -603,16 +641,13 @@ namespace VAP.Editor {
         void SetRange(string field, bool isMax, float value) {
             serializedObject.Update();
             var prop = serializedObject.FindProperty(field);
-            var set = prop.FindPropertyRelative(nameof(VAPEyeLook.EyeRange.overridden));
-            var min = prop.FindPropertyRelative(nameof(VAPEyeLook.EyeRange.min));
-            var max = prop.FindPropertyRelative(nameof(VAPEyeLook.EyeRange.max));
+            var flag = prop.FindPropertyRelative(isMax ? nameof(VAPEyeLook.EyeRange.maxOverridden) : nameof(VAPEyeLook.EyeRange.minOverridden));
+            var stored = prop.FindPropertyRelative(isMax ? nameof(VAPEyeLook.EyeRange.max) : nameof(VAPEyeLook.EyeRange.min));
             var limit = RigRange(field);
-            if (!set.boolValue) {
-                min.floatValue = limit.min;
-                max.floatValue = limit.max;
-            }
-            (isMax ? max : min).floatValue = isMax ? Mathf.Clamp(value, 0f, 180f) : Mathf.Clamp(value, -180f, 0f);
-            set.boolValue = !(Mathf.Approximately(min.floatValue, limit.min) && Mathf.Approximately(max.floatValue, limit.max));
+            float rigValue = isMax ? limit.max : limit.min;
+            float clamped = isMax ? Mathf.Clamp(value, 0f, 180f) : Mathf.Clamp(value, -180f, 0f);
+            flag.boolValue = !Mathf.Approximately(clamped, rigValue);
+            stored.floatValue = flag.boolValue ? clamped : rigValue;
             serializedObject.ApplyModifiedProperties();
             Refresh();
         }

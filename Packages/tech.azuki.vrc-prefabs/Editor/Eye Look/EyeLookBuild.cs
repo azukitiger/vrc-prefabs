@@ -417,13 +417,13 @@ namespace VAP.Editor {
             ("Right Eye Down-Up", nameof(VAPEyeLook.rightDownUp)),
         };
 
-        internal static (string muscle, float min, float max)[] RangeOverrides(VAPEyeLook eyeLook) {
+        internal static (string muscle, float? min, float? max)[] RangeOverrides(VAPEyeLook eyeLook) {
             var values = new[] { eyeLook.leftInOut, eyeLook.leftDownUp, eyeLook.rightInOut, eyeLook.rightDownUp };
-            return Ranges.Select((row, index) => (row.muscle, range: values[index])).Where(row => row.range != null && row.range.overridden)
-                .Select(row => (row.muscle, Mathf.Clamp(row.range.min, -180f, 0f), Mathf.Clamp(row.range.max, 0f, 180f))).ToArray();
+            return Ranges.Select((row, index) => (row.muscle, range: values[index])).Where(row => row.range != null && (row.range.minOverridden || row.range.maxOverridden))
+                .Select(row => (row.muscle, row.range.minOverridden ? Mathf.Clamp(row.range.min, -180f, 0f) : (float?)null, row.range.maxOverridden ? Mathf.Clamp(row.range.max, 0f, 180f) : (float?)null)).ToArray();
         }
 
-        static void ApplyLimits(GameObject avatarRoot, (string muscle, float min, float max)[] limits, Action<Object> saveAsset, Component component) {
+        static void ApplyLimits(GameObject avatarRoot, (string muscle, float? min, float? max)[] limits, Action<Object> saveAsset, Component component) {
             var root = avatarRoot.transform;
             var animator = avatarRoot.GetComponent<Animator>();
             if (animator == null || animator.avatar == null || !animator.avatar.isHuman) {
@@ -454,16 +454,20 @@ namespace VAP.Editor {
                         continue;
                     }
                     string name = HumanTrait.MuscleName[muscle];
+                    if (limit.useDefaultValues) {
+                        min[dof] = HumanTrait.GetMuscleDefaultMin(muscle);
+                        max[dof] = HumanTrait.GetMuscleDefaultMax(muscle);
+                    }
                     var match = limits.FirstOrDefault(candidate => candidate.muscle == name);
                     if (match.muscle == null) {
-                        if (limit.useDefaultValues) {
-                            min[dof] = HumanTrait.GetMuscleDefaultMin(muscle);
-                            max[dof] = HumanTrait.GetMuscleDefaultMax(muscle);
-                        }
                         continue;
                     }
-                    min[dof] = match.min;
-                    max[dof] = match.max;
+                    if (match.min.HasValue) {
+                        min[dof] = match.min.Value;
+                    }
+                    if (match.max.HasValue) {
+                        max[dof] = match.max.Value;
+                    }
                 }
                 limit.useDefaultValues = false;
                 limit.min = min;
@@ -481,8 +485,9 @@ namespace VAP.Editor {
             rebuilt.name = old.name + " (Eye Look)";
             saveAsset?.Invoke(rebuilt);
             animator.avatar = rebuilt;
+            string Side(float? value) => value.HasValue ? value.Value.ToString("0.#") : "the rig's value";
             Debug.Log(Log + "Set the rig's eye limits: " +
-                      string.Join(", ", limits.Select(limit => $"{limit.muscle} {limit.min:0.#} to {limit.max:0.#}")) + ".", component);
+                      string.Join(", ", limits.Select(limit => $"{limit.muscle} {Side(limit.min)} to {Side(limit.max)}")) + ".", component);
         }
 
         internal static List<(string path, Mesh mesh)> ShapeMeshes(GameObject root, IEnumerable<string> shapes) =>

@@ -1,3 +1,6 @@
+# Version 3.7.6
+- Fixed UI bug when changing Rotation Values VRC in Eye Look component.
+
 # Version 3.7.5
 - Create VAP Full Controllers as last child objects.
 - Unity 2022 fix for VRC Gizmos.
