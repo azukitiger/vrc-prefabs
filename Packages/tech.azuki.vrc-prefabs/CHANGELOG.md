@@ -1,3 +1,6 @@
+# Version 3.7.7
+- Fixed missing blendshapes for Brow movement.
+
 # Version 3.7.6
 - Fixed UI bug when changing Rotation Values VRC in Eye Look component.
 
