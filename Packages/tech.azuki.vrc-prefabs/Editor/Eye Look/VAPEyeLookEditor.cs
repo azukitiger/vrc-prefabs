@@ -15,7 +15,7 @@ namespace VAP.Editor {
         static readonly string Deg = ((char)176).ToString();
         static readonly List<string> DirectionNames = new List<string> { "Up & Down", "Whole" };
         static readonly List<string> SideNames = new List<string> { "Left Eye", "Right Eye", "Both Eyes" };
-        static readonly List<string> ModeNames = new List<string> { "Blend", "Blended Additive", "Linear Additive", "Eased Additive" };
+        static readonly List<string> ModeNames = new List<string> { "Blend", "Blended Additive" };
         static readonly List<string> PupilModeNames = new List<string> { "Linear Additive", "Eased Additive" };
         const float AngleWidth = 38f;
         static readonly float[] RangeColumns = { 0.4f, 0.3f, 0.3f };
@@ -839,7 +839,7 @@ namespace VAP.Editor {
             row.Root.Add(footer);
             row.Make = index => ThresholdLine(row, index, array, output, label);
             row.Output = output;
-            row.Min = mode => array == BlinksName && mode >= (int)VAPEyeLook.ForceBlinkMode.LinearAdditive ? -1f : min;
+            row.Min = mode => min;
             return row;
         }
 

@@ -20,8 +20,6 @@ namespace VAP {
         public enum ForceBlinkMode {
             Blend,
             Additive,
-            LinearAdditive,
-            EasedAdditive,
         }
 
         public enum PupilBehaviorMode {
@@ -106,6 +104,9 @@ namespace VAP {
             }
 
             public void OnAfterDeserialize() {
+                if (mode != ForceBlinkMode.Blend && mode != ForceBlinkMode.Additive) {
+                    mode = ForceBlinkMode.Blend;
+                }
                 if (migrated) {
                     return;
                 }

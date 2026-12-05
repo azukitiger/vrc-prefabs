@@ -461,8 +461,8 @@ List parameters in **Blink Behavior** to force shut the eyelids for VRC simulate
 |-|-|
 | Parameter | Any parameter name. The search button lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar |
 | Left Eye, Right Eye or Both Eyes | Which eyelids it shuts |
-| Mode | **Blend** (the default) uses the entry's own blink. **Blended Additive** adds it to the entry above, so two touches at 0.3 shut the eyelid to 0.6, capped at fully shut. **Linear Additive** entries are added on top of the **Blend** and **Blended Additive** result, capped at fully shut. **Eased Additive** entries are added after that and fade out within their own largest **Blink** of fully shut, or of normally open for a negative **Blink**, so the eyelid glides to the edge instead of stopping at it |
-| Thresholds | Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between them. **Linear Additive** and **Eased Additive** also take a negative **Blink** down to -1, which opens the eyelid back toward normally open but never past it. New entries start with 0 to 0 and 1 to 1 |
+| Mode | **Blend** (the default) uses the entry's own blink. **Blended Additive** adds it to the entry above, so two touches at 0.3 shut the eyelid to 0.6, capped at fully shut |
+| Thresholds | Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between them. New entries start with 0 to 0 and 1 to 1 |
 
 #### Dilation Range
 
