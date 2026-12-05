@@ -730,189 +730,64 @@ namespace VAP.Editor {
 
             static float Inverted(float lid) => Mathf.Clamp01(1f - lid / Open);
 
-            static bool Chained(VAPEyeLook.ForceBlink blink) => blink.mode == VAPEyeLook.ForceBlinkMode.Blend || blink.mode == VAPEyeLook.ForceBlinkMode.Additive;
-
-            List<VAPEyeLook.ForceBlink> Extras(bool left) => forceBlinks.Where(blink => (left ? blink.useLeft : blink.useRight) && !Chained(blink)).ToList();
-
-            static string Proxy(bool left, string stage) => "VAP/EyeLook/ForceBlink" + (left ? "Left" : "Right") + stage;
-
-            List<VAPEyeLook.ForceBlink> Stage(bool left, VAPEyeLook.ForceBlinkMode mode) => Extras(left).Where(blink => blink.mode == mode && blink.thresholds.Count > 0).ToList();
-
-            bool LinearParameter(bool left) {
-                var linear = Stage(left, VAPEyeLook.ForceBlinkMode.LinearAdditive);
-                return linear.Count > 0 && (Stage(left, VAPEyeLook.ForceBlinkMode.EasedAdditive).Count > 0 || linear.Any(blink => blink.thresholds.Any(threshold => threshold.blink < 0f)));
-            }
-
-            bool NeedsChain(bool left) => Stage(left, VAPEyeLook.ForceBlinkMode.EasedAdditive).Count > 0 && Stage(left, VAPEyeLook.ForceBlinkMode.LinearAdditive).Count == 0
-                && BlinkGroups(left).Any(group => group.entries.Count > 1);
-
             List<(List<VAPEyeLook.ForceBlink> entries, string proxy)> BlinkGroups(bool left) {
                 var groups = new List<List<VAPEyeLook.ForceBlink>>();
-                foreach (var blink in forceBlinks.Where(entry => (left ? entry.useLeft : entry.useRight) && Chained(entry))) {
+                foreach (var blink in forceBlinks.Where(entry => left ? entry.useLeft : entry.useRight)) {
                     if (blink.mode == VAPEyeLook.ForceBlinkMode.Additive && groups.Count > 0) {
                         groups[groups.Count - 1].Add(blink);
                     } else {
                         groups.Add(new List<VAPEyeLook.ForceBlink> { blink });
                     }
                 }
-                bool opens = Extras(left).Any(blink => blink.thresholds.Any(threshold => threshold.blink < 0f));
-                float Max(VAPEyeLook.ForceBlink blink) => blink.thresholds.Count == 0 ? 0f : blink.thresholds.Max(threshold => Mathf.Clamp01(threshold.blink));
                 string sideName = left ? "Left" : "Right";
-                return groups.Select((list, index) => (list, list.Count > 1 && (index < groups.Count - 1 || opens && list.Sum(Max) > 1f)
-                    ? "VAP/EyeLook/ForceBlink" + sideName + index : null)).ToList();
+                return groups.Select((list, index) => (list, list.Count > 1 && index < groups.Count - 1 ? "VAP/EyeLook/ForceBlink" + sideName + index : null)).ToList();
             }
 
-            AnimationClip BlinkAmount(float amount, bool left, string proxy = null) {
+            AnimationClip BlinkAmount(float amount, bool left) {
                 float lid = Mathf.Lerp(Open, Closed, amount);
                 var values = new List<(string, float)> { (left ? names.oLidL : names.oLidR, lid) };
                 string blink = left ? names.blinkL : names.blinkR;
                 if (blink != null) {
                     values.Add((blink, Inverted(lid)));
                 }
-                if (proxy != null) {
-                    values.Add((proxy, amount));
-                }
                 return Aap(values.ToArray());
             }
 
-            AnimationClip LidDelta(float amount, bool left, string proxy = null) {
+            AnimationClip LidDelta(float amount, bool left) {
                 float dilation = (Closed - Open) * amount;
                 var values = new List<(string, float)> { (left ? names.oLidL : names.oLidR, dilation) };
                 string blink = left ? names.blinkL : names.blinkR;
                 if (blink != null) {
                     values.Add((blink, -dilation / Open));
                 }
-                if (proxy != null) {
-                    values.Add((proxy, amount));
-                }
                 return Aap(values.ToArray());
-            }
-
-            static float EaseRange(VAPEyeLook.ForceBlink blink, bool shut) =>
-                Mathf.Max(0.01f, blink.thresholds.Select(threshold => shut ? Mathf.Clamp(threshold.blink, 0f, 1f) : -Mathf.Clamp(threshold.blink, -1f, 0f)).DefaultIfEmpty(0f).Max());
-
-            static float Eased(VAPEyeLook.ForceBlink blink, float amount, float chain) {
-                if (amount == 0f) {
-                    return 0f;
-                }
-                float range = EaseRange(blink, amount > 0f);
-                float diagonal = Mathf.Clamp01(chain);
-                return PupilDilationBuild.Settled(diagonal, amount, range) - diagonal;
-            }
-
-            static List<float> EaseKnots(VAPEyeLook.ForceBlink blink, float amount) =>
-                PupilDilationBuild.Knots(amount, EaseRange(blink, amount > 0f)).ToList();
-
-            Motion BakedHead(string name, VAPEyeLook.ForceBlink blink, Motion off, bool offIsZero, Func<float, Motion> amount, List<float> knots) {
-                var ts = blink.thresholds.OrderBy(threshold => threshold.value).Select(threshold => (value: threshold.value, blink: Mathf.Clamp01(threshold.blink))).ToList();
-                var children = new List<(float, Motion)>();
-                for (int index = 0; index < ts.Count; index++) {
-                    children.Add((ts[index].value, ts[index].blink <= 0f ? off : amount(ts[index].blink)));
-                    if (index + 1 == ts.Count || ts[index + 1].value <= ts[index].value) {
-                        continue;
-                    }
-                    if ((ts[index].blink <= 0f || ts[index + 1].blink <= 0f) && !offIsZero) {
-                        continue;
-                    }
-                    float start = ts[index].blink, end = ts[index + 1].blink;
-                    var between = knots.Where(knot => knot > Mathf.Min(start, end) + 1e-4f && knot < Mathf.Max(start, end) - 1e-4f);
-                    foreach (var knot in start < end ? between.OrderBy(candidate => candidate) : between.OrderByDescending(candidate => candidate)) {
-                        children.Add((Mathf.Lerp(ts[index].value, ts[index + 1].value, (knot - start) / (end - start)), amount(knot)));
-                    }
-                }
-                return Line(name + " " + blink.parameter, blink.parameter, children.ToArray());
             }
 
             Motion EntryTree(string name, VAPEyeLook.ForceBlink entry, Func<float, Motion> blink) =>
                 Line(name + " " + entry.parameter, entry.parameter, entry.thresholds.OrderBy(threshold => threshold.value).Select(threshold => (threshold.value, blink(Mathf.Clamp01(threshold.blink)))).ToArray());
 
-            Motion Chain(string name, string input, bool left, Func<float, Motion> amount, Func<float, Motion> delta, List<float> knots = null) {
+            Motion ForceBlinkTree(string name, string input, bool left) {
                 var groups = BlinkGroups(left);
                 if (groups.Count == 0) {
-                    return Line(name, input, (0f, amount(0f)), (1f, amount(1f)));
+                    return Line(name, input, (0f, BlinkAmount(0f, left)), (1f, BlinkAmount(1f, left)));
                 }
-                Motion next = amount(0f);
+                Motion next = BlinkAmount(0f, left);
                 for (int groupIndex = groups.Count - 1; groupIndex >= 0; groupIndex--) {
                     var (group, proxy) = groups[groupIndex];
                     var off = next;
-                    bool offIsZero = groupIndex == groups.Count - 1;
-                    Motion Head() {
-                        if (knots != null) {
-                            return BakedHead(name, group[0], off, offIsZero, amount, knots);
-                        } else {
-                            return EntryTree(name, group[0], blinkAmount => blinkAmount <= 0f ? off : amount(blinkAmount));
-                        }
-                    }
+                    var head = EntryTree(name, group[0], blinkAmount => blinkAmount <= 0f ? off : BlinkAmount(blinkAmount, left));
                     if (group.Count == 1) {
-                        next = Head();
+                        next = head;
                     } else if (proxy == null) {
                         next = Direct(name + " " + group[0].parameter + " Additive",
-                            new[] { Head() }.Concat(group.Skip(1).Select(blink => EntryTree(name, blink, delta))).ToArray());
+                            new[] { head }.Concat(group.Skip(1).Select(blink => EntryTree(name, blink, blinkAmount => blinkAmount <= 0f ? null : LidDelta(blinkAmount, left)))).ToArray());
                     } else {
                         var sum = Direct(name + " " + group[0].parameter + " Sum", group.Select(blink => EntryTree(name, blink, blinkAmount => Aap((proxy, blinkAmount)))).ToArray());
                         next = Direct(name + " " + group[0].parameter + " Additive", sum,
-                            Line(name + " " + group[0].parameter + " Capped", proxy, (0f, off), (1f, amount(1f))));
+                            Line(name + " " + group[0].parameter + " Capped", proxy, (0f, off), (1f, BlinkAmount(1f, left))));
                     }
                 }
                 return next;
-            }
-
-            Motion ForceBlinkTree(string name, string input, bool left) {
-                var linear = Stage(left, VAPEyeLook.ForceBlinkMode.LinearAdditive);
-                var eased = Stage(left, VAPEyeLook.ForceBlinkMode.EasedAdditive);
-                if (linear.Count == 0 && eased.Count == 0) {
-                    return Chain(name, input, left, amount => BlinkAmount(amount, left), amount => amount <= 0f ? null : LidDelta(amount, left));
-                }
-                var groups = BlinkGroups(left);
-                string lin = LinearParameter(left) ? Proxy(left, "Linear") : null;
-                string ease = eased.Count > 1 ? Proxy(left, "Eased") : null;
-                string chain = NeedsChain(left) ? Proxy(left, "Chain") : null;
-
-                AnimationClip Out(float value) {
-                    if (ease == null) {
-                        return BlinkAmount(value, left, chain);
-                    } else if (chain != null) {
-                        return Aap((ease, value), (chain, value));
-                    } else {
-                        return Aap((ease, value));
-                    }
-                }
-                AnimationClip OutDelta(float value, bool chained = false) {
-                    string proxy = chained ? chain : null;
-                    if (ease == null) {
-                        return LidDelta(value, left, proxy);
-                    } else if (proxy != null) {
-                        return Aap((ease, value), (proxy, value));
-                    } else {
-                        return Aap((ease, value));
-                    }
-                }
-                Motion Entry(VAPEyeLook.ForceBlink blink, Func<float, Motion> child) =>
-                    Line(name + " " + blink.parameter, blink.parameter, blink.thresholds.OrderBy(threshold => threshold.value).Select(threshold => (threshold.value, child(Mathf.Clamp(threshold.blink, -1f, 1f)))).ToArray());
-                Motion StageEntry(VAPEyeLook.ForceBlink blink, string read, float at) => Entry(blink, start => read == null || start == 0f
-                    ? (Motion)OutDelta(Eased(blink, start, at))
-                    : Line(name + " " + blink.parameter + " " + start, read, EaseKnots(blink, start).Select(knot => (knot, (Motion)OutDelta(Eased(blink, start, knot)))).ToArray()));
-
-                var children = new List<Motion>();
-                if (lin == null && eased.Count == 0) {
-                    children.Add(Chain(name, input, left, amount => BlinkAmount(amount, left), amount => amount <= 0f ? null : LidDelta(amount, left)));
-                    children.AddRange(linear.Select(blink => Entry(blink, start => LidDelta(start, left))));
-                } else if (lin != null) {
-                    children.Add(Chain(name, input, left, amount => Aap((lin, amount)), amount => amount <= 0f ? null : Aap((lin, amount))));
-                    children.AddRange(linear.Select(blink => Entry(blink, start => Aap((lin, start)))));
-                    children.Add(Line(name + " Linear", lin, (0f, Out(0f)), (1f, Out(1f))));
-                    children.AddRange(eased.Select(blink => StageEntry(blink, lin, 0f)));
-                } else if (groups.Count == 0 || chain != null) {
-                    children.Add(Chain(name, input, left, Out, amount => amount <= 0f ? null : OutDelta(amount, true)));
-                    children.AddRange(eased.Select(blink => StageEntry(blink, chain ?? input, 0f)));
-                } else {
-                    var knots = eased.SelectMany(blink => blink.thresholds.SelectMany(threshold => EaseKnots(blink, Mathf.Clamp(threshold.blink, -1f, 1f)))).Distinct().OrderBy(knot => knot).ToList();
-                    children.Add(Chain(name, input, left, amount => Direct(name + " At " + amount, new Motion[] { Out(amount) }.Concat(eased.Select(blink => StageEntry(blink, null, amount))).ToArray()), null, knots));
-                }
-                if (ease != null) {
-                    children.Add(Line(name + " Eased", ease, (0f, BlinkAmount(0f, left)), (1f, BlinkAmount(1f, left))));
-                }
-                return Direct(name + " Combined", children.ToArray());
             }
 
             AnimatorControllerLayer BlinkLayer() {
@@ -1020,9 +895,6 @@ namespace VAP.Editor {
                 if (fx) {
                     list.AddRange(forceBlinks.Select(blink => F(blink.parameter)));
                     list.AddRange(new[] { true, false }.SelectMany(BlinkGroups).Where(group => group.proxy != null).Select(group => F(group.proxy)));
-                    list.AddRange(new[] { true, false }.Where(NeedsChain).Select(left => F(Proxy(left, "Chain"))));
-                    list.AddRange(new[] { true, false }.Where(LinearParameter).Select(left => F(Proxy(left, "Linear"))));
-                    list.AddRange(new[] { true, false }.Where(left => Stage(left, VAPEyeLook.ForceBlinkMode.EasedAdditive).Count > 1).Select(left => F(Proxy(left, "Eased"))));
                 }
                 if (fx && names.blinkL != null) {
                     list.Add(F(names.blinkL));
