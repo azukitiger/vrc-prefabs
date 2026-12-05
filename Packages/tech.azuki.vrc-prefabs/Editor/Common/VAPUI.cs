@@ -613,7 +613,10 @@ namespace VAP.Editor {
         Label disabledLabel;
         VisualElement descriptionLine;
         bool allowed = true;
+        bool flushBody;
         Color? background;
+        const float BodyMargin = 6f;
+        const float BodyPadding = 4f;
 
         internal VisualElement Root { get; }
         internal VisualElement Body => foldout.contentContainer;
@@ -629,9 +632,9 @@ namespace VAP.Editor {
             Root = new VisualElement();
             foldout = new Foldout { text = text, value = collapsible && IsOpen() };
             VAPFoldout.StyleBox(Root, foldout.contentContainer, true);
-            foldout.contentContainer.style.marginLeft = 6f;
-            foldout.contentContainer.style.paddingLeft = 4f;
-            foldout.contentContainer.style.paddingRight = 4f;
+            foldout.contentContainer.style.marginLeft = BodyMargin;
+            foldout.contentContainer.style.paddingLeft = BodyPadding;
+            foldout.contentContainer.style.paddingRight = BodyPadding;
             foldout.contentContainer.style.paddingBottom = 4f;
             var toggle = foldout.Q<Toggle>();
             toggle.style.height = 26f;
@@ -693,10 +696,26 @@ namespace VAP.Editor {
                     descriptionLine = new VisualElement { style = { height = 1f, flexShrink = 0f, backgroundColor = VAPUI.Separator, marginTop = 2f, marginBottom = 4f } };
                     Body.Insert(0, description);
                     Body.Insert(1, descriptionLine);
+                    IndentDescription();
                 }
                 description.text = value ?? "";
                 description.style.display = descriptionLine.style.display = string.IsNullOrEmpty(value) ? DisplayStyle.None : DisplayStyle.Flex;
             }
+        }
+
+        internal void FlushBody() {
+            flushBody = true;
+            Body.style.marginLeft = 0f;
+            Body.style.paddingLeft = 0f;
+            IndentDescription();
+        }
+
+        void IndentDescription() {
+            if (!flushBody || description == null) {
+                return;
+            }
+            description.style.marginLeft = BodyMargin + BodyPadding;
+            descriptionLine.style.marginLeft = BodyMargin + BodyPadding;
         }
 
         internal void AddRight(VisualElement element) {

@@ -171,8 +171,7 @@ namespace VAP.Editor {
             this.wrapped = wrapped;
             var (left, _, _) = info();
             box = new VAPBox(key + wrapped.GetInstanceID(), left, false) { Description = description };
-            box.Body.style.marginLeft = 0f;
-            box.Body.style.paddingLeft = 0f;
+            box.FlushBody();
             void Refresh() {
                 if (this.wrapped == null) {
                     return;
