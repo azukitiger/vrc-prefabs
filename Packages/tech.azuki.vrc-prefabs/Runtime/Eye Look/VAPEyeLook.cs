@@ -139,15 +139,34 @@ namespace VAP {
         [NotKeyable] public string rotateOutRight = "";
 
         [Serializable]
-        public class EyeRange {
+        public class EyeRange : ISerializationCallbackReceiver {
             [NotKeyable]
+            [HideInInspector]
             public bool overridden;
+
+            [NotKeyable]
+            public bool minOverridden;
+
+            [NotKeyable]
+            public bool maxOverridden;
 
             [NotKeyable]
             public float min;
 
             [NotKeyable]
             public float max;
+
+            public void OnBeforeSerialize() {
+            }
+
+            public void OnAfterDeserialize() {
+                if (!overridden) {
+                    return;
+                }
+                minOverridden = true;
+                maxOverridden = true;
+                overridden = false;
+            }
         }
 
         [NotKeyable] public EyeRange leftInOut = new EyeRange();
