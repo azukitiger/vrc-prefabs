@@ -334,6 +334,10 @@ namespace VAP.Editor {
         }
 
         void BuildShapes(VisualElement body) {
+            if (shapeScroll != null) {
+                scroll = shapeScroll.scrollOffset;
+            }
+            restoreScroll = scroll != Vector2.zero;
             shapeSearch = VAPUI.Search(value => {
                 string before = search;
                 search = value;
@@ -374,6 +378,18 @@ namespace VAP.Editor {
         }
 
         bool reveal;
+        bool restoreScroll;
+
+        void RestoreScroll() {
+            restoreScroll = false;
+            var offset = scroll;
+            var list = shapeScroll;
+            int tries = 0;
+            list.schedule.Execute(() => {
+                list.scrollOffset = offset;
+                tries++;
+            }).Every(16).Until(() => tries > 30 || tries > 0 && Mathf.Abs(list.scrollOffset.y - offset.y) < 0.5f);
+        }
 
         void RevealSelected() => reveal = true;
 
@@ -439,6 +455,9 @@ namespace VAP.Editor {
                 } else {
                     row.style.backgroundColor = Color.clear;
                 }
+            }
+            if (restoreScroll && !reveal) {
+                RestoreScroll();
             }
             if (reveal) {
                 reveal = false;
