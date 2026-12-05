@@ -40,6 +40,7 @@ namespace VAP.Editor {
             var path = MenuPath();
             if (path != null) {
                 path.style.marginBottom = 2f;
+                path.style.marginLeft = path.style.marginRight = 3f;
                 box.Body.Add(path);
             }
             var body = new VisualElement();

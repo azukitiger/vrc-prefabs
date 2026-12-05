@@ -62,7 +62,10 @@ namespace VAP.Editor {
 
         internal static VisualElement PathField(Func<SerializedObject> so, string path, Func<string> defaultPath, bool allowRoot) {
             var field = new TextField("Menu Path");
-            field.AddToClassList(TextField.alignedFieldUssClassName);
+            field.style.marginLeft = field.style.marginRight = 0f;
+            field.labelElement.style.minWidth = 0f;
+            field.labelElement.style.width = StyleKeyword.Auto;
+            field.labelElement.style.marginRight = 4f;
             string folder = "";
             bool locked = false;
             var update = VAPUI.Placeholder(field, () => locked ? "No common folder" : folder);
