@@ -106,42 +106,41 @@ namespace VAP.Editor {
                 return false;
             }
 
-            using var so = new SerializedObject(component);
-            return so.FindProperty("content")?.managedReferenceFullTypename?.EndsWith(".Toggle") == true;
+            using var serializedObject = new SerializedObject(component);
+            return VRCFuryWrap.Content(serializedObject)?.managedReferenceFullTypename?.EndsWith(".Toggle") == true;
         }
 
         internal static void SwapControllers(Component component, Func<AnimatorController, AnimatorController> swap) {
-            using var so = new SerializedObject(component);
-            var it = so.GetIterator();
+            using var serializedObject = new SerializedObject(component);
+            var iterator = serializedObject.GetIterator();
             bool enter = true;
             var ids = new List<string>();
-            while (it.Next(enter)) {
-                enter = !(it.isArray && it.propertyType == SerializedPropertyType.Generic && ExpressionsBuild.PlainTypes.Contains(it.arrayElementType))
-                        && it.propertyType != SerializedPropertyType.String;
-                if (it.propertyType != SerializedPropertyType.ObjectReference || !(it.objectReferenceValue is AnimatorController controller)
+            while (iterator.Next(enter)) {
+                enter = !(iterator.isArray && iterator.propertyType == SerializedPropertyType.Generic && ExpressionsBuild.PlainTypes.Contains(iterator.arrayElementType))
+                        && iterator.propertyType != SerializedPropertyType.String;
+                if (iterator.propertyType != SerializedPropertyType.ObjectReference || !(iterator.objectReferenceValue is AnimatorController controller)
                     || !(swap(controller) is AnimatorController copy)) {
                     continue;
                 }
 
-                it.objectReferenceValue = copy;
-                if (it.name == "objRef") {
-                    ids.Add(it.propertyPath.Substring(0, it.propertyPath.Length - "objRef".Length) + "id");
+                iterator.objectReferenceValue = copy;
+                if (iterator.name == "objRef") {
+                    ids.Add(iterator.propertyPath.Substring(0, iterator.propertyPath.Length - "objRef".Length) + "id");
                 }
             }
-            if (so.hasModifiedProperties || ids.Count > 0) {
+            if (serializedObject.hasModifiedProperties || ids.Count > 0) {
                 foreach (string path in ids) {
-                    var id = so.FindProperty(path);
+                    var id = serializedObject.FindProperty(path);
                     if (id != null && id.propertyType == SerializedPropertyType.String) {
                         id.stringValue = "";
                     }
                 }
-                so.ApplyModifiedPropertiesWithoutUndo();
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
             }
         }
 
         internal static AnimationClip Combine(AnimationClip animation, List<(AnimationClip clip, VAPAnimationCombiner.Mode mode)> adds) {
-            var clip = Object.Instantiate(animation);
-            clip.name = animation.name;
+            var clip = ControllerCopy.CopyKeepingName(animation);
             float length = animation.length;
             foreach (var (add, mode) in adds) {
                 if (mode == VAPAnimationCombiner.Mode.Replace) {
@@ -188,8 +187,7 @@ namespace VAP.Editor {
                 return clip;
             }
 
-            var copy = Object.Instantiate(clip);
-            copy.name = clip.name;
+            var copy = ControllerCopy.CopyKeepingName(clip);
             copy.ClearCurves();
             AnimationUtility.SetEditorCurves(copy, floats.Select((binding, index) => Moved(binding, fixedFloats[index])).ToArray(),
                 floats.Select(binding => AnimationUtility.GetEditorCurve(clip, binding)).ToArray());
@@ -278,8 +276,8 @@ namespace VAP.Editor {
                     return false;
                 }
 
-                if (component is SkinnedMeshRenderer smr && binding.propertyName.StartsWith("blendShape.")) {
-                    return smr.sharedMesh != null && smr.sharedMesh.GetBlendShapeIndex(binding.propertyName.Substring("blendShape.".Length)) >= 0;
+                if (component is SkinnedMeshRenderer skinnedMeshRenderer && binding.propertyName.StartsWith("blendShape.")) {
+                    return skinnedMeshRenderer.sharedMesh != null && skinnedMeshRenderer.sharedMesh.GetBlendShapeIndex(binding.propertyName.Substring("blendShape.".Length)) >= 0;
                 }
 
                 return true;
@@ -421,8 +419,8 @@ namespace VAP.Editor {
                 .BeforePlugin("nadena.dev.modular-avatar")
                 .AfterPlugin("tech.azuki.vrc-prefabs.contact-smoothing")
                 .BeforePlugin("tech.azuki.vrc-prefabs.expressions")
-                .Run("Combine animations", ctx =>
-                    AnimationCombinerBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
+                .Run("Combine animations", context =>
+                    AnimationCombinerBuild.Process(context.AvatarRootObject, context.AssetSaver.SaveAsset));
         }
     }
 #endif

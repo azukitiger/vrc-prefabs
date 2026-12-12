@@ -211,8 +211,8 @@ namespace VAP.Editor {
             var source = PrefabUtility.GetCorrespondingObjectFromSource(serializedObject.targetObject);
             List<(string key, List<Object> clips)> sourceEntries = null;
             if (source != null) {
-                using var sourceSO = new SerializedObject(source);
-                sourceEntries = Read(sourceSO.FindProperty(property));
+                using var sourceObject = new SerializedObject(source);
+                sourceEntries = Read(sourceObject.FindProperty(property));
             }
             bool sourceHas = sourceEntries != null && sourceEntries.Exists(entry => entry.key == key);
             var entries = Entries;
@@ -232,7 +232,7 @@ namespace VAP.Editor {
             serializedObject.Update();
             entries = Entries;
             if (sourceEntries != null && entries.prefabOverride && Equal(Read(entries), sourceEntries)) {
-                PrefabUtility.RevertPropertyOverride(entries, InteractionMode.UserAction);
+                WrappedToggles.KeepHidden(new[] { entries }, () => PrefabUtility.RevertPropertyOverride(entries, InteractionMode.UserAction));
                 serializedObject.Update();
             }
         }
@@ -307,8 +307,8 @@ namespace VAP.Editor {
             var current = ReadClips(clips);
             var source = PrefabUtility.GetCorrespondingObjectFromSource(serializedObject.targetObject);
             if (source != null) {
-                using var sourceSO = new SerializedObject(source);
-                var entry = sourceSO.FindProperty(property);
+                using var sourceObject = new SerializedObject(source);
+                var entry = sourceObject.FindProperty(property);
                 for (int index = 0; entry != null && index < entry.arraySize; index++) {
                     var property = entry.GetArrayElementAtIndex(index);
                     if (property.FindPropertyRelative(nameof(VAPPlayAudioClips.Entry.key)).stringValue == key) {

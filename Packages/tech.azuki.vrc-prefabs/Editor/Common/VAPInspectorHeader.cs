@@ -46,22 +46,7 @@ namespace VAP.Editor {
             }
 
             bool added = Added(root);
-            var bar = editorElement.hierarchy.Children().FirstOrDefault(element => element.name == "vap-added-bar");
-            if (bar == null) {
-                if (!added) {
-                    return;
-                }
-
-                bar = new VisualElement { name = "vap-added-bar", pickingMode = PickingMode.Ignore };
-                bar.style.position = Position.Absolute;
-                bar.style.left = 0f;
-                bar.style.top = 0f;
-                bar.style.bottom = 0f;
-                bar.style.width = 2f;
-                bar.style.backgroundColor = VRCFuryWrap.OverrideColor;
-                editorElement.hierarchy.Add(bar);
-            }
-            bar.style.display = added ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.ToggleOverrideBar(editorElement, "vap-added-bar", added, 0f);
         }
 
         static readonly ConditionalWeakTable<IMGUIContainer, System.Action> Wrapped = new ConditionalWeakTable<IMGUIContainer, System.Action>();
@@ -176,10 +161,8 @@ namespace VAP.Editor {
 
         static VisualElement NotInAvatarWarning(UnityEditor.Editor editor) {
             var box = VAPUI.ErrorBox(VAPEditorGUI.NotInAvatar);
-            var style = box.style;
-            style.marginTop = 8f;
-            void Refresh() => style.display = editor.targets.Any(asset => asset is Component component && VAPAvatar.Descriptor(component) == null)
-                ? DisplayStyle.Flex : DisplayStyle.None;
+            box.style.marginTop = 8f;
+            void Refresh() => VAPUI.SetVisible(box, editor.targets.Any(asset => asset is Component component && VAPAvatar.Descriptor(component) == null));
             Refresh();
             VAPUI.Every(box, 500, Refresh);
             return box;

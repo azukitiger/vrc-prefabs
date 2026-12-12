@@ -143,13 +143,13 @@ namespace VAP {
             }
 
             for (int index = 0; index < menu.controls.Count; index++) {
-                var sub = menu.controls[index]?.subMenu;
-                if (sub == null || (skip != null && skip(menu, index)) || !seen.Add(sub)) {
+                var subMenu = menu.controls[index]?.subMenu;
+                if (subMenu == null || (skip != null && skip(menu, index)) || !seen.Add(subMenu)) {
                     continue;
                 }
 
-                result.Add(sub);
-                Collect(sub, seen, result, skip);
+                result.Add(subMenu);
+                Collect(subMenu, seen, result, skip);
             }
         }
 

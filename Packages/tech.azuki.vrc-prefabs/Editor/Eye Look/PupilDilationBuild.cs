@@ -94,7 +94,7 @@ namespace VAP.Editor {
             return Component(avatarRoot) != null;
         }
 
-        static Dictionary<string, string> Names(GameObject avatarRoot, List<(Component vf, string name)> globals, HashSet<string> done) {
+        static Dictionary<string, string> Names(GameObject avatarRoot, List<(Component vrcFury, string name)> globals, HashSet<string> done) {
             var names = Fields.ToDictionary(field => field.key, field => field.name);
             var owners = avatarRoot.GetComponentsInChildren<VAPExpressions>(true).Where(expressions => expressions.eyeLookParameters && !(expressions is VAPDescriptorExpressions de && de.Other() != null));
             foreach (var expressions in VAPAvatar.RootFirst(owners)) {
@@ -120,7 +120,7 @@ namespace VAP.Editor {
             return names;
         }
 
-        static HashSet<string> ExpressionParameterNames(GameObject avatarRoot, Type vfType) {
+        static HashSet<string> ExpressionParameterNames(GameObject avatarRoot, Type vrcFuryType) {
             var names = new HashSet<string>();
             void Add(VRCExpressionParameters asset) {
                 if (asset != null && asset.parameters != null) {
@@ -136,22 +136,22 @@ namespace VAP.Editor {
                     Add(asset);
                 }
             }
-            foreach (var vf in avatarRoot.GetComponentsInChildren(vfType, true)) {
-                using var so = new SerializedObject(vf);
-                var prms = so.FindProperty("content.prms");
-                for (int index = 0; prms != null && prms.isArray && index < prms.arraySize; index++) {
-                    Add(prms.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.objRef")?.objectReferenceValue as VRCExpressionParameters);
+            foreach (var vrcFury in avatarRoot.GetComponentsInChildren(vrcFuryType, true)) {
+                using var serializedObject = new SerializedObject(vrcFury);
+                var parameterEntries = serializedObject.FindProperty("content.prms");
+                for (int index = 0; parameterEntries != null && parameterEntries.isArray && index < parameterEntries.arraySize; index++) {
+                    Add(parameterEntries.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.objRef")?.objectReferenceValue as VRCExpressionParameters);
                 }
             }
             return names;
         }
 
-        static void AddParameters(Component vf, VRCExpressionParameters asset) {
-            using var so = new SerializedObject(vf);
-            var prms = so.FindProperty("content.prms");
-            prms.arraySize++;
-            prms.GetArrayElementAtIndex(prms.arraySize - 1).FindPropertyRelative("parameters.objRef").objectReferenceValue = asset;
-            so.ApplyModifiedPropertiesWithoutUndo();
+        static void AddParameters(Component vrcFury, VRCExpressionParameters asset) {
+            using var serializedObject = new SerializedObject(vrcFury);
+            var parameterEntries = serializedObject.FindProperty("content.prms");
+            parameterEntries.arraySize++;
+            parameterEntries.GetArrayElementAtIndex(parameterEntries.arraySize - 1).FindPropertyRelative("parameters.objRef").objectReferenceValue = asset;
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
         }
 
         internal static IEnumerable<VAPEyeLook.PupilBehavior> Behaviors(VAPEyeLook eyeLook) =>
@@ -163,21 +163,21 @@ namespace VAP.Editor {
             if (eyeLook == null) {
                 return;
             }
-            var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
+            var vrcFuryType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
             var feature = VRCFuryWrap.FindType(FullControllerSource.FeatureType);
-            var mapped = new List<(Component vf, string name)>();
+            var mapped = new List<(Component vrcFury, string name)>();
             var done = new HashSet<string>();
             var map = Names(avatarRoot, mapped, done);
-            if (vfType == null || feature == null) {
+            if (vrcFuryType == null || feature == null) {
                 Debug.LogWarning(Log + "VRCFury is not installed; skipped.", eyeLook);
                 return;
             }
-            foreach (var group in mapped.GroupBy(item => item.vf)) {
+            foreach (var group in mapped.GroupBy(item => item.vrcFury)) {
                 ControllerCopy.AddGlobals(group.Key, group.Select(item => item.name));
             }
             var blinks = PatchBlinks(avatarRoot, eyeLook, saveAsset);
 
-            var existing = ExpressionParameterNames(avatarRoot, vfType);
+            var existing = ExpressionParameterNames(avatarRoot, vrcFuryType);
             foreach (string pair in Pairs) {
                 string right = pair + "R";
                 bool input = Fields.First(field => field.key == right).group == "Animator Parameters Inputs";
@@ -203,9 +203,9 @@ namespace VAP.Editor {
             foreach (var asset in made) {
                 saveAsset?.Invoke(asset);
             }
-            var vf = ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, "VAP Pupil Dilation"), vfType, feature, builder.Globals.Distinct(), (fx, VRCAvatarDescriptor.AnimLayerType.FX));
+            var vrcFury = ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, "VAP Pupil Dilation"), vrcFuryType, feature, builder.Globals.Distinct(), (fx, VRCAvatarDescriptor.AnimLayerType.FX));
             if (parameters != null) {
-                AddParameters(vf, parameters);
+                AddParameters(vrcFury, parameters);
                 Debug.Log(Log + "Added the expression parameters " + string.Join(" and ", added.Select(parameter => $"\"{parameter.name}\"")) + ".", eyeLook);
             }
             Debug.Log(Log + "Built pupil dilation.", eyeLook);
@@ -256,11 +256,7 @@ namespace VAP.Editor {
 
         static Motion StepTree(VAPEyeLook eyeLook, int sideIndex, bool blink, List<Object> made) {
             string side = SideName(sideIndex) + " Pupil";
-            T Hidden<T>(T item) where T : Object {
-                item.hideFlags = HideFlags.HideInHierarchy;
-                made.Add(item);
-                return item;
-            }
+            T Hidden<T>(T item) where T : Object => ControllerCopy.AddHidden(made, item);
             AnimationClip Clip(string name, float value) {
                 var clip = Hidden(new AnimationClip { name = name });
                 AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), Pass(sideIndex)), new AnimationCurve(new Keyframe(0f, value)));
@@ -359,16 +355,16 @@ namespace VAP.Editor {
         }
 
         static float Reaching(float value, float amount, float range) {
-            float lo = 0f, hi = 1f;
+            float low = 0f, high = 1f;
             for (int index = 0; index < 30; index++) {
-                float mid = (lo + hi) / 2f;
+                float mid = (low + high) / 2f;
                 if (Settled(mid, amount, range) < value) {
-                    lo = mid;
+                    low = mid;
                 } else {
-                    hi = mid;
+                    high = mid;
                 }
             }
-            return (lo + hi) / 2f;
+            return (low + high) / 2f;
         }
 
         internal static float[] Knots(float amount, float range) =>
@@ -407,11 +403,7 @@ namespace VAP.Editor {
             }
             static string Label(ICollection<int> sides) => sides.Count == 2 ? "Pupils" : SideNames[sides.First()] + " Pupil";
 
-            T Made<T>(T item) where T : Object {
-                item.hideFlags = HideFlags.HideInHierarchy;
-                made.Add(item);
-                return item;
-            }
+            T Made<T>(T item) where T : Object => ControllerCopy.AddHidden(made, item);
 
             AnimationClip Aap(string name, IEnumerable<(string parameter, float value)> values) {
                 var clip = Made(new AnimationClip { name = name });
@@ -633,8 +625,8 @@ namespace VAP.Editor {
                 .BeforePlugin("tech.azuki.vrc-prefabs.eye-look-fade")
                 .BeforePlugin("nadena.dev.modular-avatar")
                 .BeforePlugin("tech.azuki.vrc-prefabs.expressions")
-                .Run("Build pupil dilation", ctx =>
-                    PupilDilationBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
+                .Run("Build pupil dilation", context =>
+                    PupilDilationBuild.Process(context.AvatarRootObject, context.AssetSaver.SaveAsset));
         }
     }
 #endif

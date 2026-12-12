@@ -22,7 +22,7 @@ namespace VAP.Editor {
         static void Convert(MenuCommand command) {
             var expressions = (VAPDescriptorExpressions)command.context;
             var descriptor = expressions.Descriptor;
-            var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
+            var vrcFuryType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
             var feature = VRCFuryWrap.FindType(FullControllerSource.FeatureType);
             var layers = (descriptor.baseAnimationLayers ?? Array.Empty<VRCAvatarDescriptor.CustomAnimLayer>())
                 .Where(layer => !layer.isDefault && layer.animatorController != null && Playable.Contains(layer.type)).ToList();
@@ -41,42 +41,33 @@ namespace VAP.Editor {
             }
             Undo.SetCurrentGroupName(Title);
             int group = Undo.GetCurrentGroup();
-            var go = expressions.gameObject;
-            var vf = Undo.AddComponent(go, vfType);
-            using (var so = new SerializedObject(vf)) {
-                so.FindProperty("content").managedReferenceValue = Activator.CreateInstance(feature, true);
-                so.ApplyModifiedPropertiesWithoutUndo();
-                so.Update();
-                var content = so.FindProperty("content");
-                var controllers = content.FindPropertyRelative("controllers");
-                controllers.arraySize = layers.Count;
-                for (int index = 0; index < layers.Count; index++) {
-                    var entry = controllers.GetArrayElementAtIndex(index);
-                    entry.FindPropertyRelative("controller.objRef").objectReferenceValue = layers[index].animatorController;
-                    entry.FindPropertyRelative("type").intValue = (int)layers[index].type;
-                }
+            var gameObject = expressions.gameObject;
+            var vrcFury = Undo.AddComponent(gameObject, vrcFuryType);
+            using (var serializedObject = new SerializedObject(vrcFury)) {
+                var content = VRCFuryWrap.AssignNewFeature(serializedObject, feature);
+                VRCFuryWrap.WriteControllers(content, layers.Select(layer => (layer.animatorController, layer.type)).ToList());
                 var menus = content.FindPropertyRelative("menus");
                 menus.arraySize = descriptor.expressionsMenu != null ? 1 : 0;
                 if (descriptor.expressionsMenu != null) {
                     menus.GetArrayElementAtIndex(0).FindPropertyRelative("menu.objRef").objectReferenceValue = descriptor.expressionsMenu;
                     menus.GetArrayElementAtIndex(0).FindPropertyRelative("prefix").stringValue = "";
                 }
-                var prms = content.FindPropertyRelative("prms");
-                prms.arraySize = descriptor.expressionParameters != null ? 1 : 0;
+                var parameterEntries = content.FindPropertyRelative("prms");
+                parameterEntries.arraySize = descriptor.expressionParameters != null ? 1 : 0;
                 if (descriptor.expressionParameters != null) {
-                    prms.GetArrayElementAtIndex(0).FindPropertyRelative("parameters.objRef").objectReferenceValue = descriptor.expressionParameters;
+                    parameterEntries.GetArrayElementAtIndex(0).FindPropertyRelative("parameters.objRef").objectReferenceValue = descriptor.expressionParameters;
                 }
                 var globals = content.FindPropertyRelative("globalParams");
                 globals.arraySize = 1;
                 globals.GetArrayElementAtIndex(0).stringValue = "*";
-                so.ApplyModifiedPropertiesWithoutUndo();
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            var fc = Undo.AddComponent<VAPFullController>(go);
-            EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(expressions), fc);
-            fc.wrapped = vf;
-            EditorUtility.SetDirty(fc);
-            WrappedToggles.Set(vf, true);
+            var fullController = Undo.AddComponent<VAPFullController>(gameObject);
+            EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(expressions), fullController);
+            fullController.wrapped = vrcFury;
+            EditorUtility.SetDirty(fullController);
+            WrappedToggles.Set(vrcFury, true);
 
             Undo.RecordObject(descriptor, Title);
             var baseLayers = descriptor.baseAnimationLayers;

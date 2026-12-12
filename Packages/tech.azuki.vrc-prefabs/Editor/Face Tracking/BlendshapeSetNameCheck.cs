@@ -13,8 +13,8 @@ namespace VAP.Editor {
             }
 
             string name = EffectiveName(debug);
-            using (var so = new SerializedObject(descriptor)) {
-                var sets = so.FindProperty("faceTrackingBlendshapesSetList");
+            using (var serializedObject = new SerializedObject(descriptor)) {
+                var sets = serializedObject.FindProperty("faceTrackingBlendshapesSetList");
                 if (sets != null) {
                     for (int index = 0; index < sets.arraySize; index++) {
                         if (sets.GetArrayElementAtIndex(index).FindPropertyRelative("setName").stringValue == name) {

@@ -20,6 +20,10 @@ namespace VAP.Editor {
             PrefabStage.prefabSaved += root => SetAll(root, true);
             PrefabStage.prefabStageOpened += stage => SetAll(stage.prefabContentsRoot, true);
             PrefabUtility.prefabInstanceUpdated += root => SetAll(root, true);
+            PrefabUtility.prefabInstanceReverting += Remember;
+            PrefabUtility.prefabInstanceReverted += RestorePending;
+            PrefabUtility.prefabInstanceApplying += Remember;
+            PrefabUtility.prefabInstanceApplied += RestorePending;
             Selection.selectionChanged += () => {
                 rebuilt.Clear();
                 HideSelected();
@@ -50,8 +54,8 @@ namespace VAP.Editor {
         static IEnumerable<GameObject> SelectedRoots() =>
             AnimationMode.InAnimationMode()
                 ? Selection.gameObjects
-                : Selection.gameObjects.Where(go => go != null && go.scene.IsValid())
-                    .Select(go => PrefabUtility.GetOutermostPrefabInstanceRoot(go) ?? go)
+                : Selection.gameObjects.Where(gameObject => gameObject != null && gameObject.scene.IsValid())
+                    .Select(gameObject => PrefabUtility.GetOutermostPrefabInstanceRoot(gameObject) ?? gameObject)
                     .Distinct();
 
         static readonly Dictionary<int, int> rebuilt = new Dictionary<int, int>();
@@ -67,8 +71,8 @@ namespace VAP.Editor {
             nextCheck = EditorApplication.timeSinceStartup + 0.25;
             if (animating != AnimationMode.InAnimationMode()) {
                 animating = !animating;
-                foreach (var go in Selection.gameObjects) {
-                    SetAll(go, true);
+                foreach (var gameObject in Selection.gameObjects) {
+                    SetAll(gameObject, true);
                 }
             } else if (!animating) {
                 foreach (var root in SelectedRoots()) {
@@ -109,6 +113,40 @@ namespace VAP.Editor {
         }
 
         internal static void Hide(GameObject root) => SetAll(root, true);
+
+        internal static void KeepHidden(IEnumerable<SerializedProperty> properties, System.Action action) {
+            var roots = properties.Where(property => property != null)
+                .Select(property => property.serializedObject.targetObject as Component)
+                .Where(component => component != null)
+                .Select(component => PrefabUtility.GetOutermostPrefabInstanceRoot(component) ?? component.gameObject)
+                .Distinct()
+                .ToList();
+            var hidden = roots.SelectMany(HiddenWrapped).ToList();
+            action();
+            Restore(hidden);
+        }
+
+        static List<Component> pendingHidden = new List<Component>();
+
+        static void Remember(GameObject root) => pendingHidden = root != null ? HiddenWrapped(root).ToList() : new List<Component>();
+
+        static void RestorePending(GameObject root) {
+            Restore(pendingHidden);
+            pendingHidden = new List<Component>();
+        }
+
+        static IEnumerable<Component> HiddenWrapped(GameObject root) =>
+            root.GetComponentsInChildren<MonoBehaviour>(true).OfType<IVRCFuryWrapper>()
+                .Select(wrapper => wrapper.Wrapped)
+                .Where(component => component != null && (component.hideFlags & HideFlags.HideInInspector) != 0);
+
+        static void Restore(IEnumerable<Component> hidden) {
+            foreach (var component in hidden) {
+                if (component != null) {
+                    component.hideFlags |= HideFlags.HideInInspector;
+                }
+            }
+        }
 
         internal static void Rehide(Component owner) {
             if (owner == null) {
@@ -230,13 +268,13 @@ namespace VAP.Editor {
 
         [MenuItem("CONTEXT/VRCFury/Wrap with VAP")]
         static void Wrap(MenuCommand command) {
-            var vf = (Component)command.context;
+            var vrcFury = (Component)command.context;
             Undo.SetCurrentGroupName("Wrap with VAP");
             int group = Undo.GetCurrentGroup();
-            var component = Undo.AddComponent(vf.gameObject, WrapperFor(vf));
-            ((IVRCFuryWrapper)component).Wrapped = vf;
-            var components = vf.GetComponents<Component>();
-            int target = System.Array.IndexOf(components, vf);
+            var component = Undo.AddComponent(vrcFury.gameObject, WrapperFor(vrcFury));
+            ((IVRCFuryWrapper)component).Wrapped = vrcFury;
+            var components = vrcFury.GetComponents<Component>();
+            int target = System.Array.IndexOf(components, vrcFury);
             for (int index = components.Length - 1; index > target; index--) {
                 if (!ComponentUtility.MoveComponentUp(component)) {
                     break;
@@ -244,7 +282,7 @@ namespace VAP.Editor {
             }
 
             EditorUtility.SetDirty(component);
-            Set(vf, true);
+            Set(vrcFury, true);
             Undo.CollapseUndoOperations(group);
             ActiveEditorTracker.sharedTracker.ForceRebuild();
         }
@@ -294,9 +332,9 @@ namespace VAP.Editor {
             Undo.CollapseUndoOperations(group);
         }
 
-        internal static void Release(MonoBehaviour wrapper, Component vf) {
-            Released.Add(vf);
-            Set(vf, false);
+        internal static void Release(MonoBehaviour wrapper, Component vrcFury) {
+            Released.Add(vrcFury);
+            Set(vrcFury, false);
             Undo.DestroyObjectImmediate(wrapper);
             ActiveEditorTracker.sharedTracker.ForceRebuild();
         }

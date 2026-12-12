@@ -50,7 +50,7 @@ namespace VAP.Editor {
         }
 
         internal void Refresh(bool locked) {
-            picker.style.display = serializedObject.FindProperty(nameof(VAPParameterBehaviors.perBehaviorSet)).boolValue ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(picker, serializedObject.FindProperty(nameof(VAPParameterBehaviors.perBehaviorSet)).boolValue);
             picker.SetEnabled(!locked);
             var (note, made, skipped) = preview.Value;
             string next = note + "|" + (made == null ? "" : string.Join(";", made.Select(item => item.shape + "=" + item.expression + "=" + Disabled(item.shape)))) + "|" +

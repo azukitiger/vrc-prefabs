@@ -66,8 +66,8 @@ namespace VAP.Editor {
                 }
                 string bits = expressions.ParameterAssets().Count > 0 ? SyncedBits(expressions, expressions.UnsyncedParameters()) : null;
                 bool hasMenu = expressions.RootMenus().Count > 0;
-                box.Root.style.display = hasMenu ? DisplayStyle.Flex : DisplayStyle.None;
-                bitsOnly.style.display = !hasMenu && bits != null ? DisplayStyle.Flex : DisplayStyle.None;
+                VAPUI.SetVisible(box.Root, hasMenu);
+                VAPUI.SetVisible(bitsOnly, !hasMenu && bits != null);
                 bitsOnly.text = bits ?? "";
                 if (!hasMenu) {
                     return;

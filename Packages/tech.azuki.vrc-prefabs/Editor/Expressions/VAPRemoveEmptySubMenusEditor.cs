@@ -15,7 +15,7 @@ namespace VAP.Editor {
             var root = VAPUI.OnlyOne("VRC Remove Empty SubMenus", () => remover != null ? VAPAvatar.Other(remover) : null, content);
             var label = new Label(Status.text) { tooltip = Status.tooltip, style = { fontSize = 10f } };
             content.Add(label);
-            void Refresh() => label.style.display = remover != null && VAPAvatar.Descriptor(remover) != null ? DisplayStyle.Flex : DisplayStyle.None;
+            void Refresh() => VAPUI.SetVisible(label, remover != null && VAPAvatar.Descriptor(remover) != null);
             Refresh();
             VAPUI.Every(content, 500, Refresh);
             VAPInspectorHeader.Attach(root, "VRC Remove Empty SubMenus", this);

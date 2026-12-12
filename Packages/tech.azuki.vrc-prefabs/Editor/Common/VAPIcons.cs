@@ -12,9 +12,9 @@ namespace VAP.Editor {
             for (int row = 0; row < size; row++) {
                 for (int column = 0; column < size; column++) {
                     int hits = 0;
-                    for (int sy = 0; sy < samples; sy++) {
-                        for (int sx = 0; sx < samples; sx++) {
-                            if (inside(column + (sx + 0.5f) / samples, row + (sy + 0.5f) / samples)) {
+                    for (int sampleY = 0; sampleY < samples; sampleY++) {
+                        for (int sampleX = 0; sampleX < samples; sampleX++) {
+                            if (inside(column + (sampleX + 0.5f) / samples, row + (sampleY + 0.5f) / samples)) {
                                 hits++;
                             }
                         }
@@ -30,9 +30,9 @@ namespace VAP.Editor {
         }
 
         internal static float Segment(Vector2 point, Vector2 start, Vector2 end) {
-            var ab = end - start;
-            float fraction = Mathf.Clamp01(Vector2.Dot(point - start, ab) / ab.sqrMagnitude);
-            return (point - (start + ab * fraction)).magnitude;
+            var segment = end - start;
+            float fraction = Mathf.Clamp01(Vector2.Dot(point - start, segment) / segment.sqrMagnitude);
+            return (point - (start + segment * fraction)).magnitude;
         }
     }
 }

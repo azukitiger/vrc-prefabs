@@ -75,8 +75,8 @@ namespace VAP.Editor {
 
         internal static List<AudioClip> Clips(StateMachineBehaviour behaviour) {
             var list = new List<AudioClip>();
-            using var so = new SerializedObject(behaviour);
-            var clips = so.FindProperty("Clips");
+            using var serializedObject = new SerializedObject(behaviour);
+            var clips = serializedObject.FindProperty("Clips");
             if (clips != null && clips.isArray) {
                 for (int index = 0; index < clips.arraySize; index++) {
                     list.Add(clips.GetArrayElementAtIndex(index).objectReferenceValue as AudioClip);
@@ -87,13 +87,13 @@ namespace VAP.Editor {
         }
 
         internal static string SourceName(StateMachineBehaviour behaviour) {
-            using var so = new SerializedObject(behaviour);
-            var source = so.FindProperty("Source")?.objectReferenceValue;
+            using var serializedObject = new SerializedObject(behaviour);
+            var source = serializedObject.FindProperty("Source")?.objectReferenceValue;
             if (source != null) {
                 return source.name;
             }
 
-            string path = so.FindProperty("SourcePath")?.stringValue;
+            string path = serializedObject.FindProperty("SourcePath")?.stringValue;
             if (string.IsNullOrEmpty(path)) {
                 return "No Audio Source";
             }
@@ -103,8 +103,8 @@ namespace VAP.Editor {
         }
 
         static string ParameterName(StateMachineBehaviour behaviour) {
-            using var so = new SerializedObject(behaviour);
-            return so.FindProperty("ParameterName")?.stringValue;
+            using var serializedObject = new SerializedObject(behaviour);
+            return serializedObject.FindProperty("ParameterName")?.stringValue;
         }
 
         static int MaxClips(Found found) {
@@ -119,8 +119,8 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                using var so = new SerializedObject(sibling);
-                var parameters = so.FindProperty("parameters");
+                using var serializedObject = new SerializedObject(sibling);
+                var parameters = serializedObject.FindProperty("parameters");
                 if (parameters == null || !parameters.isArray) {
                     continue;
                 }
@@ -141,8 +141,8 @@ namespace VAP.Editor {
             && property.FindPropertyRelative("convertRange").boolValue;
 
         static void SetRange(StateMachineBehaviour driver, string parameter, int count) {
-            using var so = new SerializedObject(driver);
-            var parameters = so.FindProperty("parameters");
+            using var serializedObject = new SerializedObject(driver);
+            var parameters = serializedObject.FindProperty("parameters");
             if (parameters == null || !parameters.isArray) {
                 return;
             }
@@ -155,12 +155,12 @@ namespace VAP.Editor {
 
                 property.FindPropertyRelative("destMax").floatValue = property.FindPropertyRelative("destMin").floatValue + count;
             }
-            so.ApplyModifiedPropertiesWithoutUndo();
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void SetClips(StateMachineBehaviour behaviour, List<AudioClip> list) {
-            using var so = new SerializedObject(behaviour);
-            var clips = so.FindProperty("Clips");
+            using var serializedObject = new SerializedObject(behaviour);
+            var clips = serializedObject.FindProperty("Clips");
             if (clips == null || !clips.isArray) {
                 return;
             }
@@ -170,7 +170,7 @@ namespace VAP.Editor {
                 clips.GetArrayElementAtIndex(index).objectReferenceValue = list[index];
             }
 
-            so.ApplyModifiedPropertiesWithoutUndo();
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
         }
 
         internal static void Process(GameObject avatarRoot, Action<Object> saveAsset) {
@@ -269,8 +269,8 @@ namespace VAP.Editor {
             InPhase(BuildPhase.Transforming)
                 .BeforePlugin("nadena.dev.modular-avatar")
                 .BeforePlugin("tech.azuki.vrc-prefabs.expressions")
-                .Run("Apply Play Audio clips", ctx =>
-                    PlayAudioClipsBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
+                .Run("Apply Play Audio clips", context =>
+                    PlayAudioClipsBuild.Process(context.AvatarRootObject, context.AssetSaver.SaveAsset));
         }
     }
 #endif

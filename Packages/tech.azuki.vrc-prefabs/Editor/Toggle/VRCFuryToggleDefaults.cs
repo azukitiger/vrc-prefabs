@@ -13,8 +13,8 @@ using Object = UnityEngine.Object;
 namespace VAP.Editor {
     internal static class VRCFuryToggleDefaults {
         internal static void SetDefault(Component component, bool isOn, float sliderValue, bool record = false) {
-            using var so = new SerializedObject(component);
-            var content = so.FindProperty("content");
+            using var serializedObject = new SerializedObject(component);
+            var content = VRCFuryWrap.Content(serializedObject);
             var on = content.FindPropertyRelative("defaultOn");
             var value = content.FindPropertyRelative("defaultSliderValue");
             if (on != null) {
@@ -25,16 +25,12 @@ namespace VAP.Editor {
                 value.floatValue = Mathf.Clamp01(sliderValue);
             }
 
-            if (record) {
-                so.ApplyModifiedProperties();
-            } else {
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            VAPEditorGUI.ApplyProperties(serializedObject, record);
         }
 
         internal static string MenuName(Component component) {
-            using var so = new SerializedObject(component);
-            return so.FindProperty("content")?.FindPropertyRelative("name")?.stringValue ?? "";
+            using var serializedObject = new SerializedObject(component);
+            return VRCFuryWrap.Content(serializedObject)?.FindPropertyRelative("name")?.stringValue ?? "";
         }
 
         internal static string MenuName(VAPToggle toggle) {
@@ -47,23 +43,19 @@ namespace VAP.Editor {
                 return;
             }
 
-            using var so = new SerializedObject(toggle.toggle);
-            var name = so.FindProperty("content")?.FindPropertyRelative("name");
+            using var serializedObject = new SerializedObject(toggle.toggle);
+            var name = VRCFuryWrap.Content(serializedObject)?.FindPropertyRelative("name");
             if (name == null) {
                 return;
             }
 
             name.stringValue = MenuPaths.ApplyFolder(name.stringValue, toggle.menuPath);
-            if (record) {
-                so.ApplyModifiedProperties();
-            } else {
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            VAPEditorGUI.ApplyProperties(serializedObject, record);
         }
 
         internal static (bool slider, bool on, float value) GetDefault(Component component) {
-            using var so = new SerializedObject(component);
-            var content = so.FindProperty("content");
+            using var serializedObject = new SerializedObject(component);
+            var content = VRCFuryWrap.Content(serializedObject);
             if (content == null) {
                 return (false, false, 0f);
             }
@@ -92,7 +84,7 @@ namespace VAP.Editor {
 
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
-                .Run("Set VRCFury Toggle defaults", ctx => VRCFuryToggleDefaults.ProcessVAPToggles(ctx.AvatarRootObject));
+                .Run("Set VRCFury Toggle defaults", context => VRCFuryToggleDefaults.ProcessVAPToggles(context.AvatarRootObject));
         }
     }
 #endif

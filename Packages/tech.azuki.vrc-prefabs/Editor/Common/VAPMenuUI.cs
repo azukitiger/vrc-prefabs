@@ -14,8 +14,8 @@ namespace VAP.Editor {
         static readonly Color LightRowTint = new Color(0f, 0f, 0f, 0.05f);
         static readonly Color SlashColor = new Color(0.6f, 0.6f, 0.6f);
         internal static readonly Color RemovedBar = new Color(0.9f, 0.3f, 0.25f);
-        internal static Color BoxFill => EditorGUIUtility.isProSkin ? new Color(0.17f, 0.17f, 0.17f) : new Color(0.72f, 0.72f, 0.72f);
-        static Color BoxBorder => EditorGUIUtility.isProSkin ? new Color(0.1f, 0.1f, 0.1f) : new Color(0.55f, 0.55f, 0.55f);
+        internal static Color BoxFill => VAPUI.SkinColor(new Color(0.17f, 0.17f, 0.17f), new Color(0.72f, 0.72f, 0.72f));
+        static Color BoxBorder => VAPUI.SkinColor(new Color(0.1f, 0.1f, 0.1f), new Color(0.55f, 0.55f, 0.55f));
 
         internal static VisualElement Box() {
             var box = new VisualElement();
@@ -60,30 +60,32 @@ namespace VAP.Editor {
 
         internal static VisualElement Hint(string text) => new Label(text) { style = { fontSize = 10f, unityTextAlign = TextAnchor.MiddleRight } };
 
-        internal static VisualElement PathField(Func<SerializedObject> so, string path, Func<string> defaultPath, bool allowRoot) {
+        internal static VisualElement PathField(Func<SerializedObject> serializedObject, string path, Func<string> defaultPath, bool allowRoot) {
             var field = new TextField("Menu Path");
             field.style.marginLeft = field.style.marginRight = 0f;
             field.labelElement.style.minWidth = 0f;
             field.labelElement.style.width = StyleKeyword.Auto;
             field.labelElement.style.marginRight = 4f;
             string folder = "";
+            string defaultValue = "";
             bool locked = false;
+            string Unset(string value) => defaultValue.Length > 0 && MenuPaths.Clean(value) == MenuPaths.Clean(defaultValue) ? "" : value;
             var update = VAPUI.Placeholder(field, () => locked ? "No common folder" : folder);
             field.RegisterValueChangedCallback(change => {
                 if (locked) {
                     return;
                 }
-                var serialized = so();
-                var prop = serialized != null && serialized.targetObject != null ? serialized.FindProperty(path) : null;
-                if (prop == null) {
+                var serialized = serializedObject();
+                var property = serialized != null && serialized.targetObject != null ? serialized.FindProperty(path) : null;
+                if (property == null) {
                     return;
                 }
                 serialized.Update();
-                prop.stringValue = MenuPaths.ValidChars(change.newValue);
+                property.stringValue = Unset(MenuPaths.ValidChars(change.newValue));
                 serialized.ApplyModifiedProperties();
             });
             VAPUI.ContextMenu(field, menu => {
-                var serialized = so();
+                var serialized = serializedObject();
                 if (serialized == null || serialized.targetObject == null) {
                     return;
                 }
@@ -91,16 +93,17 @@ namespace VAP.Editor {
                 VAPUI.ApplyRevertItems(menu, new[] { serialized.FindProperty(path) }, null);
             });
             VAPUI.Every(field, 250, () => {
-                var serialized = so();
+                var serialized = serializedObject();
                 if (serialized == null || serialized.targetObject == null) {
                     return;
                 }
                 serialized.Update();
-                var prop = serialized.FindProperty(path);
-                if (prop == null) {
+                var property = serialized.FindProperty(path);
+                if (property == null) {
                     return;
                 }
                 string value = defaultPath();
+                defaultValue = value ?? "";
                 locked = !allowRoot && string.IsNullOrEmpty(value);
                 if (!string.IsNullOrEmpty(value)) {
                     folder = value;
@@ -112,23 +115,32 @@ namespace VAP.Editor {
                 field.tooltip = locked ? "The menus have no folder in common, so their path can't be changed."
                     : $"Replaces \"{folder}\" in the menu path when the avatar is built. Leave empty to keep it. Can be changed on prefab instances too.";
                 field.SetEnabled(!locked);
-                string text = locked ? "" : prop.stringValue;
+                string text = locked ? "" : Unset(property.stringValue);
                 if (!VAPUI.Focused(field) && field.value != text) {
                     field.SetValueWithoutNotify(text);
                 }
-                VAPUI.MarkOverride(field, prop.prefabOverride);
+                VAPUI.MarkOverride(field, property.prefabOverride && Unset(property.stringValue) != Unset(SourceValue(property)));
                 update();
             });
             return field;
         }
 
+        static string SourceValue(SerializedProperty property) {
+            var source = PrefabUtility.GetCorrespondingObjectFromSource(property.serializedObject.targetObject);
+            if (source == null) {
+                return "";
+            }
+            using var sourceObject = new SerializedObject(source);
+            return sourceObject.FindProperty(property.propertyPath)?.stringValue ?? "";
+        }
+
         internal static VisualElement List() {
             var box = new VisualElement();
             box.style.borderTopWidth = box.style.borderBottomWidth = box.style.borderLeftWidth = box.style.borderRightWidth = 1f;
-            var border = EditorGUIUtility.isProSkin ? new Color(0.1f, 0.1f, 0.1f) : new Color(0.5f, 0.5f, 0.5f);
+            var border = VAPUI.SkinColor(new Color(0.1f, 0.1f, 0.1f), new Color(0.5f, 0.5f, 0.5f));
             box.style.borderTopColor = box.style.borderBottomColor = box.style.borderLeftColor = box.style.borderRightColor = border;
             box.style.borderTopLeftRadius = box.style.borderTopRightRadius = box.style.borderBottomLeftRadius = box.style.borderBottomRightRadius = 3f;
-            box.style.backgroundColor = EditorGUIUtility.isProSkin ? new Color(0.25f, 0.25f, 0.25f) : new Color(0.8f, 0.8f, 0.8f);
+            box.style.backgroundColor = VAPUI.SkinColor(new Color(0.25f, 0.25f, 0.25f), new Color(0.8f, 0.8f, 0.8f));
             box.style.overflow = Overflow.Hidden;
             return box;
         }
@@ -139,7 +151,7 @@ namespace VAP.Editor {
                 row.style.backgroundColor = LightRowFill;
             }
             if (index % 2 == 1) {
-                row.style.backgroundColor = EditorGUIUtility.isProSkin ? RowTint : LightRowTint;
+                row.style.backgroundColor = VAPUI.SkinColor(RowTint, LightRowTint);
             }
             if (divider) {
                 row.style.borderBottomWidth = 1f;
@@ -172,7 +184,7 @@ namespace VAP.Editor {
                 row.hierarchy.Add(bar);
             }
             bar.style.backgroundColor = color;
-            bar.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(bar, on);
         }
 
         internal static VisualElement Name(Texture2D icon, string text, string tooltip) {

@@ -43,9 +43,9 @@ namespace VAP.Editor {
             }));
             void Refresh() {
                 bool show = Owner != null && (visible == null || visible());
-                frame.Root.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                VAPUI.SetVisible(frame.Root, show);
                 var list = show ? AudioControllers() : new List<AnimatorController>();
-                audio.Root.style.display = list.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                VAPUI.SetVisible(audio.Root, list.Count > 0);
                 if (!show) {
                     return;
                 }

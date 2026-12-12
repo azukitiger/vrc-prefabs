@@ -98,16 +98,16 @@ namespace VAP.Editor {
 
         internal static Avatar BuildOnCleanCopy(Transform root, Transform armature, HumanDescription human, out string problem) {
             problem = null;
-            var temp = new GameObject(root.name) { hideFlags = HideFlags.HideAndDontSave };
-            temp.SetActive(false);
+            var scratchRig = new GameObject(root.name) { hideFlags = HideFlags.HideAndDontSave };
+            scratchRig.SetActive(false);
             try {
-                Transform parent = temp.transform;
+                Transform parent = scratchRig.transform;
                 string path = UnityEditor.AnimationUtility.CalculateTransformPath(armature.parent, root);
                 if (!string.IsNullOrEmpty(path)) {
                     foreach (string part in path.Split('/')) {
-                        var go = new GameObject(part);
-                        go.transform.SetParent(parent, false);
-                        parent = go.transform;
+                        var gameObject = new GameObject(part);
+                        gameObject.transform.SetParent(parent, false);
+                        parent = gameObject.transform;
                     }
                 }
 
@@ -117,8 +117,8 @@ namespace VAP.Editor {
                 copy.transform.localRotation = armature.localRotation;
                 copy.transform.localScale = armature.localScale;
 
-                var names = new System.Collections.Generic.HashSet<string> { temp.name };
-                foreach (var transform in temp.GetComponentsInChildren<Transform>(true)) {
+                var names = new System.Collections.Generic.HashSet<string> { scratchRig.name };
+                foreach (var transform in scratchRig.GetComponentsInChildren<Transform>(true)) {
                     names.Add(transform.name);
                 }
 
@@ -127,10 +127,10 @@ namespace VAP.Editor {
                 for (int index = 0; index < human.skeleton.Length; index++) {
                     var bone = human.skeleton[index];
                     if (index == 0) {
-                        bone.name = temp.name;
+                        bone.name = scratchRig.name;
                     } else if (ParentName != null && (bone.name == armature.name || (string)ParentName.GetValue(bone) == rootName)) {
                         object boxed = bone;
-                        ParentName.SetValue(boxed, bone.name == armature.name ? parent.name : temp.name);
+                        ParentName.SetValue(boxed, bone.name == armature.name ? parent.name : scratchRig.name);
                         bone = (SkeletonBone)boxed;
                     }
 
@@ -145,14 +145,14 @@ namespace VAP.Editor {
                     problem = $"bone \"{missing.boneName}\" ({missing.humanName}) isn't under the armature";
                     return null;
                 }
-                var avatar = AvatarBuilder.BuildHumanAvatar(temp, human);
+                var avatar = AvatarBuilder.BuildHumanAvatar(scratchRig, human);
                 if (avatar == null || !avatar.isValid || !avatar.isHuman) {
                     problem = "Unity's AvatarBuilder rejected it; see the Console for its message";
                 }
 
                 return avatar;
             } finally {
-                Object.DestroyImmediate(temp);
+                Object.DestroyImmediate(scratchRig);
             }
         }
     }
@@ -164,7 +164,7 @@ namespace VAP.Editor {
 
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
-                .Run("Adjust floor height", ctx => FloorAdjusterBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
+                .Run("Adjust floor height", context => FloorAdjusterBuild.Process(context.AvatarRootObject, context.AssetSaver.SaveAsset));
         }
     }
 #endif

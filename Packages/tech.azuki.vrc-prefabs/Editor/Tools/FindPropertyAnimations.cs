@@ -27,9 +27,9 @@ namespace VAP.Editor {
             string path = property.propertyPath;
             string label = property.displayName;
             const string Weights = "m_BlendShapeWeights.Array.data[";
-            if (target is SkinnedMeshRenderer smr && smr.sharedMesh != null && path.StartsWith(Weights)
-                && int.TryParse(path.Substring(Weights.Length).TrimEnd(']'), out int index) && index < smr.sharedMesh.blendShapeCount) {
-                label = smr.sharedMesh.GetBlendShapeName(index);
+            if (target is SkinnedMeshRenderer skinnedMeshRenderer && skinnedMeshRenderer.sharedMesh != null && path.StartsWith(Weights)
+                && int.TryParse(path.Substring(Weights.Length).TrimEnd(']'), out int index) && index < skinnedMeshRenderer.sharedMesh.blendShapeCount) {
+                label = skinnedMeshRenderer.sharedMesh.GetBlendShapeName(index);
                 path = "blendShape." + label;
             }
             if (!Animatable(owner, type, path)) {

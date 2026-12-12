@@ -128,8 +128,8 @@ namespace VAP.Editor {
         }
 
         void RefreshBox(VAPBox box, System.Action refresh, string path, string[] paths, GUIContent label, bool open) {
-            var prop = serializedObject.FindProperty(path);
-            bool on = prop.boolValue && !prop.hasMultipleDifferentValues;
+            var property = serializedObject.FindProperty(path);
+            bool on = property.boolValue && !property.hasMultipleDifferentValues;
             box.SetAllowed(on);
             box.SetExpanded(on && open);
             refresh();
@@ -264,7 +264,7 @@ namespace VAP.Editor {
                 VAPUI.ContextMenu(popup, menu => VAPUI.ApplyRevertItems(menu, new[] { editor.Prop(path), editor.Prop(customPath) }, null));
             }
 
-            internal void Refresh(GUIContent label, bool allowNone, SerializedProperty linkProp) {
+            internal void Refresh(GUIContent label, bool allowNone, SerializedProperty linkProperty) {
                 popup.label = label.text;
                 popup.tooltip = label.tooltip;
                 var smoothing = editor.serializedObject.FindProperty(path);
@@ -287,15 +287,15 @@ namespace VAP.Editor {
                 }
                 popup.showMixedValue = smoothing.hasMultipleDifferentValues;
                 bool custom = !smoothing.hasMultipleDifferentValues && string.IsNullOrEmpty(smoothing.stringValue);
-                speed.style.display = custom ? DisplayStyle.Flex : DisplayStyle.None;
+                VAPUI.SetVisible(speed, custom);
                 var input = popup.Q(className: BasePopupField<string, string>.inputUssClassName);
                 if (input != null) {
                     VAPUI.Grow(input);
                     input.style.marginRight = custom ? 4f : 0f;
                 }
                 VAPUI.MarkOverride(popup, smoothing.prefabOverride);
-                if (link != null && linkProp != null) {
-                    SetLink(link, linkProp, LinkedTip, UnlinkedTip);
+                if (link != null && linkProperty != null) {
+                    SetLink(link, linkProperty, LinkedTip, UnlinkedTip);
                 }
             }
         }
@@ -312,14 +312,14 @@ namespace VAP.Editor {
             serializedObject.Update();
             var smoothing = (VAPSmoothing)target;
             content.SetEnabled(!targets.Any(VAPPrefabLock.IsFromPrefab));
-            input.Root.style.display = Single ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(input.Root, Single);
             if (Single) {
                 input.Refresh(ContactSmoothingBuild.Parameters(smoothing), ContactSmoothingBuild.Input(smoothing));
             }
             var split = serializedObject.FindProperty(nameof(VAPSmoothing.splitSmoothing));
             bool splitOn = split.boolValue && !split.hasMultipleDifferentValues;
             rise.Refresh(splitOn ? IncreaseLabel : SmoothingLabel, splitOn, split);
-            drop.Root.style.display = splitOn ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(drop.Root, splitOn);
             if (splitOn) {
                 drop.Refresh(DecreaseLabel, true, null);
             }
@@ -329,7 +329,7 @@ namespace VAP.Editor {
             RefreshBox(timerBox, timerEnabled, nameof(VAPSmoothing.timer), TimerPaths, TimerLabel, true);
             var splitTimer = serializedObject.FindProperty(nameof(VAPSmoothing.splitTimer));
             SetLink(timerLink, splitTimer, TimerLinkedTip, TimerUnlinkedTip);
-            resetRow.style.display = splitTimer.boolValue && !splitTimer.hasMultipleDifferentValues ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(resetRow, splitTimer.boolValue && !splitTimer.hasMultipleDifferentValues);
 
             RefreshMessages(smoothing);
         }

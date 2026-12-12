@@ -19,54 +19,44 @@ namespace VAP.Editor {
             return owner;
         }
 
-        internal static Component AddFullController(GameObject owner, Type vfType, Type feature, IEnumerable<string> globals,
+        internal static Component AddFullController(GameObject owner, Type vrcFuryType, Type feature, IEnumerable<string> globals,
             params (RuntimeAnimatorController controller, VRCAvatarDescriptor.AnimLayerType type)[] controllers) {
             var list = controllers.Where(item => item.controller != null).ToList();
             var names = globals.ToList();
-            var vf = owner.AddComponent(vfType);
-            using var so = new SerializedObject(vf);
-            so.FindProperty("content").managedReferenceValue = Activator.CreateInstance(feature, true);
-            so.ApplyModifiedPropertiesWithoutUndo();
-            so.Update();
-            var content = so.FindProperty("content");
-            var array = content.FindPropertyRelative("controllers");
-            array.arraySize = list.Count;
-            for (int index = 0; index < list.Count; index++) {
-                var entry = array.GetArrayElementAtIndex(index);
-                entry.FindPropertyRelative("controller.objRef").objectReferenceValue = list[index].controller;
-                entry.FindPropertyRelative("type").intValue = (int)list[index].type;
-            }
+            var vrcFury = owner.AddComponent(vrcFuryType);
+            using var serializedObject = new SerializedObject(vrcFury);
+            var content = VRCFuryWrap.AssignNewFeature(serializedObject, feature);
+            VRCFuryWrap.WriteControllers(content, list);
             var globalParams = content.FindPropertyRelative("globalParams");
             globalParams.arraySize = names.Count;
             for (int index = 0; index < names.Count; index++) {
                 globalParams.GetArrayElementAtIndex(index).stringValue = names[index];
             }
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return vf;
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            return vrcFury;
         }
 
-        internal static void RenameFullControllerAssets(Component vf, IReadOnlyDictionary<string, string> names, Action<Object> saveAsset) {
-            using var so = new SerializedObject(vf);
-            var content = so.FindProperty("content");
+        internal static void RenameFullControllerAssets(Component vrcFury, IReadOnlyDictionary<string, string> names, Action<Object> saveAsset) {
+            using var serializedObject = new SerializedObject(vrcFury);
+            var content = VRCFuryWrap.Content(serializedObject);
             if (content == null) {
                 return;
             }
             bool changed = false;
-            var prms = content.FindPropertyRelative("prms");
-            for (int index = 0; prms != null && index < prms.arraySize; index++) {
-                var objRef = prms.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.objRef");
+            var parameterEntries = content.FindPropertyRelative("prms");
+            for (int index = 0; parameterEntries != null && index < parameterEntries.arraySize; index++) {
+                var objRef = parameterEntries.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.objRef");
                 if (!(objRef?.objectReferenceValue is VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters asset) || asset.parameters == null ||
                     !asset.parameters.Any(parameter => parameter != null && names.ContainsKey(parameter.name))) {
                     continue;
                 }
-                var copy = Object.Instantiate(asset);
-                copy.name = asset.name;
+                var copy = CopyKeepingName(asset);
                 foreach (var parameter in copy.parameters.Where(expressionParameter => expressionParameter != null && names.ContainsKey(expressionParameter.name))) {
                     parameter.name = names[parameter.name];
                 }
                 saveAsset?.Invoke(copy);
                 objRef.objectReferenceValue = copy;
-                ClearId(prms.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.id"));
+                ClearId(parameterEntries.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.id"));
                 changed = true;
             }
             var menus = content.FindPropertyRelative("menus");
@@ -81,7 +71,7 @@ namespace VAP.Editor {
                 changed = true;
             }
             if (changed) {
-                so.ApplyModifiedPropertiesWithoutUndo();
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
             }
         }
 
@@ -108,8 +98,7 @@ namespace VAP.Editor {
             if (done.TryGetValue(menu, out var existing)) {
                 return existing;
             }
-            var copy = Object.Instantiate(menu);
-            copy.name = menu.name;
+            var copy = CopyKeepingName(menu);
             done[menu] = copy;
             foreach (var control in copy.controls.Where(menuControl => menuControl != null)) {
                 if (control.parameter != null && names.TryGetValue(control.parameter.name ?? "", out string to)) {
@@ -125,9 +114,9 @@ namespace VAP.Editor {
             return copy;
         }
 
-        internal static void AddGlobals(Component vf, IEnumerable<string> names) {
-            using var so = new SerializedObject(vf);
-            var globals = so.FindProperty("content.globalParams");
+        internal static void AddGlobals(Component vrcFury, IEnumerable<string> names) {
+            using var serializedObject = new SerializedObject(vrcFury);
+            var globals = serializedObject.FindProperty("content.globalParams");
             if (globals == null || !globals.isArray) {
                 return;
             }
@@ -145,7 +134,7 @@ namespace VAP.Editor {
                 globals.GetArrayElementAtIndex(globals.arraySize++).stringValue = name;
             }
 
-            so.ApplyModifiedPropertiesWithoutUndo();
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
         }
 
         internal static HashSet<AnimationClip> Clips(AnimatorController controller) {
@@ -202,13 +191,13 @@ namespace VAP.Editor {
                 }).ToArray();
             }
         }
-        internal static IEnumerable<AnimatorController> FullControllers(Component vf) {
-            if (vf == null) {
+        internal static IEnumerable<AnimatorController> FullControllers(Component vrcFury) {
+            if (vrcFury == null) {
                 yield break;
             }
 
-            using var so = new SerializedObject(vf);
-            var controllers = so.FindProperty("content.controllers");
+            using var serializedObject = new SerializedObject(vrcFury);
+            var controllers = serializedObject.FindProperty("content.controllers");
             for (int index = 0; index < (controllers?.arraySize ?? 0); index++) {
                 if (controllers.GetArrayElementAtIndex(index).FindPropertyRelative("controller.objRef")?.objectReferenceValue is AnimatorController controller) {
                     yield return controller;
@@ -229,13 +218,13 @@ namespace VAP.Editor {
                 .Distinct();
         }
 
-        internal static void SwapFullController(Component vf, Func<AnimatorController, AnimatorController> swap) {
-            if (vf == null) {
+        internal static void SwapFullController(Component vrcFury, Func<AnimatorController, AnimatorController> swap) {
+            if (vrcFury == null) {
                 return;
             }
 
-            using var so = new SerializedObject(vf);
-            var controllers = so.FindProperty("content.controllers");
+            using var serializedObject = new SerializedObject(vrcFury);
+            var controllers = serializedObject.FindProperty("content.controllers");
             if (controllers == null || !controllers.isArray) {
                 return;
             }
@@ -257,7 +246,7 @@ namespace VAP.Editor {
                 changed = true;
             }
             if (changed) {
-                so.ApplyModifiedPropertiesWithoutUndo();
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
             }
         }
 
@@ -324,19 +313,19 @@ namespace VAP.Editor {
         static readonly HashSet<string> KeepStrings = new HashSet<string> { "m_Name", "m_Tag" };
 
         static void RenameStrings(Object asset, IReadOnlyDictionary<string, string> names) {
-            using var so = new SerializedObject(asset);
-            var it = so.GetIterator();
+            using var serializedObject = new SerializedObject(asset);
+            var iterator = serializedObject.GetIterator();
             bool changed = false;
             bool enter = true;
-            while (it.Next(enter)) {
-                enter = it.propertyType != SerializedPropertyType.String;
-                if (!enter && !KeepStrings.Contains(it.name) && names.TryGetValue(it.stringValue, out string to)) {
-                    it.stringValue = to;
+            while (iterator.Next(enter)) {
+                enter = iterator.propertyType != SerializedPropertyType.String;
+                if (!enter && !KeepStrings.Contains(iterator.name) && names.TryGetValue(iterator.stringValue, out string to)) {
+                    iterator.stringValue = to;
                     changed = true;
                 }
             }
             if (changed) {
-                so.ApplyModifiedPropertiesWithoutUndo();
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
             }
         }
 
@@ -355,8 +344,7 @@ namespace VAP.Editor {
                 return clip;
             }
 
-            var copy = Object.Instantiate(clip);
-            copy.name = clip.name;
+            var copy = CopyKeepingName(clip);
             foreach (var binding in bindings) {
                 var curve = AnimationUtility.GetEditorCurve(copy, binding);
                 AnimationUtility.SetEditorCurve(copy, binding, null);
@@ -367,9 +355,7 @@ namespace VAP.Editor {
         }
 
         internal static AnimatorController Clone(AnimatorController source, Dictionary<Object, Object> map) {
-            var copy = Object.Instantiate(source);
-            copy.name = source.name;
-            map[source] = copy;
+            var copy = CopyInto(source, map);
             var layers = copy.layers;
             foreach (var layer in layers) {
                 layer.stateMachine = CloneMachine(layer.stateMachine, map);
@@ -405,9 +391,7 @@ namespace VAP.Editor {
                 return (AnimatorStateMachine)done;
             }
 
-            var copy = Object.Instantiate(source);
-            copy.name = source.name;
-            map[source] = copy;
+            var copy = CopyInto(source, map);
             copy.states = source.states.Select(child => new ChildAnimatorState { position = child.position, state = CloneState(child.state, map) }).ToArray();
             copy.stateMachines = source.stateMachines.Select(child => new ChildAnimatorStateMachine { position = child.position, stateMachine = CloneMachine(child.stateMachine, map) }).ToArray();
             copy.behaviours = CloneBehaviours(source.behaviours, map);
@@ -423,9 +407,7 @@ namespace VAP.Editor {
                 return (AnimatorState)done;
             }
 
-            var copy = Object.Instantiate(source);
-            copy.name = source.name;
-            map[source] = copy;
+            var copy = CopyInto(source, map);
             copy.motion = CloneTree(source.motion, map);
             copy.behaviours = CloneBehaviours(source.behaviours, map);
             return copy;
@@ -440,9 +422,7 @@ namespace VAP.Editor {
                 return (Motion)done;
             }
 
-            var copy = Object.Instantiate(source);
-            copy.name = source.name;
-            map[source] = copy;
+            var copy = CopyInto(source, map);
             copy.children = source.children.Select(child => {
                 child.motion = CloneTree(child.motion, map);
                 return child;
@@ -451,18 +431,11 @@ namespace VAP.Editor {
         }
 
         static StateMachineBehaviour[] CloneBehaviours(StateMachineBehaviour[] source, Dictionary<Object, Object> map) {
-            return source.Where(behaviour => behaviour != null).Select(behaviour => {
-                var copy = Object.Instantiate(behaviour);
-                copy.name = behaviour.name;
-                map[behaviour] = copy;
-                return copy;
-            }).ToArray();
+            return source.Where(behaviour => behaviour != null).Select(behaviour => CopyInto(behaviour, map)).ToArray();
         }
 
         static T CloneTransition<T>(T source, Dictionary<Object, Object> map) where T : AnimatorTransitionBase {
-            var copy = Object.Instantiate(source);
-            copy.name = source.name;
-            map[source] = copy;
+            var copy = CopyInto(source, map);
             if (source.destinationState != null) {
                 copy.destinationState = Mapped(source.destinationState, map);
             }
@@ -471,6 +444,24 @@ namespace VAP.Editor {
                 copy.destinationStateMachine = Mapped(source.destinationStateMachine, map);
             }
 
+            return copy;
+        }
+
+        internal static T AddHidden<T>(List<Object> made, T item) where T : Object {
+            item.hideFlags = HideFlags.HideInHierarchy;
+            made.Add(item);
+            return item;
+        }
+
+        internal static T CopyKeepingName<T>(T source) where T : Object {
+            var copy = Object.Instantiate(source);
+            copy.name = source.name;
+            return copy;
+        }
+
+        static T CopyInto<T>(T source, Dictionary<Object, Object> map) where T : Object {
+            var copy = CopyKeepingName(source);
+            map[source] = copy;
             return copy;
         }
 

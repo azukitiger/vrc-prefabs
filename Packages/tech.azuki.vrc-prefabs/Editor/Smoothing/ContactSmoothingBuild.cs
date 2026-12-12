@@ -41,8 +41,8 @@ namespace VAP.Editor {
         }
 
         internal static string Parameter(Component receiver) {
-            using var so = new SerializedObject(receiver);
-            string value = so.FindProperty("parameter")?.stringValue;
+            using var serializedObject = new SerializedObject(receiver);
+            string value = serializedObject.FindProperty("parameter")?.stringValue;
             return string.IsNullOrEmpty(value) ? null : value;
         }
 
@@ -258,7 +258,7 @@ namespace VAP.Editor {
         internal static void Process(GameObject avatarRoot, Action<Object> saveAsset) {
             var all = avatarRoot.GetComponentsInChildren<VAPSmoothing>(true);
             var fullControllers = avatarRoot.GetComponentsInChildren<VAPFullController>(true).Where(fullController => fullController.frameTime).ToArray();
-            var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
+            var vrcFuryType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
             var feature = VRCFuryWrap.FindType(FullControllerSource.FeatureType);
             var descriptors = avatarRoot.GetComponentsInChildren<VAPDescriptorExpressions>(true).Where(expressions => expressions.frameTime && expressions.Other() == null).ToArray();
             bool needed = fullControllers.Length > 0 || descriptors.Length > 0 || PupilDilationBuild.SpeedParameter() != null && PupilDilationBuild.Active(avatarRoot);
@@ -271,10 +271,10 @@ namespace VAP.Editor {
                 throw new InvalidOperationException(Log + string.Join("\n", repeats.Select(row => RepeatMessage(row.name, row.by))));
             }
 
-            if (vfType == null || feature == null) {
+            if (vrcFuryType == null || feature == null) {
                 Debug.LogWarning(Log + "VRCFury is not installed; smoothing skipped.", avatarRoot);
             } else {
-                ScopeInputs(avatarRoot, all, vfType, feature, saveAsset);
+                ScopeInputs(avatarRoot, all, vrcFuryType, feature, saveAsset);
                 var inputs = new Dictionary<string, VAPSmoothing>();
                 var speeds = new Dictionary<string, float>();
                 var contacts = new List<(VAPSmoothing smoothing, Contact contact)>();
@@ -336,8 +336,8 @@ namespace VAP.Editor {
                         Rename(pair.Key, pair.Value, saveAsset);
                     }
 
-                    var globals = AddFrameTime(avatarRoot, vfType, feature, speeds, linear, contacts, saveAsset);
-                    ExposeFrameTime(avatarRoot, vfType, globals);
+                    var globals = AddFrameTime(avatarRoot, vrcFuryType, feature, speeds, linear, contacts, saveAsset);
+                    ExposeFrameTime(avatarRoot, vrcFuryType, globals);
                 }
             }
             foreach (var smoothing in all) {
@@ -345,7 +345,7 @@ namespace VAP.Editor {
             }
         }
 
-        static void ScopeInputs(GameObject avatarRoot, IEnumerable<VAPSmoothing> all, Type vfType, Type feature, Action<Object> saveAsset) {
+        static void ScopeInputs(GameObject avatarRoot, IEnumerable<VAPSmoothing> all, Type vrcFuryType, Type feature, Action<Object> saveAsset) {
             var done = new HashSet<Component>();
             foreach (var smoothing in all) {
                 string type = smoothing is VAPPhysBoneSmoothing ? PhysBoneType : ReceiverType;
@@ -357,8 +357,8 @@ namespace VAP.Editor {
                     var names = new HashSet<string>(SourceParameters(source)) { root };
                     Component host = null;
                     for (var transform = source.transform; transform != null; transform = transform.parent) {
-                        var found = transform.GetComponents(vfType).FirstOrDefault(vf => IsFullController(vf, feature) && !IsGlobal(vf, root) &&
-                            ControllerCopy.FullControllers(vf).SelectMany(controller => controller.parameters).Any(parameter => names.Contains(parameter.name)));
+                        var found = transform.GetComponents(vrcFuryType).FirstOrDefault(vrcFury => IsFullController(vrcFury, feature) && !IsGlobal(vrcFury, root) &&
+                            ControllerCopy.FullControllers(vrcFury).SelectMany(controller => controller.parameters).Any(parameter => names.Contains(parameter.name)));
                         if (found != null) {
                             host = found;
                         }
@@ -385,46 +385,46 @@ namespace VAP.Editor {
                             outputs[output] = user.outputParameter;
                         }
                     }
-                    using (var so = new SerializedObject(source)) {
-                        so.FindProperty("parameter").stringValue = scoped;
-                        so.ApplyModifiedPropertiesWithoutUndo();
+                    using (var serializedObject = new SerializedObject(source)) {
+                        serializedObject.FindProperty("parameter").stringValue = scoped;
+                        serializedObject.ApplyModifiedPropertiesWithoutUndo();
                     }
                     foreach (var user in users) {
-                        using var uso = new SerializedObject(user);
+                        using var userObject = new SerializedObject(user);
                         foreach (var field in new[] { "contactParameter", "physBoneParameter" }) {
-                            var prop = uso.FindProperty(field);
-                            if (prop != null && map.TryGetValue(prop.stringValue, out string to)) {
-                                prop.stringValue = to;
+                            var property = userObject.FindProperty(field);
+                            if (property != null && map.TryGetValue(property.stringValue, out string to)) {
+                                property.stringValue = to;
                             }
                         }
-                        uso.ApplyModifiedPropertiesWithoutUndo();
+                        userObject.ApplyModifiedPropertiesWithoutUndo();
                     }
                     foreach (var pair in outputs) {
                         map[pair.Key] = pair.Value;
                     }
-                    foreach (var vf in hosts) {
-                        ControllerCopy.SwapFullController(vf, controller => ControllerCopy.Rename(controller, map, saveAsset));
-                        var wrapper = vf.GetComponents<VAPFullController>().FirstOrDefault(fullController => fullController.wrapped == vf);
+                    foreach (var vrcFury in hosts) {
+                        ControllerCopy.SwapFullController(vrcFury, controller => ControllerCopy.Rename(controller, map, saveAsset));
+                        var wrapper = vrcFury.GetComponents<VAPFullController>().FirstOrDefault(fullController => fullController.wrapped == vrcFury);
                         if (wrapper != null) {
                             EyeLookBuild.AddPendingNames(wrapper, map);
                         } else {
-                            ControllerCopy.RenameFullControllerAssets(vf, map, saveAsset);
+                            ControllerCopy.RenameFullControllerAssets(vrcFury, map, saveAsset);
                         }
-                        ControllerCopy.AddGlobals(vf, map.Values);
+                        ControllerCopy.AddGlobals(vrcFury, map.Values);
                     }
                     Debug.Log(Log + $"{source.name}: \"{root}\" is used by the VRCFury Full Controller on {string.Join(", ", hosts.Select(component => component.name))}, so it was renamed to \"{scoped}\" and made global there.", source);
                 }
             }
         }
 
-        static bool IsFullController(Component vf, Type feature) {
-            using var so = new SerializedObject(vf);
-            return so.FindProperty("content")?.managedReferenceValue?.GetType() == feature;
+        static bool IsFullController(Component vrcFury, Type feature) {
+            using var serializedObject = new SerializedObject(vrcFury);
+            return VRCFuryWrap.Content(serializedObject)?.managedReferenceValue?.GetType() == feature;
         }
 
-        static bool IsGlobal(Component vf, string name) {
-            using var so = new SerializedObject(vf);
-            var globals = so.FindProperty("content.globalParams");
+        static bool IsGlobal(Component vrcFury, string name) {
+            using var serializedObject = new SerializedObject(vrcFury);
+            var globals = serializedObject.FindProperty("content.globalParams");
             bool global = false;
             for (int index = 0; globals != null && index < globals.arraySize; index++) {
                 string group = globals.GetArrayElementAtIndex(index).stringValue ?? "";
@@ -513,15 +513,15 @@ namespace VAP.Editor {
             }
         }
 
-        static void ExposeFrameTime(GameObject avatarRoot, Type vfType, IEnumerable<string> parameters) {
+        static void ExposeFrameTime(GameObject avatarRoot, Type vrcFuryType, IEnumerable<string> parameters) {
             var names = new HashSet<string>(parameters);
-            foreach (var vf in avatarRoot.GetComponentsInChildren(vfType, true)) {
-                var used = ControllerCopy.FullControllers(vf).SelectMany(controller => controller.parameters).Select(parameter => parameter.name).Where(names.Contains).Distinct().ToList();
+            foreach (var vrcFury in avatarRoot.GetComponentsInChildren(vrcFuryType, true)) {
+                var used = ControllerCopy.FullControllers(vrcFury).SelectMany(controller => controller.parameters).Select(parameter => parameter.name).Where(names.Contains).Distinct().ToList();
                 if (used.Count == 0) {
                     continue;
                 }
 
-                ControllerCopy.AddGlobals(vf, used);
+                ControllerCopy.AddGlobals(vrcFury, used);
             }
         }
 
@@ -562,9 +562,9 @@ namespace VAP.Editor {
             return null;
         }
 
-        static List<string> AddFrameTime(GameObject avatarRoot, Type vfType, Type feature, Dictionary<string, float> customSpeeds,
+        static List<string> AddFrameTime(GameObject avatarRoot, Type vrcFuryType, Type feature, Dictionary<string, float> customSpeeds,
             Dictionary<string, float> customLinear, List<(VAPSmoothing smoothing, Contact contact)> contacts, Action<Object> saveAsset) {
-            RemoveFrameTime(avatarRoot, vfType);
+            RemoveFrameTime(avatarRoot, vrcFuryType);
             var speeds = new Dictionary<string, float>();
             var linear = new Dictionary<string, float>();
             foreach (var factor in Defaults()) {
@@ -586,11 +586,11 @@ namespace VAP.Editor {
             }
 
             var globals = speeds.Keys.Concat(linear.Keys).Append(FrameTime).Concat(contacts.SelectMany(item => Globals(item.smoothing, item.contact))).Distinct().ToList();
-            ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, "VAP Smoothing"), vfType, feature, globals.Append(Weight).Distinct(), (controller, VRCAvatarDescriptor.AnimLayerType.FX));
+            ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, "VAP Smoothing"), vrcFuryType, feature, globals.Append(Weight).Distinct(), (controller, VRCAvatarDescriptor.AnimLayerType.FX));
             return globals;
         }
 
-        static void RemoveFrameTime(GameObject avatarRoot, Type vfType) {
+        static void RemoveFrameTime(GameObject avatarRoot, Type vrcFuryType) {
             var objects = new HashSet<GameObject>();
             foreach (var transform in avatarRoot.GetComponentsInChildren<Transform>(true)) {
                 if (transform != avatarRoot.transform && IsFrameTimePrefab(transform.gameObject)) {
@@ -598,9 +598,9 @@ namespace VAP.Editor {
                 }
             }
 
-            foreach (var vf in avatarRoot.GetComponentsInChildren(vfType, true)) {
-                using var so = new SerializedObject(vf);
-                var controllers = so.FindProperty("content.controllers");
+            foreach (var vrcFury in avatarRoot.GetComponentsInChildren(vrcFuryType, true)) {
+                using var serializedObject = new SerializedObject(vrcFury);
+                var controllers = serializedObject.FindProperty("content.controllers");
                 if (controllers == null || !controllers.isArray) {
                     continue;
                 }
@@ -609,9 +609,9 @@ namespace VAP.Editor {
                 for (int index = controllers.arraySize - 1; index >= 0; index--) {
                     var wrapper = controllers.GetArrayElementAtIndex(index).FindPropertyRelative("controller");
                     string id = wrapper?.FindPropertyRelative("id")?.stringValue ?? "";
-                    var obj = wrapper?.FindPropertyRelative("objRef")?.objectReferenceValue;
+                    var referenced = wrapper?.FindPropertyRelative("objRef")?.objectReferenceValue;
                     if (id.StartsWith(FrameTimeGuid) ||
-                        (obj != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(obj, out string guid, out long _) && guid == FrameTimeGuid)) {
+                        (referenced != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(referenced, out string guid, out long _) && guid == FrameTimeGuid)) {
                         controllers.DeleteArrayElementAtIndex(index);
                         removed = true;
                     }
@@ -620,26 +620,26 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                so.ApplyModifiedPropertiesWithoutUndo();
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
                 if (controllers.arraySize > 0) {
                     continue;
                 }
 
-                var go = vf.gameObject;
-                Object.DestroyImmediate(vf);
-                if (go != avatarRoot && go.transform.childCount == 0 && go.GetComponents<Component>().Length == 1) {
-                    objects.Add(go);
+                var gameObject = vrcFury.gameObject;
+                Object.DestroyImmediate(vrcFury);
+                if (gameObject != avatarRoot && gameObject.transform.childCount == 0 && gameObject.GetComponents<Component>().Length == 1) {
+                    objects.Add(gameObject);
                 }
             }
-            foreach (var go in objects) {
-                if (go != null) {
-                    Object.DestroyImmediate(go);
+            foreach (var gameObject in objects) {
+                if (gameObject != null) {
+                    Object.DestroyImmediate(gameObject);
                 }
             }
         }
 
-        static bool IsFrameTimePrefab(GameObject go) {
-            var source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(go);
+        static bool IsFrameTimePrefab(GameObject gameObject) {
+            var source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(gameObject);
             return source != null && source.transform.parent == null
                 && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(source, out string guid, out long _) && guid == FrameTimePrefabGuid;
         }
@@ -841,8 +841,8 @@ namespace VAP.Editor {
             InPhase(BuildPhase.Transforming)
                 .AfterPlugin("tech.azuki.vrc-prefabs.play-audio-clips")
                 .BeforePlugin("tech.azuki.vrc-prefabs.expressions")
-                .Run("Add contact smoothing", ctx =>
-                    ContactSmoothingBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
+                .Run("Add contact smoothing", context =>
+                    ContactSmoothingBuild.Process(context.AvatarRootObject, context.AssetSaver.SaveAsset));
         }
     }
 #endif

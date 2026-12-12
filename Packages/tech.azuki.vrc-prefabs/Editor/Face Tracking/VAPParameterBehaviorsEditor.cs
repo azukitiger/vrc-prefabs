@@ -143,20 +143,20 @@ namespace VAP.Editor {
             bool locked = Locked;
             copyAll.SetEnabled(one);
             paste.SetEnabled(one && !locked);
-            multi.style.display = one ? DisplayStyle.None : DisplayStyle.Flex;
-            single.style.display = one ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(multi, !one);
+            VAPUI.SetVisible(single, one);
             if (!one) {
                 return;
             }
             sharedRow.SetEnabled(!locked);
-            var setProp = serializedObject.FindProperty("blendshapesSet");
+            var setProperty = serializedObject.FindProperty("blendshapesSet");
             bool per = PerBehavior;
             sharedField.SetEnabled(!per);
-            string problem = !per && !string.IsNullOrEmpty(setProp.stringValue) ? SetProblem(setProp.stringValue) : null;
-            bool showIcon = !per && !string.IsNullOrEmpty(setProp.stringValue) && (problem != null || Descriptor != null);
+            string problem = !per && !string.IsNullOrEmpty(setProperty.stringValue) ? SetProblem(setProperty.stringValue) : null;
+            bool showIcon = !per && !string.IsNullOrEmpty(setProperty.stringValue) && (problem != null || Descriptor != null);
             setIcon.style.visibility = showIcon ? Visibility.Visible : Visibility.Hidden;
             setIcon.image = EditorGUIUtility.IconContent(problem != null ? "console.warnicon.sml" : "TestPassed").image;
-            setIcon.tooltip = problem ?? $"Found \"{setProp.stringValue}\" on this avatar.";
+            setIcon.tooltip = problem ?? $"Found \"{setProperty.stringValue}\" on this avatar.";
 
             var list = serializedObject.FindProperty("parameterBehaviors");
             var keyList = serializedObject.FindProperty("trackingKeyBehaviors");
@@ -181,10 +181,10 @@ namespace VAP.Editor {
                     }
                 }
             }
-            note.style.display = Tab != TabTrackingKey && HasProblem(list) ? DisplayStyle.Flex : DisplayStyle.None;
-            blendshapeExtras.style.display = Tab == TabBlendshape ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(note, Tab != TabTrackingKey && HasProblem(list));
+            VAPUI.SetVisible(blendshapeExtras, Tab == TabBlendshape);
             generateToggle.SetEnabled(true);
-            correctivesRoot.style.display = generate ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(correctivesRoot, generate);
             if (Tab == TabBlendshape && generate) {
                 correctives.Refresh(locked);
             }
@@ -304,9 +304,9 @@ namespace VAP.Editor {
             return ParameterBehaviorsBuild.WithSharedSet(ParameterBehaviorsBuild.Copy(behaviors.parameterBehaviors[index]), behaviors);
         }
 
-        internal static void SearchButton(Rect search, GUIContent content, VRCAvatarDescriptor descriptor, SerializedProperty prop) {
+        internal static void SearchButton(Rect search, GUIContent content, VRCAvatarDescriptor descriptor, SerializedProperty property) {
             if (GUI.Button(search, content, SearchStyle)) {
-                new SearchDropdown("Blendshape", "No blendshapes on this avatar", AvatarBlendshapes(descriptor), VAPEditorGUI.Setter(prop)).Show(search);
+                new SearchDropdown("Blendshape", "No blendshapes on this avatar", AvatarBlendshapes(descriptor), VAPEditorGUI.Setter(property)).Show(search);
             }
         }
 
@@ -343,7 +343,7 @@ namespace VAP.Editor {
                 return "No blendshape selected: this behavior has no effect without one.";
             }
 
-            var shapes = ftShapes.Value;
+            var shapes = faceTrackingShapes.Value;
             if (shapes != null && !shapes.Contains(name)) {
                 return "Not found on any Face Tracking Mesh. It still applies at runtime if the blendshape is added (e.g. by a build-time tool).";
             }
@@ -374,12 +374,12 @@ namespace VAP.Editor {
             return false;
         }
 
-        Cached<HashSet<string>> ftShapes;
+        Cached<HashSet<string>> faceTrackingShapes;
         Cached<Dictionary<string, string[]>> sets;
         CorrectivesSection correctives;
 
         void OnEnable() {
-            ftShapes = new Cached<HashSet<string>>(1.0, () =>
+            faceTrackingShapes = new Cached<HashSet<string>>(1.0, () =>
                 Descriptor is VRCAvatarDescriptor descriptor ? ParameterBehaviorsBuild.FaceTrackingBlendshapes(descriptor) : null);
             sets = new Cached<Dictionary<string, string[]>>(1.0, () => VAPEditorGUI.AvatarSets(Descriptor));
             correctives = new CorrectivesSection(serializedObject, () => Descriptor, sets);
@@ -394,7 +394,7 @@ namespace VAP.Editor {
             }
 
             list.index = listIndex;
-            var so = array.serializedObject;
+            var arrayObject = array.serializedObject;
             string path = array.propertyPath;
             var menu = new GenericMenu();
             if (canCopy) {
@@ -404,13 +404,13 @@ namespace VAP.Editor {
                     FaceTrackingClipboard.SerializeParameterBehaviors(copies));
             }
             menu.AddItem(DeleteContent, false, () => {
-                so.Update();
-                var property = so.FindProperty(path);
+                arrayObject.Update();
+                var property = arrayObject.FindProperty(path);
                 if (arrayIndex < property.arraySize) {
                     property.DeleteArrayElementAtIndex(arrayIndex);
                 }
 
-                so.ApplyModifiedProperties();
+                arrayObject.ApplyModifiedProperties();
                 list.index = -1;
             });
             menu.ShowAsContext();
@@ -463,14 +463,14 @@ namespace VAP.Editor {
                 }
 
                 const float searchWidth = 22f;
-                var nameProp = element.FindPropertyRelative("targetBlendshapeName");
+                var nameProperty = element.FindPropertyRelative("targetBlendshapeName");
                 var field = new Rect(header.mode.xMax + 4f, header.mode.y, stripEnd - header.mode.xMax - 6f - searchWidth, Line);
-                VAPEditorGUI.StringField(field, nameProp);
-                if (BlendshapeProblem(nameProp.stringValue) is string problem) {
+                VAPEditorGUI.StringField(field, nameProperty);
+                if (BlendshapeProblem(nameProperty.stringValue) is string problem) {
                     VAPEditorGUI.WarningIcon(field, problem);
                 }
 
-                SearchButton(new Rect(field.xMax + 2f, header.mode.y, searchWidth, Line), SearchContent, Descriptor, nameProp);
+                SearchButton(new Rect(field.xMax + 2f, header.mode.y, searchWidth, Line), SearchContent, Descriptor, nameProperty);
             }
         }
 
@@ -489,10 +489,10 @@ namespace VAP.Editor {
             if (descriptor == null) {
                 return result;
             }
-            foreach (var smr in descriptor.GetComponentsInChildren<SkinnedMeshRenderer>(true)) {
-                var names = Blendshapes.Names(smr.sharedMesh);
+            foreach (var skinnedMeshRenderer in descriptor.GetComponentsInChildren<SkinnedMeshRenderer>(true)) {
+                var names = Blendshapes.Names(skinnedMeshRenderer.sharedMesh);
                 if (names.Length > 0) {
-                    result.Add((smr.name, names));
+                    result.Add((skinnedMeshRenderer.name, names));
                 }
             }
             return result;
@@ -542,7 +542,7 @@ namespace VAP.Editor {
             return (PerBehavior ? Step : 0f) + (ItemNote(key, TrackingKeyGroups.Resolve(key), set) != null ? Step : 0f);
         }
 
-        string ItemSet(SerializedProperty setProp) => PerBehavior ? setProp.stringValue : SharedSet ?? setProp.stringValue;
+        string ItemSet(SerializedProperty setProperty) => PerBehavior ? setProperty.stringValue : SharedSet ?? setProperty.stringValue;
 
         static readonly GUIContent SetLabel = new GUIContent("Blendshapes Set",
             "Required. The Blendshapes Set whose blendshapes for these tracking keys are limited. " +
@@ -552,9 +552,9 @@ namespace VAP.Editor {
         void DrawTrackingEntry(Rect rect, SerializedProperty array, int index) {
             var entry = array.GetArrayElementAtIndex(index);
             var behavior = entry.FindPropertyRelative("behavior");
-            var keyProp = entry.FindPropertyRelative("trackingKey");
-            var modeProp = entry.FindPropertyRelative("mode");
-            var setProp = entry.FindPropertyRelative("blendshapesSet");
+            var keyProperty = entry.FindPropertyRelative("trackingKey");
+            var modeProperty = entry.FindPropertyRelative("mode");
+            var setProperty = entry.FindPropertyRelative("blendshapesSet");
 
             float sdkWidth = rect.width;
             var header = HeaderGeometry(rect, sdkWidth, 0f);
@@ -564,45 +564,45 @@ namespace VAP.Editor {
                 behavior.isExpanded = true;
             }
 
-            float insertH = InsertHeightFor(entry);
-            var insert = new Rect(rect.x, rect.y + HeaderHeight, sdkWidth, insertH);
-            DrawSdk(rect, behavior, sdkWidth, sdkWidth, header.row.x, header.targetXMax, insertH, insert, null, () =>
-                DrawTrackingControls(rect, array, index, header, full, insert, keyProp, modeProp, setProp));
+            float insertHeight = InsertHeightFor(entry);
+            var insert = new Rect(rect.x, rect.y + HeaderHeight, sdkWidth, insertHeight);
+            DrawSdk(rect, behavior, sdkWidth, sdkWidth, header.row.x, header.targetXMax, insertHeight, insert, null, () =>
+                DrawTrackingControls(rect, array, index, header, full, insert, keyProperty, modeProperty, setProperty));
         }
 
         void DrawTrackingControls(Rect rect, SerializedProperty array, int index, Header header, Header full, Rect insert,
-            SerializedProperty keyProp, SerializedProperty modeProp, SerializedProperty setProp) {
+            SerializedProperty keyProperty, SerializedProperty modeProperty, SerializedProperty setProperty) {
             var modeRect = new Rect(header.row.x, header.mode.y, header.mode.xMax - header.row.x, Line);
-            int limit = modeProp.intValue == ModeLimitMin ? 1 : 0;
+            int limit = modeProperty.intValue == ModeLimitMin ? 1 : 0;
             int pickedLimit = EditorGUI.Popup(modeRect, limit, LimitModeNames);
             if (pickedLimit != limit) {
-                modeProp.intValue = pickedLimit == 1 ? ModeLimitMin : ModeLimitMax;
+                modeProperty.intValue = pickedLimit == 1 ? ModeLimitMin : ModeLimitMax;
             }
 
             var keyRect = new Rect(modeRect.xMax + 4f, modeRect.y, header.targetXMax - modeRect.xMax - 4f, Line);
-            var keys = TrackingKeyGroups.Resolve(keyProp.stringValue);
-            string itemSet = ItemSet(setProp);
+            var keys = TrackingKeyGroups.Resolve(keyProperty.stringValue);
+            string itemSet = ItemSet(setProperty);
             GUIContent keyLabel;
-            if (string.IsNullOrEmpty(keyProp.stringValue)) {
+            if (string.IsNullOrEmpty(keyProperty.stringValue)) {
                 keyLabel = KeyPrompt;
             } else {
-                string keyText = keys != null && keys.Length > 1 ? $"{keyProp.stringValue}  ({keys.Length} keys)" : keyProp.stringValue;
+                string keyText = keys != null && keys.Length > 1 ? $"{keyProperty.stringValue}  ({keys.Length} keys)" : keyProperty.stringValue;
                 string keyTooltip = keys == null ? "Unknown tracking key." : string.Join("\n", keys.Select(keyIndex => TrackingKeyGroups.Keys[keyIndex]));
                 keyLabel = new GUIContent(keyText, keyTooltip);
             }
             if (EditorGUI.DropdownButton(keyRect, keyLabel, FocusType.Keyboard)) {
-                TrackingKeyGroups.ShowMenu(keyRect, keyProp.stringValue, VAPEditorGUI.Setter(keyProp));
+                TrackingKeyGroups.ShowMenu(keyRect, keyProperty.stringValue, VAPEditorGUI.Setter(keyProperty));
             }
 
             if (insert.height > 0f) {
                 bool per = PerBehavior;
                 float previewY = insert.y + 2f;
                 if (per) {
-                    var field = DrawSetRow(insert.x, previewY, insert.width, SetLabel, setProp);
-                    SetIcon(field, setProp.stringValue);
+                    var field = DrawSetRow(insert.x, previewY, insert.width, SetLabel, setProperty);
+                    SetIcon(field, setProperty.stringValue);
                     previewY += Step;
                 }
-                if (ItemNote(keyProp.stringValue, keys, itemSet) is string note) {
+                if (ItemNote(keyProperty.stringValue, keys, itemSet) is string note) {
                     float previewX = insert.x + ItemLabelWidth;
                     var previewRect = new Rect(previewX, previewY, insert.xMax - previewX, Line);
                     EditorGUI.LabelField(previewRect, note, EditorStyles.miniLabel);
@@ -634,11 +634,11 @@ namespace VAP.Editor {
         static readonly GUIContent WeightSetLabel = new GUIContent("Blendshapes Set",
             "This Blendshapes Set's weight controls how strongly to apply. Leave empty to always fully apply.");
 
-        static Rect DrawSetRow(float horizontal, float vertical, float width, GUIContent label, SerializedProperty prop) {
+        static Rect DrawSetRow(float horizontal, float vertical, float width, GUIContent label, SerializedProperty property) {
             float labelWidth = ItemLabelWidth;
             EditorGUI.LabelField(new Rect(horizontal + 15f, vertical, labelWidth - 15f, Line), label);
             var field = new Rect(horizontal + labelWidth, vertical, (width - labelWidth) * 0.5f, Line);
-            VAPEditorGUI.StringField(field, prop);
+            VAPEditorGUI.StringField(field, property);
             return field;
         }
 
@@ -669,41 +669,41 @@ namespace VAP.Editor {
             return new Header { row = row, mode = mode, targetXMax = combineX - 4f };
         }
 
-        void DrawSdk(Rect rect, SerializedProperty sdk, float sdkWidth, float headerWidth, float strip0, float strip1, float insertH,
+        void DrawSdk(Rect rect, SerializedProperty sdk, float sdkWidth, float headerWidth, float stripStart, float stripFinish, float insertHeight,
             Rect? insertRect, SerializedProperty array, System.Action drawOwn) {
-            float sdkH = EditorGUI.GetPropertyHeight(sdk, GUIContent.none, true);
-            float headerH = HeaderHeight;
+            float sdkHeight = EditorGUI.GetPropertyHeight(sdk, GUIContent.none, true);
+            float headerHeight = HeaderHeight;
             bool custom = HasCustomExpression(sdk);
-            float bodyEnd = custom ? sdkH - 5f - Step : sdkH;
+            float bodyEnd = custom ? sdkHeight - 5f - Step : sdkHeight;
             float rightEnd = headerWidth > rect.width ? rect.xMax - EditorStyles.helpBox.padding.right : rect.xMax;
 
-            var stripBox = new Rect(strip0, rect.y, strip1 - strip0, headerH);
-            var rightBox = new Rect(rightEnd, rect.y, rect.xMax - rightEnd, headerH);
+            var stripBox = new Rect(stripStart, rect.y, stripFinish - stripStart, headerHeight);
+            var rightBox = new Rect(rightEnd, rect.y, rect.xMax - rightEnd, headerHeight);
             var currentEvent = Event.current;
             if (currentEvent.type == EventType.Repaint) {
-                BoxPiece(stripBox, rect, headerH);
-                BoxPiece(rightBox, rect, headerH);
+                BoxPiece(stripBox, rect, headerHeight);
+                BoxPiece(rightBox, rect, headerHeight);
             }
 
             drawOwn();
 
             bool blendshapeMode = IsBlendshapeMode(sdk);
             int count = sdk.FindPropertyRelative("inputTrackingKeys").arraySize;
-            float inputsH = InputsHeight(custom, count);
-            float inputsTop = sdkH - 5f - inputsH;
+            float inputsHeight = InputsHeight(custom, count);
+            float inputsTop = sdkHeight - 5f - inputsHeight;
 
-            string warnText = sdk.isExpanded ? InputWarning(sdk, custom, count) : null;
-            float warnH = WarningHeight(warnText, sdkWidth);
-            float warnTop = inputsTop - (blendshapeMode ? Step : 0f) - warnH;
+            string warningText = sdk.isExpanded ? InputWarning(sdk, custom, count) : null;
+            float warningHeight = WarningHeight(warningText, sdkWidth);
+            float warningTop = inputsTop - (blendshapeMode ? Step : 0f) - warningHeight;
             float extra = custom ? ExpressionHeight(sdk) - Line : 0f;
-            float targetH = sdk.isExpanded ? Mathf.Max(0f, warnTop - headerH) : 0f;
+            float targetHeight = sdk.isExpanded ? Mathf.Max(0f, warningTop - headerHeight) : 0f;
             bool hideWeight = sdk.isExpanded && blendshapeMode && !PerBehavior;
-            float hiddenH = hideWeight ? Step : 0f;
-            float Shift(float vertical) => vertical - (targetH > 0f && vertical >= warnTop ? targetH : 0f)
-                                      - (warnH > 0f && vertical >= warnTop + warnH ? warnH : 0f)
-                                      - (hideWeight && vertical >= inputsTop ? hiddenH : 0f);
-            var warnRow = new Rect(rect.x, rect.y + insertH + sdkH - 5f + extra - targetH - hiddenH - warnH,
-                sdkWidth, warnH - EditorGUIUtility.standardVerticalSpacing);
+            float hiddenHeight = hideWeight ? Step : 0f;
+            float Shift(float vertical) => vertical - (targetHeight > 0f && vertical >= warningTop ? targetHeight : 0f)
+                                      - (warningHeight > 0f && vertical >= warningTop + warningHeight ? warningHeight : 0f)
+                                      - (hideWeight && vertical >= inputsTop ? hiddenHeight : 0f);
+            var warningRow = new Rect(rect.x, rect.y + insertHeight + sdkHeight - 5f + extra - targetHeight - hiddenHeight - warningHeight,
+                sdkWidth, warningHeight - EditorGUIUtility.standardVerticalSpacing);
             lastWidth = sdkWidth;
 
             Rect weightRow = default;
@@ -711,14 +711,14 @@ namespace VAP.Editor {
             if (sdk.isExpanded && blendshapeMode) {
                 weightTop = inputsTop - Step;
                 if (!hideWeight) {
-                    weightRow = new Rect(rect.x, rect.y + insertH + Shift(weightTop), sdkWidth, Step);
+                    weightRow = new Rect(rect.x, rect.y + insertHeight + Shift(weightTop), sdkWidth, Step);
                     DrawSetRow(rect.x, weightRow.y, sdkWidth, WeightSetLabel, sdk.FindPropertyRelative("weightBlendSetName"));
                 }
             }
 
             Rect expressionRow = default;
             if (custom) {
-                expressionRow = new Rect(rect.x + 15f, rect.y + insertH + Shift(bodyEnd), sdkWidth - 15f, ExpressionHeight(sdk));
+                expressionRow = new Rect(rect.x + 15f, rect.y + insertHeight + Shift(bodyEnd), sdkWidth - 15f, ExpressionHeight(sdk));
                 DrawExpression(expressionRow, sdk);
             }
 
@@ -735,8 +735,8 @@ namespace VAP.Editor {
                 owned.Add(weightRow);
             }
 
-            if (warnH > 0f) {
-                owned.Add(warnRow);
+            if (warningHeight > 0f) {
+                owned.Add(warningRow);
             }
 
             if ((currentEvent.type == EventType.MouseDown || currentEvent.type == EventType.MouseUp || currentEvent.type == EventType.ContextClick)
@@ -755,48 +755,48 @@ namespace VAP.Editor {
                 return true;
             }
 
-            Piece(new Rect(rect.x, rect.y, strip0 - rect.x, headerH), rect.position, sdk, headerWidth, sdkH);
+            Piece(new Rect(rect.x, rect.y, stripStart - rect.x, headerHeight), rect.position, sdk, headerWidth, sdkHeight);
             if (Changed()) {
                 return;
             }
 
-            Piece(new Rect(strip1, rect.y, rightEnd - strip1, headerH), rect.position, sdk, headerWidth, sdkH);
+            Piece(new Rect(stripFinish, rect.y, rightEnd - stripFinish, headerHeight), rect.position, sdk, headerWidth, sdkHeight);
             if (Changed()) {
                 return;
             }
 
-            if (sdk.isExpanded && bodyEnd > headerH) {
-                float top = rect.y + insertH;
+            if (sdk.isExpanded && bodyEnd > headerHeight) {
+                float top = rect.y + insertHeight;
                 var cuts = new List<(float start, float end)>();
-                if (weightTop > headerH) {
+                if (weightTop > headerHeight) {
                     cuts.Add((weightTop, weightTop + Step));
                 }
 
-                if (warnH > 0f) {
-                    cuts.Add((warnTop, warnTop + warnH));
+                if (warningHeight > 0f) {
+                    cuts.Add((warningTop, warningTop + warningHeight));
                 }
 
-                if (targetH > 0f) {
-                    cuts.Add((headerH, warnTop));
+                if (targetHeight > 0f) {
+                    cuts.Add((headerHeight, warningTop));
                 }
 
                 cuts.Sort((first, second) => first.start.CompareTo(second.start));
-                float from = headerH;
+                float from = headerHeight;
                 cuts.Add((bodyEnd, bodyEnd));
                 foreach (var cut in cuts) {
                     float to = Mathf.Min(cut.start, bodyEnd);
                     if (to > from) {
                         float shift = Shift(from) - from;
                         Piece(new Rect(rect.x, top + from + shift, sdkWidth, to - from),
-                            new Vector2(rect.x, top + shift), sdk, sdkWidth, sdkH);
+                            new Vector2(rect.x, top + shift), sdk, sdkWidth, sdkHeight);
                         if (Changed()) {
                             return;
                         }
                     }
                     from = Mathf.Max(from, cut.end);
                 }
-                if (warnH > 0f && currentEvent.type == EventType.Repaint) {
-                    EditorGUI.HelpBox(warnRow, warnText, MessageType.Warning);
+                if (warningHeight > 0f && currentEvent.type == EventType.Repaint) {
+                    EditorGUI.HelpBox(warningRow, warningText, MessageType.Warning);
                 }
             }
         }
@@ -850,13 +850,13 @@ namespace VAP.Editor {
             : Mathf.Max(38f, EditorStyles.helpBox.CalcHeight(new GUIContent(text), Mathf.Max(100f, width - 35f)))
               + EditorGUIUtility.standardVerticalSpacing;
 
-        static void BoxPiece(Rect clip, Rect rect, float headerH) {
+        static void BoxPiece(Rect clip, Rect rect, float headerHeight) {
             if (clip.width <= 0f || clip.height <= 0f) {
                 return;
             }
 
             GUI.BeginClip(clip);
-            EditorStyles.helpBox.Draw(new Rect(rect.x - clip.x, rect.y - clip.y, rect.width, headerH), false, false, false, false);
+            EditorStyles.helpBox.Draw(new Rect(rect.x - clip.x, rect.y - clip.y, rect.width, headerHeight), false, false, false, false);
             GUI.EndClip();
         }
 
@@ -891,9 +891,9 @@ namespace VAP.Editor {
 
         float lastWidth;
 
-        float ElementHeight(SerializedProperty sdk, float insertH) {
-            float sdkH = EditorGUI.GetPropertyHeight(sdk, GUIContent.none, true);
-            float height = sdkH + insertH;
+        float ElementHeight(SerializedProperty sdk, float insertHeight) {
+            float sdkHeight = EditorGUI.GetPropertyHeight(sdk, GUIContent.none, true);
+            float height = sdkHeight + insertHeight;
             bool custom = HasCustomExpression(sdk);
             if (custom) {
                 height += ExpressionHeight(sdk) - Line;
@@ -902,10 +902,10 @@ namespace VAP.Editor {
             if (sdk.isExpanded) {
                 bool blendshapeMode = IsBlendshapeMode(sdk);
                 int count = sdk.FindPropertyRelative("inputTrackingKeys").arraySize;
-                float inputsH = InputsHeight(custom, count);
+                float inputsHeight = InputsHeight(custom, count);
                 float width = lastWidth > 50f ? lastWidth : EditorGUIUtility.currentViewWidth - 60f;
-                float warnH = WarningHeight(InputWarning(sdk, custom, count), width);
-                height -= Mathf.Max(0f, sdkH - 5f - inputsH - (blendshapeMode ? Step : 0f) - warnH - HeaderHeight);
+                float warningHeight = WarningHeight(InputWarning(sdk, custom, count), width);
+                height -= Mathf.Max(0f, sdkHeight - 5f - inputsHeight - (blendshapeMode ? Step : 0f) - warningHeight - HeaderHeight);
                 if (blendshapeMode && !PerBehavior) {
                     height -= Step;
                 }

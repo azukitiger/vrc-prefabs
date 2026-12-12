@@ -9,9 +9,9 @@ namespace VAP {
 
         public static string ValidChars(string path) {
             var text = new StringBuilder();
-            foreach (char ch in path ?? "") {
-                if (!char.IsControl(ch) && ch != '\\') {
-                    text.Append(ch);
+            foreach (char character in path ?? "") {
+                if (!char.IsControl(character) && character != '\\') {
+                    text.Append(character);
                 }
             }
 

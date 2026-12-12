@@ -181,8 +181,8 @@ namespace VAP.Editor {
         }
 
         static GameObject Copy(Transform source, Transform parent) {
-            var go = new GameObject(source.name) { hideFlags = HideFlags.HideAndDontSave };
-            var transform = go.transform;
+            var gameObject = new GameObject(source.name) { hideFlags = HideFlags.HideAndDontSave };
+            var transform = gameObject.transform;
             if (parent != null) {
                 transform.SetParent(parent, false);
             }
@@ -192,7 +192,7 @@ namespace VAP.Editor {
             foreach (Transform child in source) {
                 Copy(child, transform);
             }
-            return go;
+            return gameObject;
         }
 
         internal static void Apply(IList<(string muscle, float value)> muscles) {

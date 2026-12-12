@@ -44,14 +44,14 @@ namespace VAP.Editor {
             pupilRangeFields.Clear();
             var table = VAPUI.Box();
             pupilRangeTable = table;
-            var header = VAPUI.TableRow(new[] { "", "Min Constrict Value", "Max Dilation Value" }, RangeColumns, true, false, false, false);
+            var header = VAPUI.TableRow(new[] { "", "Min Constrict Value", "Max Dilation Value" }, RangeColumns, true, false);
             header[1].tooltip = "How far the pupils can constrict at that Dilation Set.";
             header[2].tooltip = "How far the pupils can dilate at that Dilation Set.";
             table.Add(header);
             table.Add(new VisualElement { style = { height = 1f, backgroundColor = VAPUI.Separator, marginBottom = 1f } });
             for (int index = 0; index < PupilRanges.Length; index++) {
                 var (field, label, at) = PupilRanges[index];
-                var row = VAPUI.TableRow(new[] { label, "", "" }, RangeColumns, false, index % 2 == 1, false, false);
+                var row = VAPUI.TableRow(new[] { label, "", "" }, RangeColumns, false, index % 2 == 1);
                 row[0].tooltip = "The range when Dilation Set is at " + at + ".";
                 FloatField Cell(int column, string part, string tip) {
                     var value = new FloatField { isDelayed = true, tooltip = tip };

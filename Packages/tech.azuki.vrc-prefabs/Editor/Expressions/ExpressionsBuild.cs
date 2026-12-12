@@ -128,21 +128,21 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                using var so = new SerializedObject(component);
-                var it = so.GetIterator();
+                using var serializedObject = new SerializedObject(component);
+                var iterator = serializedObject.GetIterator();
                 bool enter = true;
                 bool changed = false;
-                while (it.Next(enter)) {
-                    enter = !(it.isArray && it.propertyType == SerializedPropertyType.Generic && PlainTypes.Contains(it.arrayElementType))
-                            && it.propertyType != SerializedPropertyType.String;
-                    if (it.propertyType == SerializedPropertyType.ObjectReference && it.objectReferenceValue == from) {
-                        it.objectReferenceValue = to;
+                while (iterator.Next(enter)) {
+                    enter = !(iterator.isArray && iterator.propertyType == SerializedPropertyType.Generic && PlainTypes.Contains(iterator.arrayElementType))
+                            && iterator.propertyType != SerializedPropertyType.String;
+                    if (iterator.propertyType == SerializedPropertyType.ObjectReference && iterator.objectReferenceValue == from) {
+                        iterator.objectReferenceValue = to;
                         changed = true;
                         count++;
                     }
                 }
                 if (changed) {
-                    so.ApplyModifiedPropertiesWithoutUndo();
+                    serializedObject.ApplyModifiedPropertiesWithoutUndo();
                 }
             }
             return count;
@@ -156,8 +156,8 @@ namespace VAP.Editor {
 
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
-                .Run("Apply parameter start values and menu names", ctx =>
-                    ExpressionsBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
+                .Run("Apply parameter start values and menu names", context =>
+                    ExpressionsBuild.Process(context.AvatarRootObject, context.AssetSaver.SaveAsset));
         }
     }
 #endif

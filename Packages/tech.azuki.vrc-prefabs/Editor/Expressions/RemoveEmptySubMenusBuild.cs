@@ -47,8 +47,7 @@ namespace VAP.Editor {
 
             var copies = new Dictionary<VRCExpressionsMenu, VRCExpressionsMenu>();
             foreach (var menu in menus) {
-                var copy = Object.Instantiate(menu);
-                copy.name = menu.name;
+                var copy = ControllerCopy.CopyKeepingName(menu);
                 copies[menu] = copy;
                 saveAsset(copy);
             }
@@ -112,8 +111,8 @@ namespace VAP.Editor {
 
         protected override void Configure() {
             InPhase(BuildPhase.Optimizing)
-                .Run("Remove empty sub menus", ctx =>
-                    RemoveEmptySubMenusBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
+                .Run("Remove empty sub menus", context =>
+                    RemoveEmptySubMenusBuild.Process(context.AvatarRootObject, context.AssetSaver.SaveAsset));
         }
     }
 #endif

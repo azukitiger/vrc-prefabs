@@ -1,3 +1,6 @@
+# Version 3.7.8
+- Fixed wrapping components reloading when making reverts.
+
 # Version 3.7.7
 - Fixed missing blendshapes for Brow movement.
 
