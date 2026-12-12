@@ -287,7 +287,7 @@ namespace VAP.Editor {
             ActiveEditorTracker.sharedTracker.ForceRebuild();
         }
 
-        static bool CanUnwrap(Object asset) =>
+        internal static bool CanUnwrap(Object asset) =>
             asset is MonoBehaviour behaviour && behaviour is IVRCFuryWrapper wrapper && wrapper.Wrapped != null &&
             (!PrefabUtility.IsPartOfPrefabInstance(behaviour) || PrefabUtility.IsAddedComponentOverride(behaviour));
 
