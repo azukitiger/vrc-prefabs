@@ -150,7 +150,7 @@ namespace VAP.Editor {
             VRCFuryWrap.ScheduleRemoval(Owner, Wrapped);
         }
 
-        internal VisualElement Build(UnityEditor.Editor editor, VisualElement top, Func<(string left, string right, bool changed)> summary, VisualElement extra = null, bool sectionFirst = false, string description = null) {
+        internal VisualElement Build(UnityEditor.Editor editor, VisualElement top, Func<(string left, string right, bool changed)> summary, VisualElement extra = null, string description = null) {
             var root = new VisualElement();
             if (editor.targets.Length > 1) {
                 root.Add(new HelpBox("Editing several of these at once isn't supported.", HelpBoxMessageType.Info));
@@ -158,20 +158,10 @@ namespace VAP.Editor {
                 root.Add(VRCFuryWrap.MissingMessage(title));
             } else {
                 section = new WrappedSection(Wrapped, key, summary, description);
-                if (sectionFirst) {
-                    root.Add(section.Root);
-                    if (extra != null) {
-                        root.Add(extra);
-                    }
-
-                    top.style.marginTop = 6f;
-                    root.Add(top);
-                } else {
-                    root.Add(top);
-                    root.Add(section.Root);
-                    if (extra != null) {
-                        root.Add(extra);
-                    }
+                root.Add(top);
+                root.Add(section.Root);
+                if (extra != null) {
+                    root.Add(extra);
                 }
             }
             VAPInspectorHeader.Attach(root, title, editor);
