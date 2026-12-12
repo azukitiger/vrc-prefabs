@@ -424,7 +424,6 @@ namespace VAP.Editor {
         {
             new GUIContent("Animator Parameters", "Forward to Animator behaviors, added to the avatar descriptor at build time."),
             null,
-            null,
             new GUIContent("Blendshape Behaviors", "Apply to Blendshape and Limit Blendshape behaviors, added to the avatar descriptor at build time."),
             new GUIContent("Blend Set Behaviors", "Apply Blend Set Weight behaviors, added to the avatar descriptor at build time."),
         };
