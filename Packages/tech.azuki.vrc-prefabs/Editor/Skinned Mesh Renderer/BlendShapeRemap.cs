@@ -61,19 +61,19 @@ namespace VAP.Editor {
             var dirtyAssets = new HashSet<string>();
             int fixedCount = 0;
             foreach (var skinnedMesh in targets) {
-                var smr = skinnedMesh.wrapped;
-                string path = AssetDatabase.GetAssetPath(smr.sharedMesh);
-                if (!jobs.TryGetValue(path, out var meshes) || !meshes.TryGetValue(smr.sharedMesh.name, out var old)) {
+                var skinnedMeshRenderer = skinnedMesh.wrapped;
+                string path = AssetDatabase.GetAssetPath(skinnedMeshRenderer.sharedMesh);
+                if (!jobs.TryGetValue(path, out var meshes) || !meshes.TryGetValue(skinnedMeshRenderer.sharedMesh.name, out var old)) {
                     continue;
                 }
 
-                if (!Remap(smr, old)) {
+                if (!Remap(skinnedMeshRenderer, old)) {
                     continue;
                 }
 
                 fixedCount++;
-                if (EditorUtility.IsPersistent(smr)) {
-                    dirtyAssets.Add(AssetDatabase.GetAssetPath(smr));
+                if (EditorUtility.IsPersistent(skinnedMeshRenderer)) {
+                    dirtyAssets.Add(AssetDatabase.GetAssetPath(skinnedMeshRenderer));
                 }
             }
             foreach (var path in dirtyAssets) {
@@ -104,8 +104,8 @@ namespace VAP.Editor {
             return depth;
         }
 
-        static bool Remap(SkinnedMeshRenderer smr, string[] old) {
-            var current = Blendshapes.Names(smr.sharedMesh);
+        static bool Remap(SkinnedMeshRenderer skinnedMeshRenderer, string[] old) {
+            var current = Blendshapes.Names(skinnedMeshRenderer.sharedMesh);
             if (old.SequenceEqual(current)) {
                 return false;
             }
@@ -117,10 +117,10 @@ namespace VAP.Editor {
                 }
             }
 
-            using var so = new SerializedObject(smr);
-            var weights = so.FindProperty(WeightsPath);
-            bool instance = PrefabUtility.IsPartOfPrefabInstance(smr);
-            bool sizeOverridden = instance && so.FindProperty(SizePath).prefabOverride;
+            using var serializedObject = new SerializedObject(skinnedMeshRenderer);
+            var weights = serializedObject.FindProperty(WeightsPath);
+            bool instance = PrefabUtility.IsPartOfPrefabInstance(skinnedMeshRenderer);
+            bool sizeOverridden = instance && serializedObject.FindProperty(SizePath).prefabOverride;
             int size = weights.arraySize;
             var values = new float[size];
             var overridden = new bool[size];
@@ -130,8 +130,8 @@ namespace VAP.Editor {
                 overridden[index] = instance && property.prefabOverride;
             }
 
-            if (!EditorUtility.IsPersistent(smr)) {
-                Undo.RecordObject(smr, "Keep BlendShape Values");
+            if (!EditorUtility.IsPersistent(skinnedMeshRenderer)) {
+                Undo.RecordObject(skinnedMeshRenderer, "Keep BlendShape Values");
             }
 
             weights.arraySize = Mathf.Max(size, current.Length);
@@ -150,26 +150,26 @@ namespace VAP.Editor {
                 }
             }
 
-            if (EditorUtility.IsPersistent(smr)) {
-                so.ApplyModifiedPropertiesWithoutUndo();
+            if (EditorUtility.IsPersistent(skinnedMeshRenderer)) {
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
             } else {
-                so.ApplyModifiedProperties();
+                serializedObject.ApplyModifiedProperties();
             }
 
             if (instance) {
-                so.Update();
+                serializedObject.Update();
                 foreach (int inner in revert) {
-                    var property = so.FindProperty(WeightsPath).GetArrayElementAtIndex(inner);
+                    var property = serializedObject.FindProperty(WeightsPath).GetArrayElementAtIndex(inner);
                     if (property.prefabOverride) {
-                        PrefabUtility.RevertPropertyOverride(property, InteractionMode.AutomatedAction);
+                        WrappedToggles.KeepHidden(new[] { property }, () => PrefabUtility.RevertPropertyOverride(property, InteractionMode.AutomatedAction));
                     }
                 }
-                var sizeProp = so.FindProperty(SizePath);
-                if (!sizeOverridden && sizeProp.prefabOverride) {
-                    PrefabUtility.RevertPropertyOverride(sizeProp, InteractionMode.AutomatedAction);
+                var sizeProperty = serializedObject.FindProperty(SizePath);
+                if (!sizeOverridden && sizeProperty.prefabOverride) {
+                    WrappedToggles.KeepHidden(new[] { sizeProperty }, () => PrefabUtility.RevertPropertyOverride(sizeProperty, InteractionMode.AutomatedAction));
                 }
             }
-            EditorUtility.SetDirty(smr);
+            EditorUtility.SetDirty(skinnedMeshRenderer);
             return true;
         }
     }

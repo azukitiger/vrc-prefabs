@@ -58,7 +58,7 @@ namespace VAP.Editor {
         const float TypeWidth = 50f;
 
         readonly UnityEditor.Editor editor;
-        readonly ParameterNamesSpec spec;
+        readonly ParameterNamesSpec specification;
         readonly VAPBox box;
         readonly VisualElement body = new VisualElement();
         readonly Dictionary<string, (VisualElement row, Button field, Image status)> rows = new Dictionary<string, (VisualElement, Button, Image)>();
@@ -84,9 +84,9 @@ namespace VAP.Editor {
         List<(string group, string[] names)> Options((string key, string name, string group, string type, string range, bool renamed) field) {
             var expressions = Owner;
             var available = Available();
-            var taken = new HashSet<string>(spec.Shown(expressions).Where(candidate => !spec.Shared(candidate.key, field.key)).Select(candidate => candidate.name).Where(candidate => candidate != field.name));
+            var taken = new HashSet<string>(specification.Shown(expressions).Where(candidate => !specification.Shared(candidate.key, field.key)).Select(candidate => candidate.name).Where(candidate => candidate != field.name));
             if (expressions != null) {
-                taken.UnionWith(spec.Names(expressions).Where(entry => entry != null && !spec.Shared(entry.key, field.key) && !string.IsNullOrEmpty(entry.name)).Select(entry => entry.name));
+                taken.UnionWith(specification.Names(expressions).Where(entry => entry != null && !specification.Shared(entry.key, field.key) && !string.IsNullOrEmpty(entry.name)).Select(entry => entry.name));
             }
             if (IsInput(field)) {
                 var names = available.expression.Where(parameter => parameter.type == field.type && !taken.Contains(parameter.name)).Select(parameter => parameter.name).Distinct().ToArray();
@@ -111,21 +111,21 @@ namespace VAP.Editor {
             return availableCache;
         }
 
-        internal ParameterNamesGUI(UnityEditor.Editor editor, ParameterNamesSpec spec) {
+        internal ParameterNamesGUI(UnityEditor.Editor editor, ParameterNamesSpec specification) {
             this.editor = editor;
-            this.spec = spec;
-            box = new VAPBox("VAP.Expressions." + editor.target.GetInstanceID() + "." + spec.Id, spec.Title, false);
-            box.Description = spec.Description;
+            this.specification = specification;
+            box = new VAPBox("VAP.Expressions." + editor.target.GetInstanceID() + "." + specification.Id, specification.Title, false);
+            box.Description = specification.Description;
             box.Overrides = () => {
                 Serialized.Update();
-                return new[] { Serialized.FindProperty(spec.EnabledField), Serialized.FindProperty(spec.ArrayField) };
+                return new[] { Serialized.FindProperty(specification.EnabledField), Serialized.FindProperty(specification.ArrayField) };
             };
             box.Body.Add(body);
-            enabled = box.AddEnabled(() => Owner != null && spec.Enabled(Owner), on => {
+            enabled = box.AddEnabled(() => Owner != null && specification.Enabled(Owner), on => {
                 Serialized.Update();
-                Serialized.FindProperty(spec.EnabledField).boolValue = on;
+                Serialized.FindProperty(specification.EnabledField).boolValue = on;
                 Serialized.ApplyModifiedProperties();
-            }, () => Owner != null && VAPPrefabLock.IsFromPrefab(Owner), null, spec.EnabledTooltip);
+            }, () => Owner != null && VAPPrefabLock.IsFromPrefab(Owner), null, specification.EnabledTooltip);
             Refresh();
             VAPUI.Every(box.Root, 300, Refresh);
         }
@@ -141,7 +141,7 @@ namespace VAP.Editor {
 
         void SetName(string key, string value) {
             Serialized.Update();
-            var list = Serialized.FindProperty(spec.ArrayField);
+            var list = Serialized.FindProperty(specification.ArrayField);
             int index = Index(list, key);
             if (index < 0) {
                 if (string.IsNullOrEmpty(value)) {
@@ -179,7 +179,7 @@ namespace VAP.Editor {
                     var type = VAPUI.Text(currentField.type);
                     type.style.width = TypeWidth;
                     type.style.flexShrink = 0f;
-                    var label = VAPUI.Text(spec.Labels.TryGetValue(key, out var text) ? text : currentField.name);
+                    var label = VAPUI.Text(specification.Labels.TryGetValue(key, out var text) ? text : currentField.name);
                     label.style.width = Length.Percent(38f);
                     label.style.flexShrink = 0f;
                     label.style.overflow = Overflow.Hidden;
@@ -187,7 +187,7 @@ namespace VAP.Editor {
                     row.style.marginTop = row.style.marginBottom = 1f;
                     VAPUI.ContextMenu(row, menu => {
                         Serialized.Update();
-                        var list = Serialized.FindProperty(spec.ArrayField);
+                        var list = Serialized.FindProperty(specification.ArrayField);
                         int index = Index(list, key);
                         if (index >= 0) {
                             VAPUI.ApplyRevertItems(menu, new[] { list.GetArrayElementAtIndex(index) }, Refresh, index < VAPEditorGUI.SourceArraySize(list));
@@ -203,21 +203,21 @@ namespace VAP.Editor {
             var expressions = Owner;
             var descriptor = expressions != null ? VAPAvatar.Descriptor(expressions) : null;
             bool show = expressions != null && !(expressions is VAPDescriptorExpressions de && de.Other() != null);
-            box.Root.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(box.Root, show);
             if (!show) {
                 return;
             }
             enabled();
-            bool on = spec.Enabled(expressions);
+            bool on = specification.Enabled(expressions);
             box.SetAllowed(on);
-            var shown = spec.Shown(expressions);
+            var shown = specification.Shown(expressions);
             string next = string.Join(",", shown.Select(field => field.key + "=" + field.name));
             if (next != key) {
                 key = next;
                 Rebuild(shown);
             }
             Serialized.Update();
-            var list = Serialized.FindProperty(spec.ArrayField);
+            var list = Serialized.FindProperty(specification.ArrayField);
             int source = VAPEditorGUI.SourceArraySize(list);
             bool locked = VAPPrefabLock.IsFromPrefab(expressions);
             var available = Available();
@@ -243,7 +243,7 @@ namespace VAP.Editor {
                 VAPUI.SetSelect(field, selectText);
                 VAPUI.SetOverride(field, entry != null && entry.prefabOverride);
                 VAPUI.SetBar(row, entry != null && (index >= source || entry.prefabOverride));
-                string problem = spec.NameProblem(expressions, currentField.key);
+                string problem = specification.NameProblem(expressions, currentField.key);
                 string value = name != null ? name.stringValue : "";
                 if (problem == null && !string.IsNullOrEmpty(value) && !Matches(available, currentField, value)) {
                     problem = IsInput(currentField) ? "Not a " + currentField.type + " in the descriptor's expression parameters." : "Not a " + currentField.type + " in the descriptor's animators.";
@@ -252,19 +252,19 @@ namespace VAP.Editor {
                 VAPUI.SetStatus(status, problem);
                 field.SetEnabled(!locked);
             }
-            bool absent = descriptor != null && spec.Missing(descriptor);
+            bool absent = descriptor != null && specification.Missing(descriptor);
             string errorText;
             if (!on) {
                 errorText = null;
             } else if (absent) {
-                errorText = spec.MissingText;
+                errorText = specification.MissingText;
             } else if (missing.Count > 0) {
                 errorText = "These parameters weren't found with the right type: " + string.Join(", ", missing) + ".";
             } else {
                 errorText = null;
             }
             box.SetError(errorText);
-            box.SetHeader(spec.Title, null, VRCFuryWrap.Changed(list) || VRCFuryWrap.Changed(Serialized.FindProperty(spec.EnabledField)));
+            box.SetHeader(specification.Title, null, VRCFuryWrap.Changed(list) || VRCFuryWrap.Changed(Serialized.FindProperty(specification.EnabledField)));
         }
     }
 }

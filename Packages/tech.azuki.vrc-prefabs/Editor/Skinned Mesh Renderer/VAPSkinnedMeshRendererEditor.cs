@@ -33,7 +33,7 @@ namespace VAP.Editor {
         static readonly GUIContent CopyLabel = new GUIContent("Copy", "Copy the list as text, one blendshape per line.");
         static readonly GUIContent PasteLabel = new GUIContent("Paste", "Add blendshapes from copied text, one per line. Names already in the list are skipped.");
 
-        SerializedObject rendererSO;
+        SerializedObject rendererObject;
         string search = "";
         List<int> active;
         Vector2 scroll;
@@ -139,14 +139,14 @@ namespace VAP.Editor {
                 if (!Prepare()) {
                     return null;
                 }
-                rendererSO.Update();
-                return paths.Select(rendererSO.FindProperty).ToArray();
+                rendererObject.Update();
+                return paths.Select(rendererObject.FindProperty).ToArray();
             },
         };
 
         void Bind() {
             if (Prepare()) {
-                rendererPanel.Bind(rendererSO);
+                rendererPanel.Bind(rendererObject);
             }
         }
 
@@ -154,34 +154,34 @@ namespace VAP.Editor {
             if (!Prepare()) {
                 return;
             }
-            rendererSO.Update();
-            if (rendererPanel.userData != rendererSO) {
-                rendererPanel.userData = rendererSO;
+            rendererObject.Update();
+            if (rendererPanel.userData != rendererObject) {
+                rendererPanel.userData = rendererObject;
                 Bind();
             }
-            var smr = Owner.wrapped;
+            var skinnedMeshRenderer = Owner.wrapped;
             boundsBox.SetHeader("Bounds", "", Changed("m_AABB"));
             VAPUI.Toggled(editBounds, EditingBounds);
-            string shadows = ShadowNames[Mathf.Clamp(rendererSO.FindProperty("m_CastShadows").intValue, 0, ShadowNames.Length - 1)];
+            string shadows = ShadowNames[Mathf.Clamp(rendererObject.FindProperty("m_CastShadows").intValue, 0, ShadowNames.Length - 1)];
             lightingBox.SetHeader("Lighting", "Shadows " + shadows, Changed("m_CastShadows") || Changed("m_ProbeAnchor"));
-            int count = rendererSO.FindProperty("m_Materials").arraySize;
+            int count = rendererObject.FindProperty("m_Materials").arraySize;
             materialsBox.SetHeader("Materials", count + (count == 1 ? " Material" : " Materials"), Changed("m_Materials"));
             if (materials == null) {
                 BuildMaterials(materialsBox.Body);
             }
             materials.Refresh(true);
-            RefreshShapes(smr);
+            RefreshShapes(skinnedMeshRenderer);
             RefreshNormals();
         }
 
         void OnSceneGUI() {
-            var smr = Owner != null ? Owner.wrapped : null;
-            if (smr == null || !smr.enabled || !smr.gameObject.activeInHierarchy) {
+            var skinnedMeshRenderer = Owner != null ? Owner.wrapped : null;
+            if (skinnedMeshRenderer == null || !skinnedMeshRenderer.enabled || !skinnedMeshRenderer.gameObject.activeInHierarchy) {
                 return;
             }
 
-            var bounds = smr.localBounds;
-            var space = smr.rootBone != null ? smr.rootBone : smr.transform;
+            var bounds = skinnedMeshRenderer.localBounds;
+            var space = skinnedMeshRenderer.rootBone != null ? skinnedMeshRenderer.rootBone : skinnedMeshRenderer.transform;
             using (new Handles.DrawingScope(Handles.color, space.localToWorldMatrix)) {
                 if (!EditingBounds) {
                     Handles.DrawWireCube(bounds.center, bounds.size);
@@ -192,9 +192,9 @@ namespace VAP.Editor {
                 EditorGUI.BeginChangeCheck();
                 boundsHandle.DrawHandle();
                 if (EditorGUI.EndChangeCheck()) {
-                    Undo.RecordObject(smr, "Resize Bounds");
-                    smr.localBounds = new Bounds(boundsHandle.center, boundsHandle.size);
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(smr);
+                    Undo.RecordObject(skinnedMeshRenderer, "Resize Bounds");
+                    skinnedMeshRenderer.localBounds = new Bounds(boundsHandle.center, boundsHandle.size);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(skinnedMeshRenderer);
                     Repaint();
                 }
             }
@@ -203,28 +203,28 @@ namespace VAP.Editor {
         bool EditingBounds => EditMode.editMode == EditMode.SceneViewEditMode.Collider && EditMode.IsOwner(this);
 
         void ToggleBounds() {
-            var smr = Prepare() ? Owner.wrapped : null;
-            if (smr == null) {
+            var skinnedMeshRenderer = Prepare() ? Owner.wrapped : null;
+            if (skinnedMeshRenderer == null) {
                 return;
             }
             if (EditingBounds) {
                 EditMode.QuitEditMode();
             } else {
-                EditMode.ChangeEditMode(EditMode.SceneViewEditMode.Collider, smr.bounds, this);
+                EditMode.ChangeEditMode(EditMode.SceneViewEditMode.Collider, skinnedMeshRenderer.bounds, this);
             }
             SceneView.RepaintAll();
             VAPUI.Toggled(editBounds, EditingBounds);
         }
 
         void SetEnabled(bool on) {
-            var smr = Owner != null ? Owner.wrapped : null;
-            if (smr == null) {
+            var skinnedMeshRenderer = Owner != null ? Owner.wrapped : null;
+            if (skinnedMeshRenderer == null) {
                 return;
             }
 
-            using (var so = new SerializedObject(smr)) {
-                so.FindProperty("m_Enabled").boolValue = on;
-                so.ApplyModifiedProperties();
+            using (var rendererObject = new SerializedObject(skinnedMeshRenderer)) {
+                rendererObject.FindProperty("m_Enabled").boolValue = on;
+                rendererObject.ApplyModifiedProperties();
             }
             Repaint();
         }
@@ -243,8 +243,8 @@ namespace VAP.Editor {
 
                 EditorUtility.SetDirty(owner);
             }
-            if (rendererSO == null || rendererSO.targetObject != owner.wrapped) {
-                rendererSO = new SerializedObject(owner.wrapped);
+            if (rendererObject == null || rendererObject.targetObject != owner.wrapped) {
+                rendererObject = new SerializedObject(owner.wrapped);
             }
 
             return true;
@@ -255,21 +255,21 @@ namespace VAP.Editor {
                 return false;
             }
 
-            return VRCFuryWrap.Changed(rendererSO.FindProperty(path));
+            return VRCFuryWrap.Changed(rendererObject.FindProperty(path));
         }
 
         void BuildMaterials(VisualElement body) {
-            materials = new VAPList(rendererSO, "m_Materials", () => {
+            materials = new VAPList(rendererObject, "m_Materials", () => {
                 var row = new VAPListRow();
                 var field = new ObjectField { objectType = typeof(Material), allowSceneObjects = false };
                 field.AddToClassList(BaseField<Object>.alignedFieldUssClassName);
                 field.style.marginTop = 1f;
                 field.style.marginBottom = 1f;
                 field.RegisterValueChangedCallback(change => {
-                    rendererSO.Update();
-                    var element = rendererSO.FindProperty("m_Materials").GetArrayElementAtIndex(row.Index);
+                    rendererObject.Update();
+                    var element = rendererObject.FindProperty("m_Materials").GetArrayElementAtIndex(row.Index);
                     element.objectReferenceValue = change.newValue;
-                    rendererSO.ApplyModifiedProperties();
+                    rendererObject.ApplyModifiedProperties();
                 });
                 row.Root.Add(field);
                 return row;
@@ -285,8 +285,8 @@ namespace VAP.Editor {
                     if (AnimationMode.InAnimationMode() || !Prepare()) {
                         return;
                     }
-                    rendererSO.Update();
-                    MaterialMenu(menu, rendererSO.FindProperty("m_Materials").GetArrayElementAtIndex(index));
+                    rendererObject.Update();
+                    MaterialMenu(menu, rendererObject.FindProperty("m_Materials").GetArrayElementAtIndex(index));
                 },
             };
             body.Add(materials.Root);
@@ -296,25 +296,25 @@ namespace VAP.Editor {
         }
 
         void Duplicate(SerializedProperty element) {
-            var mat = element.objectReferenceValue as Material;
-            var smr = Owner != null ? Owner.wrapped : null;
-            if (mat == null || smr == null) {
+            var material = element.objectReferenceValue as Material;
+            var skinnedMeshRenderer = Owner != null ? Owner.wrapped : null;
+            if (material == null || skinnedMeshRenderer == null) {
                 return;
             }
 
-            var descriptor = VAPAvatar.Descriptor(smr);
-            string owner = descriptor != null ? descriptor.gameObject.name : smr.gameObject.name;
-            string name = string.Join("_", (owner + " " + mat.name).Split(System.IO.Path.GetInvalidFileNameChars()));
-            string scene = smr.gameObject.scene.path;
-            var stage = UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(smr.gameObject);
+            var descriptor = VAPAvatar.Descriptor(skinnedMeshRenderer);
+            string owner = descriptor != null ? descriptor.gameObject.name : skinnedMeshRenderer.gameObject.name;
+            string name = string.Join("_", (owner + " " + material.name).Split(System.IO.Path.GetInvalidFileNameChars()));
+            string scene = skinnedMeshRenderer.gameObject.scene.path;
+            var stage = UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(skinnedMeshRenderer.gameObject);
             if (string.IsNullOrEmpty(scene) && stage != null) {
                 scene = stage.assetPath;
             }
 
             string folder = string.IsNullOrEmpty(scene) ? "Assets" : System.IO.Path.GetDirectoryName(scene).Replace('\\', '/');
-            string path = EditorUtility.SaveFilePanelInProject("Duplicate & Save Material", name, "mat", "Where to save the copy of " + mat.name + ".", folder);
+            string path = EditorUtility.SaveFilePanelInProject("Duplicate & Save Material", name, "mat", "Where to save the copy of " + material.name + ".", folder);
             if (!string.IsNullOrEmpty(path)) {
-                var copy = new Material(mat);
+                var copy = new Material(material);
                 AssetDatabase.CreateAsset(copy, path);
                 AssetDatabase.SaveAssets();
                 element.objectReferenceValue = copy;
@@ -323,10 +323,10 @@ namespace VAP.Editor {
         }
 
         void MaterialMenu(DropdownMenu menu, SerializedProperty element) {
-            var mat = element.objectReferenceValue as Material;
+            var material = element.objectReferenceValue as Material;
             var copy = element.Copy();
-            var status = mat != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled;
-            menu.AppendAction("Show in Project", _ => EditorGUIUtility.PingObject(mat), status);
+            var status = material != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled;
+            menu.AppendAction("Show in Project", _ => EditorGUIUtility.PingObject(material), status);
             menu.AppendAction(Application.platform == RuntimePlatform.WindowsEditor ? "Duplicate, Save && Replace" : "Duplicate, Save & Replace", _ => {
                 copy.serializedObject.Update();
                 Duplicate(copy);
@@ -363,11 +363,11 @@ namespace VAP.Editor {
         }
 
         void ToggleActive() {
-            var smr = Prepare() ? Owner.wrapped : null;
-            var mesh = smr != null ? smr.sharedMesh : null;
+            var skinnedMeshRenderer = Prepare() ? Owner.wrapped : null;
+            var mesh = skinnedMeshRenderer != null ? skinnedMeshRenderer.sharedMesh : null;
             if (active == null && mesh != null) {
                 var headers = EmptyShapes(mesh);
-                active = Enumerable.Range(0, mesh.blendShapeCount).Where(index => !headers[index] && smr.GetBlendShapeWeight(index) > 0f).ToList();
+                active = Enumerable.Range(0, mesh.blendShapeCount).Where(index => !headers[index] && skinnedMeshRenderer.GetBlendShapeWeight(index) > 0f).ToList();
             } else {
                 active = null;
                 RevealSelected();
@@ -402,11 +402,11 @@ namespace VAP.Editor {
             float listHeight = Mathf.Clamp(EditorPrefs.GetFloat(HeightPref, MaxListHeight), MaxListHeight, MaxListHeight * 2f);
             float content = ContentHeight();
             shapeScroll.style.height = Mathf.Min(content, listHeight);
-            resizer.style.display = content > MaxListHeight ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(resizer, content > MaxListHeight);
         }
 
-        void RefreshShapes(SkinnedMeshRenderer smr) {
-            var mesh = smr.sharedMesh;
+        void RefreshShapes(SkinnedMeshRenderer skinnedMeshRenderer) {
+            var mesh = skinnedMeshRenderer.sharedMesh;
             int count = mesh != null ? mesh.blendShapeCount : 0;
             var headers = count > 0 ? EmptyShapes(mesh) : new bool[0];
             int on = 0, shapes = 0;
@@ -415,21 +415,21 @@ namespace VAP.Editor {
                     continue;
                 }
                 shapes++;
-                if (smr.GetBlendShapeWeight(position) > 0f) {
+                if (skinnedMeshRenderer.GetBlendShapeWeight(position) > 0f) {
                     on++;
                 }
             }
             shapesBox.SetHeader("BlendShapes", $"{on} of {shapes} Active", Changed("m_BlendShapeWeights"));
             bool any = count > 0;
             foreach (var element in new VisualElement[] { shapeSearch.parent, shapeScroll }) {
-                element.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
+                VAPUI.SetVisible(element, any);
             }
             if (!any) {
                 resizer.style.display = DisplayStyle.None;
                 return;
             }
-            shapeSearch.style.display = active == null ? DisplayStyle.Flex : DisplayStyle.None;
-            activeCount.style.display = active == null ? DisplayStyle.None : DisplayStyle.Flex;
+            VAPUI.SetVisible(shapeSearch, active == null);
+            VAPUI.SetVisible(activeCount, active != null);
             activeCount.text = active != null ? $"{active.Count} active" : "";
             activeButton.text = active == null ? ShowActiveLabel.text : BackLabel.text;
             activeButton.tooltip = active == null ? ShowActiveLabel.tooltip : "";
@@ -439,11 +439,11 @@ namespace VAP.Editor {
             string key = mesh.GetInstanceID() + "|" + string.Join(",", rows) + "|" + (active != null);
             if (key != rowsKey) {
                 rowsKey = key;
-                BuildRows(smr, mesh, headers, rows);
+                BuildRows(skinnedMeshRenderer, mesh, headers, rows);
             }
-            var weights = rendererSO.FindProperty("m_BlendShapeWeights");
+            var weights = rendererObject.FindProperty("m_BlendShapeWeights");
             foreach (var (index, row, slider) in shapeSliders) {
-                VAPUI.Set(slider, smr.GetBlendShapeWeight(index));
+                VAPUI.Set(slider, skinnedMeshRenderer.GetBlendShapeWeight(index));
                 VAPUI.MarkOverride(slider, index < weights.arraySize && weights.GetArrayElementAtIndex(index).prefabOverride);
                 string name = mesh.GetBlendShapeName(index);
                 bool selected = name == selectedShape;
@@ -507,7 +507,7 @@ namespace VAP.Editor {
             return rows;
         }
 
-        void BuildRows(SkinnedMeshRenderer smr, Mesh mesh, bool[] headers, List<int> rows) {
+        void BuildRows(SkinnedMeshRenderer skinnedMeshRenderer, Mesh mesh, bool[] headers, List<int> rows) {
             shapeRows.Clear();
             shapeSliders.Clear();
             bool filtered = active != null || !string.IsNullOrEmpty(search);
@@ -556,8 +556,8 @@ namespace VAP.Editor {
                 });
                 slider.RegisterValueChangedCallback(change => SetWeight(shape, change.newValue));
                 VAPUI.ContextMenu(row, menu => {
-                    rendererSO.Update();
-                    var weights = rendererSO.FindProperty("m_BlendShapeWeights");
+                    rendererObject.Update();
+                    var weights = rendererObject.FindProperty("m_BlendShapeWeights");
                     if (shape < weights.arraySize) {
                         VAPUI.ApplyRevertItems(menu, new[] { weights.GetArrayElementAtIndex(shape) }, null);
                     }
@@ -572,18 +572,18 @@ namespace VAP.Editor {
             if (!Prepare()) {
                 return;
             }
-            var smr = Owner.wrapped;
-            rendererSO.Update();
-            var weights = rendererSO.FindProperty("m_BlendShapeWeights");
+            var skinnedMeshRenderer = Owner.wrapped;
+            rendererObject.Update();
+            var weights = rendererObject.FindProperty("m_BlendShapeWeights");
             if (index >= weights.arraySize) {
                 int size = weights.arraySize;
                 weights.arraySize = index + 1;
                 for (int keyIndex = size; keyIndex < index; keyIndex++) {
-                    weights.GetArrayElementAtIndex(keyIndex).floatValue = smr.GetBlendShapeWeight(keyIndex);
+                    weights.GetArrayElementAtIndex(keyIndex).floatValue = skinnedMeshRenderer.GetBlendShapeWeight(keyIndex);
                 }
             }
             weights.GetArrayElementAtIndex(index).floatValue = value;
-            rendererSO.ApplyModifiedProperties();
+            rendererObject.ApplyModifiedProperties();
         }
 
         void GroupMenu(DropdownMenu menu, Mesh mesh, bool[] headers, int index) {
@@ -690,9 +690,9 @@ namespace VAP.Editor {
         }
 
         List<(string group, string[] names)> MeshBlendshapes() {
-            var smr = Owner != null ? Owner.wrapped : null;
-            var names = smr != null ? Blendshapes.Names(smr.sharedMesh) : new string[0];
-            return names.Length > 0 ? new List<(string, string[])> { (smr.name, names) } : new List<(string, string[])>();
+            var skinnedMeshRenderer = Owner != null ? Owner.wrapped : null;
+            var names = skinnedMeshRenderer != null ? Blendshapes.Names(skinnedMeshRenderer.sharedMesh) : new string[0];
+            return names.Length > 0 ? new List<(string, string[])> { (skinnedMeshRenderer.name, names) } : new List<(string, string[])>();
         }
 
         void SetName(int index, string value) {
@@ -714,11 +714,11 @@ namespace VAP.Editor {
         }
 
         void Add(string name) {
-            var prop = NormalNames();
-            int index = prop.arraySize;
-            prop.arraySize = index + 1;
-            prop.GetArrayElementAtIndex(index).stringValue = name;
-            prop.serializedObject.ApplyModifiedProperties();
+            var property = NormalNames();
+            int index = property.arraySize;
+            property.arraySize = index + 1;
+            property.GetArrayElementAtIndex(index).stringValue = name;
+            property.serializedObject.ApplyModifiedProperties();
             RefreshNormals();
         }
 
@@ -727,16 +727,16 @@ namespace VAP.Editor {
                 return;
             }
             bool show = ShowNormals();
-            normalsBox.Root.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(normalsBox.Root, show);
             if (!show) {
                 return;
             }
             serializedObject.Update();
             normalsBox.SetAllowed(Owner.blendShapeNormals);
             normalsEnabled();
-            var enabledProp = serializedObject.FindProperty(nameof(VAPSkinnedMeshRenderer.blendShapeNormals));
+            var enabledProperty = serializedObject.FindProperty(nameof(VAPSkinnedMeshRenderer.blendShapeNormals));
             var list = NormalNames();
-            normalsBox.SetHeader(NormalsLabel.text, null, VRCFuryWrap.Changed(enabledProp) || VRCFuryWrap.Changed(list));
+            normalsBox.SetHeader(NormalsLabel.text, null, VRCFuryWrap.Changed(enabledProperty) || VRCFuryWrap.Changed(list));
             bool locked = NormalsLocked;
             copyButton.SetEnabled(list.arraySize > 0);
             pasteButton.SetEnabled(!locked);
@@ -791,28 +791,28 @@ namespace VAP.Editor {
 
         [MenuItem("CONTEXT/SkinnedMeshRenderer/Wrap with VAP", true)]
         static bool ValidateWrap(MenuCommand command) =>
-            command.context is SkinnedMeshRenderer smr && smr.GetComponent<VAPSkinnedMeshRenderer>() == null;
+            command.context is SkinnedMeshRenderer skinnedMeshRenderer && skinnedMeshRenderer.GetComponent<VAPSkinnedMeshRenderer>() == null;
 
         [MenuItem("CONTEXT/SkinnedMeshRenderer/Wrap with VAP")]
         static void Wrap(MenuCommand command) {
-            var smr = (SkinnedMeshRenderer)command.context;
+            var skinnedMeshRenderer = (SkinnedMeshRenderer)command.context;
             Undo.SetCurrentGroupName("Wrap with VAP");
             int group = Undo.GetCurrentGroup();
-            var skinnedMesh = Undo.AddComponent<VAPSkinnedMeshRenderer>(smr.gameObject);
-            skinnedMesh.wrapped = smr;
-            var components = smr.GetComponents<Component>();
-            int index = System.Array.IndexOf(components, smr);
+            var skinnedMesh = Undo.AddComponent<VAPSkinnedMeshRenderer>(skinnedMeshRenderer.gameObject);
+            skinnedMesh.wrapped = skinnedMeshRenderer;
+            var components = skinnedMeshRenderer.GetComponents<Component>();
+            int index = System.Array.IndexOf(components, skinnedMeshRenderer);
             for (int position = components.Length - 1; position > index; position--) {
                 if (!ComponentUtility.MoveComponentUp(skinnedMesh)) {
                     break;
                 }
             }
 
-            Undo.RecordObject(smr, "Wrap with VAP");
-            SkinnedMeshRendererBuild.Enforce(smr);
-            PrefabUtility.RecordPrefabInstancePropertyModifications(smr);
+            Undo.RecordObject(skinnedMeshRenderer, "Wrap with VAP");
+            SkinnedMeshRendererBuild.Enforce(skinnedMeshRenderer);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(skinnedMeshRenderer);
             EditorUtility.SetDirty(skinnedMesh);
-            WrappedToggles.Set(smr, true);
+            WrappedToggles.Set(skinnedMeshRenderer, true);
             Undo.CollapseUndoOperations(group);
             ActiveEditorTracker.sharedTracker.ForceRebuild();
         }

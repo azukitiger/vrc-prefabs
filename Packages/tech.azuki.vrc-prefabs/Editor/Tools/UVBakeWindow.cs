@@ -28,7 +28,7 @@ namespace VAP.Editor {
 
         int materialIndex = -1;
         int sourceIndex = -1;
-        int destIndex = -1;
+        int destinationIndex = -1;
         int margin = 32;
         int deviceMode;
 
@@ -81,8 +81,8 @@ namespace VAP.Editor {
             using (new EditorGUILayout.HorizontalScope()) {
                 string newPath = EditorGUILayout.TextField(new GUIContent("Blender", "Path to the Blender executable"), blenderPath);
                 if (GUILayout.Button("...", GUILayout.Width(30))) {
-                    string dir = File.Exists(newPath) ? Path.GetDirectoryName(newPath) : "";
-                    string picked = EditorUtility.OpenFilePanel("Blender", dir, Application.platform == RuntimePlatform.WindowsEditor ? "exe" : "");
+                    string directory = File.Exists(newPath) ? Path.GetDirectoryName(newPath) : "";
+                    string picked = EditorUtility.OpenFilePanel("Blender", directory, Application.platform == RuntimePlatform.WindowsEditor ? "exe" : "");
                     if (!string.IsNullOrEmpty(picked)) {
                         newPath = picked;
                     }
@@ -121,7 +121,7 @@ namespace VAP.Editor {
 
             DrawMaterials();
             DrawUVPopup(new GUIContent("From UV", "UV map the texture is laid out on"), ref sourceIndex);
-            DrawUVPopup(new GUIContent("To UV", "UV map to bake the texture onto"), ref destIndex);
+            DrawUVPopup(new GUIContent("To UV", "UV map to bake the texture onto"), ref destinationIndex);
             texture = (Texture2D)EditorGUILayout.ObjectField(new GUIContent("Texture", "Texture laid out on From UV. The result is saved next to it, named <texture>_<model>_<To UV>, with the same size, format and import settings"), texture, typeof(Texture2D), false);
             margin = EditorGUILayout.IntSlider(new GUIContent("Margin (px)", "How far the baked color extends past each UV island. Raise it if islands get dark edges"), margin, 1, 256);
 
@@ -209,11 +209,11 @@ namespace VAP.Editor {
                 return "Pick a From UV.";
             }
 
-            if (destIndex < 0 || destIndex >= UVs.Length) {
+            if (destinationIndex < 0 || destinationIndex >= UVs.Length) {
                 return "Pick a To UV.";
             }
 
-            if (sourceIndex == destIndex) {
+            if (sourceIndex == destinationIndex) {
                 return "From UV and To UV must be different.";
             }
 
@@ -261,13 +261,13 @@ namespace VAP.Editor {
 
         string OutputAssetPath() {
             string texturePath = AssetDatabase.GetAssetPath(texture);
-            if (string.IsNullOrEmpty(texturePath) || fbxAsset == null || destIndex < 0 || destIndex >= UVs.Length) {
+            if (string.IsNullOrEmpty(texturePath) || fbxAsset == null || destinationIndex < 0 || destinationIndex >= UVs.Length) {
                 return "";
             }
 
-            string dir = Path.GetDirectoryName(texturePath)?.Replace('\\', '/');
-            string name = $"{Path.GetFileNameWithoutExtension(texturePath)}_{FileName(fbxAsset.name)}_{FileName(UVs[destIndex])}{Path.GetExtension(texturePath)}";
-            return string.IsNullOrEmpty(dir) ? name : dir + "/" + name;
+            string directory = Path.GetDirectoryName(texturePath)?.Replace('\\', '/');
+            string name = $"{Path.GetFileNameWithoutExtension(texturePath)}_{FileName(fbxAsset.name)}_{FileName(UVs[destinationIndex])}{Path.GetExtension(texturePath)}";
+            return string.IsNullOrEmpty(directory) ? name : directory + "/" + name;
         }
 
         static string FileName(string text) {
@@ -280,8 +280,8 @@ namespace VAP.Editor {
 
         string ScriptPath() {
             string scriptAsset = AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(this));
-            string dir = Path.GetDirectoryName(Path.GetFullPath(FileUtil.GetPhysicalPath(scriptAsset))) ?? "";
-            return Path.Combine(dir, ScriptFileName);
+            string directory = Path.GetDirectoryName(Path.GetFullPath(FileUtil.GetPhysicalPath(scriptAsset))) ?? "";
+            return Path.Combine(directory, ScriptFileName);
         }
 
         void AutoFetch() {
@@ -303,7 +303,7 @@ namespace VAP.Editor {
 
             string material = Material;
             string source = sourceIndex >= 0 && sourceIndex < UVs.Length ? UVs[sourceIndex] : null;
-            string dest = destIndex >= 0 && destIndex < UVs.Length ? UVs[destIndex] : null;
+            string destination = destinationIndex >= 0 && destinationIndex < UVs.Length ? UVs[destinationIndex] : null;
             Fetch(fbxPath);
             int index = Array.IndexOf(materials, material);
             if (index < 0) {
@@ -315,8 +315,8 @@ namespace VAP.Editor {
                 sourceIndex = Array.IndexOf(UVs, source);
             }
 
-            if (dest != null && Array.IndexOf(UVs, dest) >= 0) {
-                destIndex = Array.IndexOf(UVs, dest);
+            if (destination != null && Array.IndexOf(UVs, destination) >= 0) {
+                destinationIndex = Array.IndexOf(UVs, destination);
             }
         }
 
@@ -324,7 +324,7 @@ namespace VAP.Editor {
             materials = Array.Empty<string>();
             uvMaps.Clear();
             fetchedFbx = "";
-            materialIndex = sourceIndex = destIndex = -1;
+            materialIndex = sourceIndex = destinationIndex = -1;
         }
 
         void Fetch(string fbxPath) {
@@ -359,8 +359,8 @@ namespace VAP.Editor {
                         }
                     }
                 }
-            } catch (Exception ex) {
-                Log("Couldn't run Blender: " + ex.Message);
+            } catch (Exception exception) {
+                Log("Couldn't run Blender: " + exception.Message);
                 materials = Array.Empty<string>();
                 uvMaps.Clear();
             }
@@ -368,7 +368,7 @@ namespace VAP.Editor {
             if (materials.Length > 0) {
                 materialIndex = 0;
                 sourceIndex = UVs.Length > 0 ? 0 : -1;
-                destIndex = UVs.Length > 1 ? UVs.Length - 1 : -1;
+                destinationIndex = UVs.Length > 1 ? UVs.Length - 1 : -1;
             }
             Repaint();
         }
@@ -389,10 +389,10 @@ namespace VAP.Editor {
                 }
 
                 string source = sourceIndex >= 0 && sourceIndex < UVs.Length ? UVs[sourceIndex] : null;
-                string dest = destIndex >= 0 && destIndex < UVs.Length ? UVs[destIndex] : null;
+                string destination = destinationIndex >= 0 && destinationIndex < UVs.Length ? UVs[destinationIndex] : null;
                 materialIndex = index;
                 sourceIndex = source != null ? Array.IndexOf(UVs, source) : -1;
-                destIndex = dest != null ? Array.IndexOf(UVs, dest) : -1;
+                destinationIndex = destination != null ? Array.IndexOf(UVs, destination) : -1;
             }
         }
 
@@ -460,14 +460,14 @@ namespace VAP.Editor {
                 });
             }
 
-            string exe = Application.platform == RuntimePlatform.WindowsEditor ? "blender.exe" : "blender";
-            foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)) {
-                if (string.IsNullOrWhiteSpace(dir)) {
+            string executable = Application.platform == RuntimePlatform.WindowsEditor ? "blender.exe" : "blender";
+            foreach (string directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)) {
+                if (string.IsNullOrWhiteSpace(directory)) {
                     continue;
                 }
 
                 try {
-                    candidates.Add(Path.Combine(dir.Trim('"'), exe));
+                    candidates.Add(Path.Combine(directory.Trim('"'), executable));
                 } catch (ArgumentException) {
                 }
             }
@@ -475,32 +475,32 @@ namespace VAP.Editor {
             return candidates.FirstOrDefault(File.Exists);
         }
 
-        static Version VersionOf(string dir) {
-            var match = Regex.Match(Path.GetFileName(dir), @"\d+(\.\d+)+");
+        static Version VersionOf(string directory) {
+            var match = Regex.Match(Path.GetFileName(directory), @"\d+(\.\d+)+");
             return match.Success && Version.TryParse(match.Value, out var version) ? version : new Version(0, 0);
         }
 
-        static string Quote(string arg) {
-            var sb = new StringBuilder("\"");
+        static string Quote(string argument) {
+            var builder = new StringBuilder("\"");
             int slashes = 0;
-            foreach (char character in arg) {
+            foreach (char character in argument) {
                 if (character == '\\') {
                     slashes++;
                     continue;
                 }
-                sb.Append('\\', character == '"' ? slashes * 2 + 1 : slashes);
+                builder.Append('\\', character == '"' ? slashes * 2 + 1 : slashes);
                 slashes = 0;
-                sb.Append(character);
+                builder.Append(character);
             }
-            sb.Append('\\', slashes * 2);
-            sb.Append('"');
-            return sb.ToString();
+            builder.Append('\\', slashes * 2);
+            builder.Append('"');
+            return builder.ToString();
         }
 
-        ProcessStartInfo StartInfo(params string[] args) {
-            var info = new ProcessStartInfo {
+        ProcessStartInfo StartInfo(params string[] arguments) {
+            var startInfo = new ProcessStartInfo {
                 FileName = blenderPath,
-                Arguments = "--background --factory-startup --python " + Quote(ScriptPath()) + " -- " + string.Join(" ", args.Select(Quote)),
+                Arguments = "--background --factory-startup --python " + Quote(ScriptPath()) + " -- " + string.Join(" ", arguments.Select(Quote)),
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -508,9 +508,9 @@ namespace VAP.Editor {
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8,
             };
-            info.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
-            info.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
-            return info;
+            startInfo.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
+            startInfo.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+            return startInfo;
         }
 
         void StartBake() {
@@ -521,10 +521,10 @@ namespace VAP.Editor {
             string outputAsset = OutputAssetPath();
             string outputPath = Path.Combine(Path.GetDirectoryName(FullPath(texture)) ?? "", Path.GetFileName(outputAsset));
             string source = UVs[sourceIndex];
-            string dest = UVs[destIndex];
+            string destination = UVs[destinationIndex];
             string device = DeviceModes[deviceMode].ToUpperInvariant();
 
-            Log($"Baking {Material}: {source} to {dest} ({device})");
+            Log($"Baking {Material}: {source} to {destination} ({device})");
             Log("Output: " + outputAsset);
 
             bakeOutput = outputAsset;
@@ -532,7 +532,7 @@ namespace VAP.Editor {
             bakeExited = false;
             bakeStart = DateTime.Now;
             bakeProcess = new Process {
-                StartInfo = StartInfo(FullPath(fbxAsset), Material, source, dest, FullPath(texture), outputPath, margin.ToString(), device),
+                StartInfo = StartInfo(FullPath(fbxAsset), Material, source, destination, FullPath(texture), outputPath, margin.ToString(), device),
                 EnableRaisingEvents = true,
             };
             bakeProcess.OutputDataReceived += (sender, received) => { if (received.Data != null) { Log(received.Data); } };
@@ -544,8 +544,8 @@ namespace VAP.Editor {
                 bakeProcess.BeginOutputReadLine();
                 bakeProcess.BeginErrorReadLine();
                 baking = true;
-            } catch (Exception ex) {
-                Log("Couldn't start Blender: " + ex.Message);
+            } catch (Exception exception) {
+                Log("Couldn't start Blender: " + exception.Message);
                 bakeProcess.Dispose();
                 bakeProcess = null;
             }
@@ -556,8 +556,8 @@ namespace VAP.Editor {
                 if (bakeProcess != null && !bakeProcess.HasExited) {
                     bakeProcess.Kill();
                 }
-            } catch (Exception ex) {
-                Log("Couldn't stop Blender: " + ex.Message);
+            } catch (Exception exception) {
+                Log("Couldn't stop Blender: " + exception.Message);
             }
             Log("Bake cancelled.");
             FinishBake(false);

@@ -30,7 +30,7 @@ namespace VAP.Editor {
                 if (ready) {
                     FullControllerSource.Resolve(Owner);
                 }
-                empty.style.display = ready && !HasContents() ? DisplayStyle.Flex : DisplayStyle.None;
+                VAPUI.SetVisible(empty, ready && !HasContents());
             }
             Refresh();
             VAPUI.Every(root, 300, Refresh);
@@ -42,8 +42,8 @@ namespace VAP.Editor {
                 yield break;
             }
 
-            using var so = new SerializedObject(Wrapped);
-            var controllers = so.FindProperty("content.controllers");
+            using var wrappedObject = new SerializedObject(Wrapped);
+            var controllers = wrappedObject.FindProperty("content.controllers");
             for (int index = 0; index < (controllers?.arraySize ?? 0); index++) {
                 yield return controllers.GetArrayElementAtIndex(index).FindPropertyRelative("controller.objRef")?.objectReferenceValue;
             }

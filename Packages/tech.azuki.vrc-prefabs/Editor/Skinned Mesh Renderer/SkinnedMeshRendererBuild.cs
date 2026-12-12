@@ -11,21 +11,21 @@ using nadena.dev.ndmf;
 
 namespace VAP.Editor {
     internal static class SkinnedMeshRendererBuild {
-        internal static void Enforce(SkinnedMeshRenderer smr) {
-            smr.updateWhenOffscreen = false;
-            smr.receiveShadows = true;
-            smr.lightProbeUsage = LightProbeUsage.BlendProbes;
-            smr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
-            smr.quality = SkinQuality.Auto;
-            smr.skinnedMotionVectors = false;
-            smr.allowOcclusionWhenDynamic = true;
+        internal static void Enforce(SkinnedMeshRenderer skinnedMeshRenderer) {
+            skinnedMeshRenderer.updateWhenOffscreen = false;
+            skinnedMeshRenderer.receiveShadows = true;
+            skinnedMeshRenderer.lightProbeUsage = LightProbeUsage.BlendProbes;
+            skinnedMeshRenderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+            skinnedMeshRenderer.quality = SkinQuality.Auto;
+            skinnedMeshRenderer.skinnedMotionVectors = false;
+            skinnedMeshRenderer.allowOcclusionWhenDynamic = true;
         }
 
         internal static void Process(GameObject avatarRoot) {
             foreach (var skinnedMesh in avatarRoot.GetComponentsInChildren<VAPSkinnedMeshRenderer>(true)) {
-                var smr = skinnedMesh.wrapped != null ? skinnedMesh.wrapped : skinnedMesh.GetComponent<SkinnedMeshRenderer>();
-                if (smr != null) {
-                    Enforce(smr);
+                var skinnedMeshRenderer = skinnedMesh.wrapped != null ? skinnedMesh.wrapped : skinnedMesh.GetComponent<SkinnedMeshRenderer>();
+                if (skinnedMeshRenderer != null) {
+                    Enforce(skinnedMeshRenderer);
                 }
 
                 Object.DestroyImmediate(skinnedMesh);
@@ -41,7 +41,7 @@ namespace VAP.Editor {
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
                 .AfterPlugin("tech.azuki.vrc-prefabs.blendshape-normals")
-                .Run("Apply renderer settings", ctx => SkinnedMeshRendererBuild.Process(ctx.AvatarRootObject));
+                .Run("Apply renderer settings", context => SkinnedMeshRendererBuild.Process(context.AvatarRootObject));
         }
     }
 #endif

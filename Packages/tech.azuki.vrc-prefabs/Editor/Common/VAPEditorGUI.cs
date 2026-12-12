@@ -21,10 +21,10 @@ namespace VAP.Editor {
         internal static string OnlyOne(string what, Component other) =>
             $"This {what} does nothing because \"{other.name}\" game object already has one.";
 
-        internal static List<(string label, Action apply)> ApplyItems(IList<SerializedProperty> props) {
+        internal static List<(string label, Action apply)> ApplyItems(IList<SerializedProperty> properties) {
             var items = new List<(string, Action)>();
-            var changed = props.Where(property => property != null && property.prefabOverride).ToList();
-            var first = props.FirstOrDefault(property => property != null);
+            var changed = properties.Where(property => property != null && property.prefabOverride).ToList();
+            var first = properties.FirstOrDefault(property => property != null);
             if (first == null || changed.Count == 0) {
                 return items;
             }
@@ -32,7 +32,7 @@ namespace VAP.Editor {
             var paths = new List<string>();
             for (var source = PrefabUtility.GetCorrespondingObjectFromSource(target); source != null; source = PrefabUtility.GetCorrespondingObjectFromSource(source)) {
                 string path = AssetDatabase.GetAssetPath(source);
-                if (!string.IsNullOrEmpty(path) && !paths.Contains(path)) {
+                if (!string.IsNullOrEmpty(path) && !paths.Contains(path) && !PrefabUtility.IsPartOfImmutablePrefab(source)) {
                     paths.Add(path);
                 }
             }
@@ -44,6 +44,7 @@ namespace VAP.Editor {
                         property.serializedObject.Update();
                         var current = property.serializedObject.FindProperty(property.propertyPath);
                         if (current != null && current.prefabOverride) {
+                            GrowSourceArrays(current, path);
                             PrefabUtility.ApplyPropertyOverride(current, path, InteractionMode.UserAction);
                         }
                     }
@@ -53,30 +54,88 @@ namespace VAP.Editor {
             return items;
         }
 
+        static void GrowSourceArrays(SerializedProperty property, string assetPath) {
+            var source = PrefabUtility.GetCorrespondingObjectFromSourceAtPath(property.serializedObject.targetObject, assetPath);
+            if (source == null) {
+                return;
+            }
+            using var sourceObject = new SerializedObject(source);
+            const string Marker = ".Array.data[";
+            string path = property.propertyPath;
+            bool grown = false;
+            for (int at = path.IndexOf(Marker, StringComparison.Ordinal); at >= 0; at = path.IndexOf(Marker, at + Marker.Length, StringComparison.Ordinal)) {
+                int start = at + Marker.Length;
+                int end = path.IndexOf(']', start);
+                var array = sourceObject.FindProperty(path.Substring(0, at));
+                if (end < 0 || array == null || !array.isArray || !int.TryParse(path.Substring(start, end - start), out int index)) {
+                    break;
+                }
+                if (array.arraySize <= index) {
+                    int size = array.arraySize;
+                    array.arraySize = index + 1;
+                    for (int added = size; added <= index; added++) {
+                        ClearValue(array.GetArrayElementAtIndex(added));
+                    }
+                    grown = true;
+                }
+            }
+            if (grown) {
+                sourceObject.ApplyModifiedProperties();
+            }
+        }
+
+        static void ClearValue(SerializedProperty element) {
+            switch (element.propertyType) {
+                case SerializedPropertyType.Float:
+                    element.floatValue = 0f;
+                    break;
+                case SerializedPropertyType.Integer:
+                    element.intValue = 0;
+                    break;
+                case SerializedPropertyType.Boolean:
+                    element.boolValue = false;
+                    break;
+                case SerializedPropertyType.String:
+                    element.stringValue = "";
+                    break;
+                case SerializedPropertyType.ObjectReference:
+                    element.objectReferenceValue = null;
+                    break;
+            }
+        }
+
+        internal static void ApplyProperties(SerializedObject serializedObject, bool recordUndo) {
+            if (recordUndo) {
+                serializedObject.ApplyModifiedProperties();
+            } else {
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
         internal static int SourceArraySize(SerializedProperty array) {
             var source = PrefabUtility.GetCorrespondingObjectFromSource(array.serializedObject.targetObject);
             if (source == null) {
                 return int.MaxValue;
             }
-            using var so = new SerializedObject(source);
-            return so.FindProperty(array.propertyPath)?.arraySize ?? 0;
+            using var serializedObject = new SerializedObject(source);
+            return serializedObject.FindProperty(array.propertyPath)?.arraySize ?? 0;
         }
 
-        internal static Action<string> Setter(SerializedProperty prop) {
-            var so = prop.serializedObject;
-            string path = prop.propertyPath;
+        internal static Action<string> Setter(SerializedProperty property) {
+            var serializedObject = property.serializedObject;
+            string path = property.propertyPath;
             return value => {
-                so.Update();
-                so.FindProperty(path).stringValue = value;
-                so.ApplyModifiedProperties();
+                serializedObject.Update();
+                serializedObject.FindProperty(path).stringValue = value;
+                serializedObject.ApplyModifiedProperties();
             };
         }
 
-        internal static void StringField(Rect rect, SerializedProperty prop, GUIContent label = null) {
+        internal static void StringField(Rect rect, SerializedProperty property, GUIContent label = null) {
             EditorGUI.BeginChangeCheck();
-            string value = label == null ? EditorGUI.TextField(rect, prop.stringValue) : EditorGUI.TextField(rect, label, prop.stringValue);
-            if (EditorGUI.EndChangeCheck() && value != prop.stringValue) {
-                prop.stringValue = value;
+            string value = label == null ? EditorGUI.TextField(rect, property.stringValue) : EditorGUI.TextField(rect, label, property.stringValue);
+            if (EditorGUI.EndChangeCheck() && value != property.stringValue) {
+                property.stringValue = value;
             }
         }
 
@@ -102,8 +161,8 @@ namespace VAP.Editor {
 
             var sets = ParameterBehaviorsBuild.ReadSets(descriptor);
             foreach (var debug in descriptor.GetComponentsInChildren<VAPFaceTrackingDebug>(true)) {
-                using (var so = new SerializedObject(debug)) {
-                    var set = so.FindProperty("blendshapesSet");
+                using (var serializedObject = new SerializedObject(debug)) {
+                    var set = serializedObject.FindProperty("blendshapesSet");
                     if (set != null) {
                         ParameterBehaviorsBuild.AddSet(sets, set);
                     }

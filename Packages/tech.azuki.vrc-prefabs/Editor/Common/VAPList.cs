@@ -14,7 +14,7 @@ namespace VAP.Editor {
     }
 
     internal class VAPList {
-        readonly SerializedObject so;
+        readonly SerializedObject serializedObject;
         readonly string array;
         readonly Func<VAPListRow> make;
         readonly Action<VAPListRow, SerializedProperty, bool> bind;
@@ -68,9 +68,9 @@ namespace VAP.Editor {
             Root.Insert(0, header);
         }
 
-        internal VAPList(SerializedObject so, string array, Func<VAPListRow> make, Action<VAPListRow, SerializedProperty, bool> bind,
+        internal VAPList(SerializedObject serializedObject, string array, Func<VAPListRow> make, Action<VAPListRow, SerializedProperty, bool> bind,
             Action<SerializedProperty> fill, Action changed, bool canAdd = true) {
-            this.so = so;
+            this.serializedObject = serializedObject;
             this.array = array;
             this.make = make;
             this.bind = bind;
@@ -94,9 +94,9 @@ namespace VAP.Editor {
                     Sync(true);
                     return;
                 }
-                so.Update();
-                so.FindProperty(array).MoveArrayElement(from, to);
-                so.ApplyModifiedProperties();
+                serializedObject.Update();
+                serializedObject.FindProperty(array).MoveArrayElement(from, to);
+                serializedObject.ApplyModifiedProperties();
                 Moved?.Invoke();
                 Sync(true);
                 changed?.Invoke();
@@ -116,11 +116,11 @@ namespace VAP.Editor {
                     Picker(add);
                     return;
                 }
-                so.Update();
-                var list = so.FindProperty(array);
+                serializedObject.Update();
+                var list = serializedObject.FindProperty(array);
                 list.arraySize++;
                 fill?.Invoke(list.GetArrayElementAtIndex(list.arraySize - 1));
-                so.ApplyModifiedProperties();
+                serializedObject.ApplyModifiedProperties();
                 changed?.Invoke();
             }, 28f);
             footer = VAPUI.Row(VAPUI.Grow(new VisualElement()), add);
@@ -132,15 +132,15 @@ namespace VAP.Editor {
         }
 
         internal void Append<T>(IEnumerable<T> values, Action<SerializedProperty, T> set) {
-            so.Update();
-            var list = so.FindProperty(array);
+            serializedObject.Update();
+            var list = serializedObject.FindProperty(array);
             foreach (var value in values) {
                 list.arraySize++;
                 var element = list.GetArrayElementAtIndex(list.arraySize - 1);
                 fill?.Invoke(element);
                 set(element, value);
             }
-            so.ApplyModifiedProperties();
+            serializedObject.ApplyModifiedProperties();
             changed?.Invoke();
         }
 
@@ -150,21 +150,21 @@ namespace VAP.Editor {
         }
 
         void UpdateFooter() {
-            add.style.display = canAdd && editable ? DisplayStyle.Flex : DisplayStyle.None;
-            footer.style.display = canAdd || footer.childCount > 2 ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(add, canAdd && editable);
+            VAPUI.SetVisible(footer, canAdd || footer.childCount > 2);
         }
 
         internal void Delete(int index) {
-            so.Update();
-            var list = so.FindProperty(array);
+            serializedObject.Update();
+            var list = serializedObject.FindProperty(array);
             if (index < 0 || index >= list.arraySize) {
                 return;
             }
             Deleted?.Invoke(index);
             list.DeleteArrayElementAtIndex(index);
-            so.ApplyModifiedProperties();
-            ExpressionsOverrides.ClearUnchanged(so.targetObject, array);
-            so.Update();
+            serializedObject.ApplyModifiedProperties();
+            ExpressionsOverrides.ClearUnchanged(serializedObject.targetObject, array);
+            serializedObject.Update();
             view.ClearSelection();
             changed?.Invoke();
         }
@@ -174,8 +174,8 @@ namespace VAP.Editor {
             row.Root.userData = row;
             rows.Add(row);
             VAPUI.ContextMenu(row.Root, menu => {
-                so.Update();
-                var list = so.FindProperty(array);
+                serializedObject.Update();
+                var list = serializedObject.FindProperty(array);
                 if (row.Index < 0 || row.Index >= list.arraySize) {
                     return;
                 }
@@ -226,7 +226,7 @@ namespace VAP.Editor {
         }
 
         void Update(VAPListRow row) {
-            var list = so.FindProperty(array);
+            var list = serializedObject.FindProperty(array);
             if (row.Index < 0 || row.Index >= list.arraySize) {
                 return;
             }
@@ -238,7 +238,7 @@ namespace VAP.Editor {
         }
 
         internal void Sync(bool force) {
-            var list = so.FindProperty(array);
+            var list = serializedObject.FindProperty(array);
             if (list == null || !force && items.Count == list.arraySize) {
                 return;
             }

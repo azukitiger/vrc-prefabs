@@ -44,11 +44,11 @@ namespace VAP.Editor {
                     string setName = set.setName;
                     var meshes = MeshesFor(debug, format);
                     var result = FaceTrackingDebugSetFiller.Apply(descriptor, meshes, set, format, false);
-                    string msg = FaceTrackingDebugSetFiller.Describe(result, setName, format, avatarRoot.name).Replace("\n\n", " ");
+                    string message = FaceTrackingDebugSetFiller.Describe(result, setName, format, avatarRoot.name).Replace("\n\n", " ");
                     if (result.mapped == 0) {
-                        Debug.LogWarning("[VAP Face Tracking Debug] " + msg, avatarRoot);
+                        Debug.LogWarning("[VAP Face Tracking Debug] " + message, avatarRoot);
                     } else {
-                        Debug.Log("[VAP Face Tracking Debug] " + msg, avatarRoot);
+                        Debug.Log("[VAP Face Tracking Debug] " + message, avatarRoot);
                     }
                 }
             }
@@ -72,7 +72,7 @@ namespace VAP.Editor {
             }
 
             return set.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                .Where(smr => Blendshapes.Names(smr.sharedMesh).Any(name => used.Contains(name) || FaceTrackingDebugSetFiller.Matches(format, name)))
+                .Where(skinnedMeshRenderer => Blendshapes.Names(skinnedMeshRenderer.sharedMesh).Any(name => used.Contains(name) || FaceTrackingDebugSetFiller.Matches(format, name)))
                 .ToList();
         }
     }
@@ -84,8 +84,8 @@ namespace VAP.Editor {
 
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
-                .Run("Add face tracking debug set", ctx => {
-                    string error = FaceTrackingDebugBuild.Process(ctx.AvatarRootObject);
+                .Run("Add face tracking debug set", context => {
+                    string error = FaceTrackingDebugBuild.Process(context.AvatarRootObject);
                     if (error != null) {
                         throw new System.InvalidOperationException(error);
                     }

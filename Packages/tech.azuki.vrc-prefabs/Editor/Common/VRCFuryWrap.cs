@@ -1,10 +1,12 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+using VRC.SDK3.Avatars.Components;
 using Object = UnityEngine.Object;
 
 namespace VAP.Editor {
@@ -14,15 +16,35 @@ namespace VAP.Editor {
         internal static Type FindType(string fullName) =>
             AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(fullName, false)).FirstOrDefault(type => type != null);
 
+        internal static SerializedProperty Content(SerializedObject serializedObject) => serializedObject.FindProperty("content");
+
+        internal static bool IsFeature(SerializedProperty content, string featureType) =>
+            content != null && content.propertyType == SerializedPropertyType.ManagedReference && content.managedReferenceFullTypename.EndsWith(featureType);
+
         internal static bool HasFeature(Component component, string featureType) {
             if (component == null || component.GetType().FullName != VRCFuryType) {
                 return false;
             }
 
-            using var so = new SerializedObject(component);
-            var content = so.FindProperty("content");
-            return content != null && content.propertyType == SerializedPropertyType.ManagedReference &&
-                   content.managedReferenceFullTypename.EndsWith(featureType);
+            using var serializedObject = new SerializedObject(component);
+            return IsFeature(Content(serializedObject), featureType);
+        }
+
+        internal static SerializedProperty AssignNewFeature(SerializedObject serializedObject, Type feature) {
+            Content(serializedObject).managedReferenceValue = Activator.CreateInstance(feature, true);
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            serializedObject.Update();
+            return Content(serializedObject);
+        }
+
+        internal static void WriteControllers(SerializedProperty content, IList<(RuntimeAnimatorController controller, VRCAvatarDescriptor.AnimLayerType type)> controllers) {
+            var array = content.FindPropertyRelative("controllers");
+            array.arraySize = controllers.Count;
+            for (int index = 0; index < controllers.Count; index++) {
+                var entry = array.GetArrayElementAtIndex(index);
+                entry.FindPropertyRelative("controller.objRef").objectReferenceValue = controllers[index].controller;
+                entry.FindPropertyRelative("type").intValue = (int)controllers[index].type;
+            }
         }
 
         internal static Component Ensure(MonoBehaviour owner, string featureType) {
@@ -36,19 +58,18 @@ namespace VAP.Editor {
                 return null;
             }
 
-            var vfType = FindType(VRCFuryType);
+            var vrcFuryType = FindType(VRCFuryType);
             var feature = FindType(featureType);
-            if (vfType == null || feature == null) {
+            if (vrcFuryType == null || feature == null) {
                 return null;
             }
 
-            var created = Undo.AddComponent(owner.gameObject, vfType);
+            var created = Undo.AddComponent(owner.gameObject, vrcFuryType);
             if (current != null && HasFeature(current, featureType)) {
                 EditorUtility.CopySerialized(current, created);
             } else {
-                using var so = new SerializedObject(created);
-                so.FindProperty("content").managedReferenceValue = Activator.CreateInstance(feature, true);
-                so.ApplyModifiedPropertiesWithoutUndo();
+                using var serializedObject = new SerializedObject(created);
+                AssignNewFeature(serializedObject, feature);
             }
             Hide(created);
             Undo.RecordObject(owner, "Add VRCFury Component");
@@ -90,15 +111,15 @@ namespace VAP.Editor {
 
         internal static readonly Color OverrideColor = new Color(1f / 255f, 153f / 255f, 235f / 255f, 0.75f);
 
-        internal static bool Changed(SerializedProperty prop) => prop != null && prop.prefabOverride;
+        internal static bool Changed(SerializedProperty property) => property != null && property.prefabOverride;
 
         internal static bool ContentChanged(Component wrapped) {
             if (wrapped == null || !PrefabUtility.IsPartOfPrefabInstance(wrapped)) {
                 return false;
             }
 
-            using var so = new SerializedObject(wrapped);
-            return Changed(so.FindProperty("content"));
+            using var serializedObject = new SerializedObject(wrapped);
+            return Changed(Content(serializedObject));
         }
     }
 
@@ -129,14 +150,14 @@ namespace VAP.Editor {
             VRCFuryWrap.ScheduleRemoval(Owner, Wrapped);
         }
 
-        internal VisualElement Build(UnityEditor.Editor editor, VisualElement top, Func<(string left, string right, bool changed)> info, VisualElement extra = null, bool sectionFirst = false, string description = null) {
+        internal VisualElement Build(UnityEditor.Editor editor, VisualElement top, Func<(string left, string right, bool changed)> summary, VisualElement extra = null, bool sectionFirst = false, string description = null) {
             var root = new VisualElement();
             if (editor.targets.Length > 1) {
                 root.Add(new HelpBox("Editing several of these at once isn't supported.", HelpBoxMessageType.Info));
             } else if (Wrapped == null) {
                 root.Add(VRCFuryWrap.MissingMessage(title));
             } else {
-                section = new WrappedSection(Wrapped, key, info, description);
+                section = new WrappedSection(Wrapped, key, summary, description);
                 if (sectionFirst) {
                     root.Add(section.Root);
                     if (extra != null) {
@@ -167,16 +188,16 @@ namespace VAP.Editor {
 
         internal VisualElement Root => box.Root;
 
-        internal WrappedSection(Component wrapped, string key, Func<(string left, string right, bool changed)> info, string description) {
+        internal WrappedSection(Component wrapped, string key, Func<(string left, string right, bool changed)> summary, string description) {
             this.wrapped = wrapped;
-            var (left, _, _) = info();
+            var (left, _, _) = summary();
             box = new VAPBox(key + wrapped.GetInstanceID(), left, false) { Description = description };
             box.FlushBody();
             void Refresh() {
                 if (this.wrapped == null) {
                     return;
                 }
-                var (leftText, rightText, changed) = info();
+                var (leftText, rightText, changed) = summary();
                 box.SetHeader(leftText, rightText, changed);
                 if (box.Open && !built) {
                     built = true;

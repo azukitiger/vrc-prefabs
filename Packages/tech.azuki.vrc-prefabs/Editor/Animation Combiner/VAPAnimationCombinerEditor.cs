@@ -111,19 +111,19 @@ namespace VAP.Editor {
             var icons = row.Root.Query<Image>(VAPUI.StatusIconName).ToList();
             var animation = element.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation));
             var combine = element.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.combine));
-            var modeProp = element.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode));
+            var modeProperty = element.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.mode));
             if (fields[0].value != animation.objectReferenceValue && !VAPUI.Focused(fields[0])) {
                 fields[0].SetValueWithoutNotify(animation.objectReferenceValue);
             }
             if (fields[1].value != combine.objectReferenceValue && !VAPUI.Focused(fields[1])) {
                 fields[1].SetValueWithoutNotify(combine.objectReferenceValue);
             }
-            if (!Equals(mode.value, (VAPAnimationCombiner.Mode)modeProp.enumValueIndex)) {
-                mode.SetValueWithoutNotify((VAPAnimationCombiner.Mode)modeProp.enumValueIndex);
+            if (!Equals(mode.value, (VAPAnimationCombiner.Mode)modeProperty.enumValueIndex)) {
+                mode.SetValueWithoutNotify((VAPAnimationCombiner.Mode)modeProperty.enumValueIndex);
             }
             VAPUI.SetOverride(fields[0], !added && animation.prefabOverride);
             VAPUI.SetOverride(fields[1], !added && combine.prefabOverride);
-            VAPUI.SetOverride(mode, !added && modeProp.prefabOverride);
+            VAPUI.SetOverride(mode, !added && modeProperty.prefabOverride);
             var from = animation.objectReferenceValue as AnimationClip;
             var add = combine.objectReferenceValue as AnimationClip;
             string animationProblem = AnimationCombinerBuild.AnimationProblem(from);

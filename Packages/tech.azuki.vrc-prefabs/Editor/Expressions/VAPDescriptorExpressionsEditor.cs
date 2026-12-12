@@ -27,7 +27,7 @@ namespace VAP.Editor {
             content.Add(new ExpressionsSections(this, Controllers).Build(() => Owner != null && Owner.Other() == null));
             void Refresh() {
                 bool none = Usable && Owner.RootMenus().Count == 0 && Owner.ParameterAssets().Count == 0;
-                empty.style.display = none ? DisplayStyle.Flex : DisplayStyle.None;
+                VAPUI.SetVisible(empty, none);
             }
             Refresh();
             VAPUI.Every(content, 300, Refresh);

@@ -34,7 +34,7 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                PrefabUtility.RevertPropertyOverride(property, InteractionMode.AutomatedAction);
+                WrappedToggles.KeepHidden(new[] { property }, () => PrefabUtility.RevertPropertyOverride(property, InteractionMode.AutomatedAction));
                 cleared = true;
             }
             if (cleared && asset is Component component) {

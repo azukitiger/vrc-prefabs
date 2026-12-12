@@ -17,19 +17,15 @@ namespace VAP.Editor {
                 return;
             }
 
-            using var so = new SerializedObject(fullController.wrapped);
-            var menus = so.FindProperty("content")?.FindPropertyRelative("menus");
+            using var serializedObject = new SerializedObject(fullController.wrapped);
+            var menus = VRCFuryWrap.Content(serializedObject)?.FindPropertyRelative("menus");
             for (int index = 0; menus != null && index < menus.arraySize; index++) {
                 var prefix = menus.GetArrayElementAtIndex(index).FindPropertyRelative("prefix");
                 if (prefix != null) {
                     prefix.stringValue = MenuPaths.Apply(MenuPaths.Clean(prefix.stringValue), common, fullController.menuPath);
                 }
             }
-            if (record) {
-                so.ApplyModifiedProperties();
-            } else {
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            VAPEditorGUI.ApplyProperties(serializedObject, record);
 
             fullController.menuPath = "";
             Resolve(fullController);
@@ -43,10 +39,9 @@ namespace VAP.Editor {
                 return;
             }
 
-            using var so = new SerializedObject(fullController.wrapped);
-            var content = so.FindProperty("content");
-            if (content == null || content.propertyType != SerializedPropertyType.ManagedReference ||
-                !content.managedReferenceFullTypename.EndsWith(FeatureType)) {
+            using var serializedObject = new SerializedObject(fullController.wrapped);
+            var content = VRCFuryWrap.Content(serializedObject);
+            if (!VRCFuryWrap.IsFeature(content, FeatureType)) {
                 return;
             }
 
@@ -58,9 +53,9 @@ namespace VAP.Editor {
                     fullController.menuPrefixes.Add(entry.FindPropertyRelative("prefix")?.stringValue ?? "");
                 }
             }
-            var prms = content.FindPropertyRelative("prms");
-            for (int index = 0; prms != null && index < prms.arraySize; index++) {
-                if (prms.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.objRef")?.objectReferenceValue is VRCExpressionParameters parameters) {
+            var parameterEntries = content.FindPropertyRelative("prms");
+            for (int index = 0; parameterEntries != null && index < parameterEntries.arraySize; index++) {
+                if (parameterEntries.GetArrayElementAtIndex(index).FindPropertyRelative("parameters.objRef")?.objectReferenceValue is VRCExpressionParameters parameters) {
                     fullController.parameterFiles.Add(parameters);
                 }
             }

@@ -183,11 +183,11 @@ namespace VAP.Editor {
                 bool any = false;
                 foreach (var row in rows) {
                     bool shown = string.IsNullOrEmpty(text) || row.text.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0;
-                    row.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+                    VAPUI.SetVisible(row, shown);
                     any |= shown;
                 }
                 if (header != null) {
-                    header.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
+                    VAPUI.SetVisible(header, any);
                 }
             }
             scroll.scrollOffset = Vector2.zero;

@@ -41,13 +41,13 @@ namespace VAP.Editor {
                 if (value == null) {
                     return ("Select an animator controller.", MessageType.Error);
                 }
-                if (!(value is AnimatorController ac)) {
+                if (!(value is AnimatorController animatorController)) {
                     return ("Select an Animator Controller, not an override controller.", MessageType.Error);
                 }
-                return clips.Found(ac).Count == 0 ? ("This controller has no VRC Animator Play Audio.", MessageType.Warning) : (null, MessageType.None);
+                return clips.Found(animatorController).Count == 0 ? ("This controller has no VRC Animator Play Audio.", MessageType.Warning) : (null, MessageType.None);
             }));
-            root.Add(clips.Build(() => ((VAPPlayAudioClips)target).controller is AnimatorController ac && clips.Found(ac).Count > 0
-                ? new[] { (ac, false) } : Enumerable.Empty<(AnimatorController, bool)>()));
+            root.Add(clips.Build(() => ((VAPPlayAudioClips)target).controller is AnimatorController animatorController && clips.Found(animatorController).Count > 0
+                ? new[] { (animatorController, false) } : Enumerable.Empty<(AnimatorController, bool)>()));
             VAPInspectorHeader.Attach(root, "VRC Animator Play Audio Clips", this);
             return root;
         }

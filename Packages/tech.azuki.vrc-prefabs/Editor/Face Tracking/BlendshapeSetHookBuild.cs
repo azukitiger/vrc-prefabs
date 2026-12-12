@@ -18,7 +18,7 @@ namespace VAP.Editor {
     internal static class BlendshapeSetHookBuild {
         const string Log = "[VAP Face Tracking BlendShape Set Hook] ";
         const int MaxFaceTrackingMeshes = 16;
-        static readonly (string names, string mults)[] Arrays =
+        static readonly (string names, string multipliers)[] Arrays =
         {
             ("faceTrackingBlendshapeNames", "faceTrackingBlendshapeMultipliers"),
             ("visemeBlendshapeNames", "visemeBlendshapeMultipliers"),
@@ -51,8 +51,8 @@ namespace VAP.Editor {
                 return;
             }
 
-            using var descriptorSo = new SerializedObject(descriptor);
-            var sets = descriptorSo.FindProperty("faceTrackingBlendshapesSetList");
+            using var descriptorObject = new SerializedObject(descriptor);
+            var sets = descriptorObject.FindProperty("faceTrackingBlendshapesSetList");
             SerializedProperty targetSet = null;
             for (int index = 0; sets != null && index < sets.arraySize; index++) {
                 var property = sets.GetArrayElementAtIndex(index);
@@ -72,11 +72,11 @@ namespace VAP.Editor {
                 return;
             }
             var meshes = HookMeshes(hook);
-            using var hookSo = new SerializedObject(hook);
-            var hookSet = hookSo.FindProperty("blendshapesSet");
+            using var hookObject = new SerializedObject(hook);
+            var hookSet = hookObject.FindProperty("blendshapesSet");
             FaceTrackingDebugSetFiller.Clear(hookSet);
             FaceTrackingDebugSetFiller.AutoFill(hookSet, format, FaceTrackingDebugSetFiller.BlendshapeNames(meshes));
-            hookSo.ApplyModifiedPropertiesWithoutUndo();
+            hookObject.ApplyModifiedPropertiesWithoutUndo();
 
             var renames = new Dictionary<string, string>(StringComparer.Ordinal);
             var strips = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -91,69 +91,69 @@ namespace VAP.Editor {
 
                 int count = Math.Min(from.arraySize, to.arraySize);
                 for (int index = 0; index < count; index++) {
-                    string src = from.GetArrayElementAtIndex(index).stringValue;
+                    string sourceShape = from.GetArrayElementAtIndex(index).stringValue;
                     var toName = to.GetArrayElementAtIndex(index);
-                    string dst = toName.stringValue;
-                    if (string.IsNullOrEmpty(src)) {
+                    string targetShape = toName.stringValue;
+                    if (string.IsNullOrEmpty(sourceShape)) {
                         continue;
                     }
 
-                    if (string.IsNullOrEmpty(dst)) {
-                        if (StripFormat(format, src) is string plain && plain != src) {
-                            strips[src] = plain;
+                    if (string.IsNullOrEmpty(targetShape)) {
+                        if (StripFormat(format, sourceShape) is string plain && plain != sourceShape) {
+                            strips[sourceShape] = plain;
                         }
 
                         continue;
                     }
-                    if (src == dst) {
+                    if (sourceShape == targetShape) {
                         continue;
                     }
 
-                    if (renames.TryGetValue(src, out var existing)) {
-                        if (existing != dst) {
-                            warnings.Add($"{src} is mapped to more than one key; kept {existing}, not {dst}");
+                    if (renames.TryGetValue(sourceShape, out var existing)) {
+                        if (existing != targetShape) {
+                            warnings.Add($"{sourceShape} is mapped to more than one key; kept {existing}, not {targetShape}");
                         }
 
                         continue;
                     }
-                    renames[src] = dst;
+                    renames[sourceShape] = targetShape;
                 }
             }
 
-            foreach (var src in strips.Keys.Where(renames.ContainsKey).ToList()) {
-                strips.Remove(src);
+            foreach (var sourceShape in strips.Keys.Where(renames.ContainsKey).ToList()) {
+                strips.Remove(sourceShape);
             }
 
             int stripCount = strips.Count;
             var all = new Dictionary<string, string>(renames, StringComparer.Ordinal);
-            foreach (var kv in strips) {
-                all[kv.Key] = kv.Value;
+            foreach (var entry in strips) {
+                all[entry.Key] = entry.Value;
             }
 
             var hooked = new HashSet<string>(renames.Keys, StringComparer.Ordinal);
 
             int renamed = 0;
             var used = new List<SkinnedMeshRenderer>();
-            foreach (var smr in meshes) {
-                bool hasHooked = hooked.Count > 0 && HasAny(smr.sharedMesh, hooked);
-                renamed += Rename(smr, all, warnings, saveAsset);
+            foreach (var skinnedMeshRenderer in meshes) {
+                bool hasHooked = hooked.Count > 0 && HasAny(skinnedMeshRenderer.sharedMesh, hooked);
+                renamed += Rename(skinnedMeshRenderer, all, warnings, saveAsset);
                 if (hasHooked) {
-                    used.Add(smr);
+                    used.Add(skinnedMeshRenderer);
                 }
             }
-            AddFaceTrackingMeshes(descriptorSo, used, warnings);
-            descriptorSo.ApplyModifiedPropertiesWithoutUndo();
+            AddFaceTrackingMeshes(descriptorObject, used, warnings);
+            descriptorObject.ApplyModifiedPropertiesWithoutUndo();
 
-            string msg = $"{hook.name}: renamed {renamed} blendshapes ({renames.Count} to match \"{target}\", " +
+            string message = $"{hook.name}: renamed {renamed} blendshapes ({renames.Count} to match \"{target}\", " +
                          $"{stripCount} with the format removed where \"{target}\" is empty).";
             if (warnings.Count > 0) {
-                msg += " " + string.Join("; ", warnings.Take(10)) + (warnings.Count > 10 ? "; ..." : "") + ".";
+                message += " " + string.Join("; ", warnings.Take(10)) + (warnings.Count > 10 ? "; ..." : "") + ".";
             }
 
             if (renamed == 0 || warnings.Count > 0) {
-                Debug.LogWarning(Log + msg, hook);
+                Debug.LogWarning(Log + message, hook);
             } else {
-                Debug.Log(Log + msg, hook);
+                Debug.Log(Log + message, hook);
             }
         }
 
@@ -176,19 +176,19 @@ namespace VAP.Editor {
 
         static bool HasAny(Mesh mesh, HashSet<string> names) => Blendshapes.Names(mesh).Any(names.Contains);
 
-        static int Rename(SkinnedMeshRenderer smr, Dictionary<string, string> renames, List<string> warnings, Action<Object> saveAsset) {
-            var mesh = smr.sharedMesh;
+        static int Rename(SkinnedMeshRenderer skinnedMeshRenderer, Dictionary<string, string> renames, List<string> warnings, Action<Object> saveAsset) {
+            var mesh = skinnedMeshRenderer.sharedMesh;
             var names = Blendshapes.Names(mesh);
             int shapeCount = names.Length;
 
             var groups = new Dictionary<string, List<int>>(StringComparer.Ordinal);
             for (int index = 0; index < shapeCount; index++) {
-                if (!renames.TryGetValue(names[index], out var dst)) {
+                if (!renames.TryGetValue(names[index], out var targetShape)) {
                     continue;
                 }
 
-                if (!groups.TryGetValue(dst, out var list)) {
-                    groups[dst] = list = new List<int>();
+                if (!groups.TryGetValue(targetShape, out var list)) {
+                    groups[targetShape] = list = new List<int>();
                 }
 
                 list.Add(index);
@@ -200,14 +200,14 @@ namespace VAP.Editor {
                 }
             }
 
-            foreach (var dst in groups.Keys.ToList()) {
-                if (!kept.Contains(dst)) {
+            foreach (var targetShape in groups.Keys.ToList()) {
+                if (!kept.Contains(targetShape)) {
                     continue;
                 }
 
-                warnings.Add($"{smr.name} already has a blendshape named {dst}, so " +
-                             string.Join(", ", groups[dst].Select(index => names[index])) + " kept their names");
-                groups.Remove(dst);
+                warnings.Add($"{skinnedMeshRenderer.name} already has a blendshape named {targetShape}, so " +
+                             string.Join(", ", groups[targetShape].Select(index => names[index])) + " kept their names");
+                groups.Remove(targetShape);
             }
             if (groups.Count == 0) {
                 return 0;
@@ -224,83 +224,83 @@ namespace VAP.Editor {
             copy.name = mesh.name + " (Hooked)";
             copy.ClearBlendShapes();
             int vertexCount = mesh.vertexCount;
-            var dv = new Vector3[vertexCount];
-            var dn = new Vector3[vertexCount];
-            var dt = new Vector3[vertexCount];
+            var deltaVertices = new Vector3[vertexCount];
+            var deltaNormals = new Vector3[vertexCount];
+            var deltaTangents = new Vector3[vertexCount];
             var oldWeights = new float[shapeCount];
             for (int index = 0; index < shapeCount; index++) {
-                oldWeights[index] = smr.GetBlendShapeWeight(index);
+                oldWeights[index] = skinnedMeshRenderer.GetBlendShapeWeight(index);
             }
 
             var newWeights = new List<float>();
             int count = 0;
             for (int index = 0; index < shapeCount; index++) {
-                if (!groupOf.TryGetValue(index, out var dst)) {
-                    CopyFrames(mesh, index, copy, names[index], dv, dn, dt);
+                if (!groupOf.TryGetValue(index, out var targetShape)) {
+                    CopyFrames(mesh, index, copy, names[index], deltaVertices, deltaNormals, deltaTangents);
                     newWeights.Add(oldWeights[index]);
                     continue;
                 }
-                var members = groups[dst];
+                var members = groups[targetShape];
                 if (members[0] != index) {
                     continue;
                 }
 
                 if (members.Count == 1) {
-                    CopyFrames(mesh, index, copy, dst, dv, dn, dt);
+                    CopyFrames(mesh, index, copy, targetShape, deltaVertices, deltaNormals, deltaTangents);
                 } else {
-                    MergeFrames(mesh, members, copy, dst);
+                    MergeFrames(mesh, members, copy, targetShape);
                 }
 
                 newWeights.Add(members.Max(middle => oldWeights[middle]));
                 count += members.Count;
             }
             saveAsset?.Invoke(copy);
-            smr.sharedMesh = copy;
+            skinnedMeshRenderer.sharedMesh = copy;
             for (int index = 0; index < newWeights.Count; index++) {
-                smr.SetBlendShapeWeight(index, newWeights[index]);
+                skinnedMeshRenderer.SetBlendShapeWeight(index, newWeights[index]);
             }
 
             return count;
         }
 
-        static void CopyFrames(Mesh mesh, int shape, Mesh copy, string name, Vector3[] dv, Vector3[] dn, Vector3[] dt) {
+        static void CopyFrames(Mesh mesh, int shape, Mesh copy, string name, Vector3[] deltaVertices, Vector3[] deltaNormals, Vector3[] deltaTangents) {
             int frames = mesh.GetBlendShapeFrameCount(shape);
             for (int frame = 0; frame < frames; frame++) {
-                mesh.GetBlendShapeFrameVertices(shape, frame, dv, dn, dt);
-                copy.AddBlendShapeFrame(name, mesh.GetBlendShapeFrameWeight(shape, frame), dv, dn, dt);
+                mesh.GetBlendShapeFrameVertices(shape, frame, deltaVertices, deltaNormals, deltaTangents);
+                copy.AddBlendShapeFrame(name, mesh.GetBlendShapeFrameWeight(shape, frame), deltaVertices, deltaNormals, deltaTangents);
             }
         }
 
         static void MergeFrames(Mesh mesh, List<int> shapes, Mesh copy, string name) {
             int count = mesh.vertexCount;
-            var dv = new Vector3[count];
-            var dn = new Vector3[count];
-            var dt = new Vector3[count];
+            var deltaVertices = new Vector3[count];
+            var deltaNormals = new Vector3[count];
+            var deltaTangents = new Vector3[count];
             int frames = mesh.GetBlendShapeFrameCount(shapes[0]);
             bool sameFrames = shapes.All(step => mesh.GetBlendShapeFrameCount(step) == frames) &&
                               Enumerable.Range(0, frames).All(frame => shapes.All(step =>
                                   Mathf.Approximately(mesh.GetBlendShapeFrameWeight(step, frame), mesh.GetBlendShapeFrameWeight(shapes[0], frame))));
             int outFrames = sameFrames ? frames : 1;
             for (int frameIndex = 0; frameIndex < outFrames; frameIndex++) {
-                var sv = new Vector3[count];
-                var sn = new Vector3[count];
-                var st = new Vector3[count];
+                var summedVertices = new Vector3[count];
+                var summedNormals = new Vector3[count];
+                var summedTangents = new Vector3[count];
                 foreach (int step in shapes) {
                     int frame = sameFrames ? frameIndex : mesh.GetBlendShapeFrameCount(step) - 1;
-                    mesh.GetBlendShapeFrameVertices(step, frame, dv, dn, dt);
+                    mesh.GetBlendShapeFrameVertices(step, frame, deltaVertices, deltaNormals, deltaTangents);
                     for (int value = 0; value < count; value++) {
-                        sv[value] += dv[value];
-                        sn[value] += dn[value];
-                        st[value] += dt[value];
+                        summedVertices[value] += deltaVertices[value];
+                        summedNormals[value] += deltaNormals[value];
+                        summedTangents[value] += deltaTangents[value];
                     }
                 }
                 float weight = sameFrames ? mesh.GetBlendShapeFrameWeight(shapes[0], frameIndex) : 100f;
-                copy.AddBlendShapeFrame(name, weight, sv, sn, st);
+                copy.AddBlendShapeFrame(name, weight, summedVertices, summedNormals, summedTangents);
             }
         }
 
-        static void AddFaceTrackingMeshes(SerializedObject descriptorSo, List<SkinnedMeshRenderer> add, List<string> warnings) {
-            var list = descriptorSo.FindProperty("faceTrackingMeshes");
+        static void AddFaceTrackingMeshes(SerializedObject descriptorObject, List<SkinnedMeshRenderer> add, List<string> warnings) {
+            var list = descriptorObject.FindProperty("faceTrackingMeshes");
             if (list == null) {
                 return;
             }
@@ -310,18 +310,18 @@ namespace VAP.Editor {
                 present.Add(list.GetArrayElementAtIndex(index).objectReferenceValue);
             }
 
-            foreach (var smr in add) {
-                if (present.Contains(smr)) {
+            foreach (var skinnedMeshRenderer in add) {
+                if (present.Contains(skinnedMeshRenderer)) {
                     continue;
                 }
 
                 if (list.arraySize >= MaxFaceTrackingMeshes) {
-                    warnings.Add($"Face Tracking Meshes is full ({MaxFaceTrackingMeshes}); {smr.name} was not added");
+                    warnings.Add($"Face Tracking Meshes is full ({MaxFaceTrackingMeshes}); {skinnedMeshRenderer.name} was not added");
                     continue;
                 }
                 int at = list.arraySize++;
-                list.GetArrayElementAtIndex(at).objectReferenceValue = smr;
-                present.Add(smr);
+                list.GetArrayElementAtIndex(at).objectReferenceValue = skinnedMeshRenderer;
+                present.Add(skinnedMeshRenderer);
             }
         }
     }
@@ -335,7 +335,7 @@ namespace VAP.Editor {
             InPhase(BuildPhase.Transforming)
                 .AfterPlugin("tech.azuki.vrc-prefabs.face-tracking-debug")
                 .Run("Hook blendshapes onto Blendshapes Sets",
-                    ctx => BlendshapeSetHookBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
+                    context => BlendshapeSetHookBuild.Process(context.AvatarRootObject, context.AssetSaver.SaveAsset));
         }
     }
 #endif

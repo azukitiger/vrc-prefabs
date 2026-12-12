@@ -124,8 +124,8 @@ namespace VAP.Editor {
                 return;
             }
             bool one = targets.Length == 1;
-            multi.style.display = one ? DisplayStyle.None : DisplayStyle.Flex;
-            single.style.display = one ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(multi, !one);
+            VAPUI.SetVisible(single, one);
             if (!one) {
                 return;
             }
@@ -136,12 +136,12 @@ namespace VAP.Editor {
             meshes.SetEnabled(!locked);
             string format = serializedObject.FindProperty("nameFormat").stringValue;
             bool formatHint = FaceTrackingDebugSetFiller.HasFormat(format) && !format.Contains("*");
-            hint.style.display = formatHint ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(hint, formatHint);
             if (formatHint) {
                 hint.text = $"Use * for the tracking key name, like *Debug, Debug* or Debug*Debug. Without *, this is read as {FaceTrackingDebugSetFiller.Normalize(format)}.";
             }
             autoFill.SetEnabled(catalogMeshes.Count > 0 && FaceTrackingDebugSetFiller.HasFormat(format));
-            error.style.display = lastError != null ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(error, lastError != null);
             error.text = lastError != null ? "Couldn't draw this component:\n" + lastError : "";
         }
 
@@ -262,9 +262,9 @@ namespace VAP.Editor {
             }
 
             string format = FaceTrackingDebugSetFiller.Normalize(component.nameFormat);
-            foreach (var smr in FaceTrackingDebugBuild.MeshesFor(component, format)) {
-                if (smr != null && !list.Contains(smr)) {
-                    list.Add(smr);
+            foreach (var skinnedMeshRenderer in FaceTrackingDebugBuild.MeshesFor(component, format)) {
+                if (skinnedMeshRenderer != null && !list.Contains(skinnedMeshRenderer)) {
+                    list.Add(skinnedMeshRenderer);
                 }
             }
 

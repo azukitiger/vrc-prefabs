@@ -39,14 +39,14 @@ namespace VAP.Editor {
 
             var done = new Dictionary<(Mesh, string), Mesh>();
             foreach (var pair in wanted) {
-                var smr = pair.Key;
-                var key = (smr.sharedMesh, string.Join("\n", pair.Value.OrderBy(name => name)));
+                var skinnedMeshRenderer = pair.Key;
+                var key = (skinnedMeshRenderer.sharedMesh, string.Join("\n", pair.Value.OrderBy(name => name)));
                 if (!done.TryGetValue(key, out var mesh)) {
-                    mesh = Recalculate(smr.sharedMesh, pair.Value);
+                    mesh = Recalculate(skinnedMeshRenderer.sharedMesh, pair.Value);
                     saveAsset?.Invoke(mesh);
                     done[key] = mesh;
                 }
-                smr.sharedMesh = mesh;
+                skinnedMeshRenderer.sharedMesh = mesh;
             }
         }
 
@@ -58,47 +58,46 @@ namespace VAP.Editor {
             var group = Groups(positions, normals, out int groupCount);
             var baseNormals = Shade(positions, triangles, group, groupCount);
 
-            var temp = new Mesh { indexFormat = source.indexFormat, vertices = positions, normals = normals, uv = source.uv };
-            temp.triangles = triangles;
-            temp.RecalculateTangents();
-            var baseTangents = temp.tangents;
+            var scratchMesh = new Mesh { indexFormat = source.indexFormat, vertices = positions, normals = normals, uv = source.uv };
+            scratchMesh.triangles = triangles;
+            scratchMesh.RecalculateTangents();
+            var baseTangents = scratchMesh.tangents;
             var finalNormals = new Vector3[count];
 
-            var mesh = Object.Instantiate(source);
-            mesh.name = source.name;
+            var mesh = ControllerCopy.CopyKeepingName(source);
             mesh.ClearBlendShapes();
 
-            var dv = new Vector3[count];
-            var dn = new Vector3[count];
-            var dt = new Vector3[count];
+            var deltaVertices = new Vector3[count];
+            var deltaNormals = new Vector3[count];
+            var deltaTangents = new Vector3[count];
             var shaped = new Vector3[count];
             for (int step = 0; step < source.blendShapeCount; step++) {
                 string name = source.GetBlendShapeName(step);
                 bool redo = names.Contains(name);
                 for (int frame = 0; frame < source.GetBlendShapeFrameCount(step); frame++) {
-                    source.GetBlendShapeFrameVertices(step, frame, dv, dn, dt);
+                    source.GetBlendShapeFrameVertices(step, frame, deltaVertices, deltaNormals, deltaTangents);
                     if (redo) {
                         for (int index = 0; index < count; index++) {
-                            shaped[index] = positions[index] + dv[index];
+                            shaped[index] = positions[index] + deltaVertices[index];
                         }
 
                         var vectors = Shade(shaped, triangles, group, groupCount);
                         for (int index = 0; index < count; index++) {
-                            dn[index] = vectors[index] - baseNormals[index];
-                            finalNormals[index] = (normals[index] + dn[index]).normalized;
+                            deltaNormals[index] = vectors[index] - baseNormals[index];
+                            finalNormals[index] = (normals[index] + deltaNormals[index]).normalized;
                         }
-                        temp.vertices = shaped;
-                        temp.normals = finalNormals;
-                        temp.RecalculateTangents();
-                        var tangentValues = temp.tangents;
+                        scratchMesh.vertices = shaped;
+                        scratchMesh.normals = finalNormals;
+                        scratchMesh.RecalculateTangents();
+                        var tangentValues = scratchMesh.tangents;
                         for (int index = 0; index < count; index++) {
-                            dt[index] = (Vector3)(tangentValues[index] - baseTangents[index]);
+                            deltaTangents[index] = (Vector3)(tangentValues[index] - baseTangents[index]);
                         }
                     }
-                    mesh.AddBlendShapeFrame(name, source.GetBlendShapeFrameWeight(step, frame), dv, dn, dt);
+                    mesh.AddBlendShapeFrame(name, source.GetBlendShapeFrameWeight(step, frame), deltaVertices, deltaNormals, deltaTangents);
                 }
             }
-            Object.DestroyImmediate(temp);
+            Object.DestroyImmediate(scratchMesh);
             return mesh;
         }
 
@@ -135,17 +134,17 @@ namespace VAP.Editor {
             var sum = new Vector3[groupCount];
             for (int step = 0; step < triangles.Length; step += 3) {
                 int first = triangles[step], bit = triangles[step + 1], count = triangles[step + 2];
-                Vector3 pa = positions[first], pb = positions[bit], pc = positions[count];
-                var face = Vector3.Cross(pb - pa, pc - pa);
+                Vector3 cornerA = positions[first], cornerB = positions[bit], cornerC = positions[count];
+                var face = Vector3.Cross(cornerB - cornerA, cornerC - cornerA);
                 float area = face.magnitude;
                 if (area < 1e-12f) {
                     continue;
                 }
 
                 face /= area;
-                sum[group[first]] += face * Corner(pb - pa, pc - pa);
-                sum[group[bit]] += face * Corner(pc - pb, pa - pb);
-                sum[group[count]] += face * Corner(pa - pc, pb - pc);
+                sum[group[first]] += face * Corner(cornerB - cornerA, cornerC - cornerA);
+                sum[group[bit]] += face * Corner(cornerC - cornerB, cornerA - cornerB);
+                sum[group[count]] += face * Corner(cornerA - cornerC, cornerB - cornerC);
             }
             var result = new Vector3[positions.Length];
             for (int index = 0; index < result.Length; index++) {
@@ -165,7 +164,7 @@ namespace VAP.Editor {
 
         protected override void Configure() {
             InPhase(BuildPhase.Transforming)
-                .Run("Recalculate blendshape normals", ctx => BlendshapeNormalsBuild.Process(ctx.AvatarRootObject, asset => ctx.AssetSaver.SaveAsset(asset)));
+                .Run("Recalculate blendshape normals", context => BlendshapeNormalsBuild.Process(context.AvatarRootObject, context.AssetSaver.SaveAsset));
         }
     }
 #endif

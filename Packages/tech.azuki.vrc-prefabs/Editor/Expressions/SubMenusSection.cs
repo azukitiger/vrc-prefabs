@@ -56,18 +56,18 @@ namespace VAP.Editor {
 
             for (int index = 0; index < menu.controls.Count; index++) {
                 var control = menu.controls[index];
-                var sub = control?.subMenu;
-                if (sub == null || !seen.Add(sub)) {
+                var subMenu = control?.subMenu;
+                if (subMenu == null || !seen.Add(subMenu)) {
                     continue;
                 }
 
                 string name = MenuSection.CleanName(control.name);
                 if (name.Length == 0) {
-                    name = sub.name;
+                    name = subMenu.name;
                 }
 
                 var entry = new Entry {
-                    menu = sub,
+                    menu = subMenu,
                     parent = menu,
                     control = index,
                     steps = parent == null ? new List<string>() : new List<string>(parent.steps),
@@ -82,7 +82,7 @@ namespace VAP.Editor {
                 }
 
                 result.Add(entry);
-                Walk(sub, entry, seen, result);
+                Walk(subMenu, entry, seen, result);
             }
         }
 
@@ -153,10 +153,10 @@ namespace VAP.Editor {
                 var section = Section(menu);
                 section.RestoreSection = currentEntry.Removed ? Restore(currentEntry) : null;
                 foldout.Add(section.Root);
-                foldout.RegisterValueChangedCallback(ev => {
-                    if (ev.target == foldout) {
-                        SessionState.SetBool(openKey, ev.newValue);
-                        if (ev.newValue) {
+                foldout.RegisterValueChangedCallback(changeEvent => {
+                    if (changeEvent.target == foldout) {
+                        SessionState.SetBool(openKey, changeEvent.newValue);
+                        if (changeEvent.newValue) {
                             section.Refresh();
                         }
                     }

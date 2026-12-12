@@ -53,7 +53,7 @@ namespace VAP.Editor {
             foreach (var update in updates) {
                 update();
             }
-            warning.style.display = Kept(asset) > VRCExpressionsMenu.MAX_CONTROLS ? DisplayStyle.Flex : DisplayStyle.None;
+            VAPUI.SetVisible(warning, Kept(asset) > VRCExpressionsMenu.MAX_CONTROLS);
         }
 
         string Signature(VRCExpressionsMenu.Control control, int index) {
@@ -83,7 +83,7 @@ namespace VAP.Editor {
 
         VRCExpressionParameters.Parameter Param(string name) => owner.FindParameter(name);
 
-        List<(string axis, VRCExpressionParameters.Parameter param)> Axes(VRCExpressionsMenu.Control control) {
+        List<(string axis, VRCExpressionParameters.Parameter parameter)> Axes(VRCExpressionsMenu.Control control) {
             var result = new List<(string, VRCExpressionParameters.Parameter)>();
             var names = SubParamNames(control.type);
             for (int index = 0; index < names.Length && control.subParameters != null && index < control.subParameters.Length; index++) {
@@ -136,10 +136,10 @@ namespace VAP.Editor {
                 check = VAPMenuUI.SubMenuIcon();
                 main.Add(check);
             }
-            if (IsToggleLike(type) && Param(control.parameter?.name) is VRCExpressionParameters.Parameter p0) {
+            if (IsToggleLike(type) && Param(control.parameter?.name) is VRCExpressionParameters.Parameter toggleParameter) {
                 var toggle = new Toggle { tooltip = "Whether this item starts on.", style = { width = VAPMenuUI.CheckWidth, marginLeft = 0f, marginRight = 0f } };
                 toggle.RegisterValueChangedCallback(change => {
-                    bool isBool = p0.valueType == VRCExpressionParameters.ValueType.Bool;
+                    bool isBool = toggleParameter.valueType == VRCExpressionParameters.ValueType.Bool;
                     float value;
                     if (!change.newValue) {
                         value = 0f;
@@ -148,17 +148,17 @@ namespace VAP.Editor {
                     } else {
                         value = control.value;
                     }
-                    ExpressionsOverrides.SetDefault(owner, p0.name, value, p0.defaultValue);
+                    ExpressionsOverrides.SetDefault(owner, toggleParameter.name, value, toggleParameter.defaultValue);
                 });
                 main.Add(toggle);
                 updates.Add(() => {
-                    float current = owner.FindDefault(p0.name)?.value ?? p0.defaultValue;
-                    bool on = p0.valueType == VRCExpressionParameters.ValueType.Bool ? current != 0f : Mathf.Approximately(current, control.value);
+                    float current = owner.FindDefault(toggleParameter.name)?.value ?? toggleParameter.defaultValue;
+                    bool on = toggleParameter.valueType == VRCExpressionParameters.ValueType.Bool ? current != 0f : Mathf.Approximately(current, control.value);
                     toggle.SetValueWithoutNotify(on);
                 });
             }
             if (inline) {
-                var slider = Default(axes[0].param, type == ControlType.RadialPuppet);
+                var slider = Default(axes[0].parameter, type == ControlType.RadialPuppet);
                 slider.style.width = VAPMenuUI.DefaultWidth;
                 main.Add(slider);
             }

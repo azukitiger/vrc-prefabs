@@ -48,8 +48,7 @@ namespace VAP.Editor {
                 }
                 var key = (clip, string.Join(",", doing));
                 if (!patched.TryGetValue(key, out var copy)) {
-                    copy = Object.Instantiate(clip);
-                    copy.name = clip.name;
+                    copy = ControllerCopy.CopyKeepingName(clip);
                     foreach (int step in doing) {
                         AnimationUtility.SetEditorCurve(copy, EditorCurveBinding.FloatCurve("", typeof(Animator), targets[step]), FadeCurve(clip, step));
                     }
@@ -73,9 +72,9 @@ namespace VAP.Editor {
                     return result;
                 }
                 if (motion is BlendTree tree && seen.Add(tree)) {
-                    tree.children = tree.children.Select(ch => {
-                        ch.motion = SwapMotion(ch.motion, active, seen, written);
-                        return ch;
+                    tree.children = tree.children.Select(character => {
+                        character.motion = SwapMotion(character.motion, active, seen, written);
+                        return character;
                     }).ToArray();
                 }
                 return motion;
@@ -128,7 +127,7 @@ namespace VAP.Editor {
                 var layers = controller.layers;
                 var sides = layers.Select(layer => {
                     var clips = layer.syncedLayerIndex >= 0 ? new HashSet<AnimationClip>() : ControllerCopy.Clips(layer.stateMachine);
-                    return Enumerable.Range(0, targets.Length).Select(step => clips.Any(cl => Matches(cl, step))).ToArray();
+                    return Enumerable.Range(0, targets.Length).Select(step => clips.Any(candidate => Matches(candidate, step))).ToArray();
                 }).ToArray();
                 if (!sides.Any(flags => flags.Any(flag => flag))) {
                     copies[controller] = null;
@@ -168,13 +167,13 @@ namespace VAP.Editor {
                 return copy;
             }
 
-            var vfType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
+            var vrcFuryType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
             foreach (var component in avatarRoot.GetComponentsInChildren<Component>(true)) {
                 if (component == null || component is Transform || AnimationCombinerBuild.IsToggle(component)) {
                     continue;
                 }
                 AnimationCombinerBuild.SwapControllers(component, Swap);
-                if (vfType != null && vfType.IsInstanceOfType(component)) {
+                if (vrcFuryType != null && vrcFuryType.IsInstanceOfType(component)) {
                     var globals = ControllerCopy.FullControllers(component).Where(added.ContainsKey).SelectMany(controller => added[controller]).ToList();
                     if (globals.Count > 0) {
                         ControllerCopy.AddGlobals(component, globals);

@@ -17,15 +17,15 @@ namespace VAP.Editor {
 
         void OnDisable() => wrap.Disable();
 
-        (string path, Texture2D icon, string param) Info() {
-            using var so = new SerializedObject(Wrapped);
-            var content = so.FindProperty("content");
+        (string path, Texture2D icon, string parameter) Info() {
+            using var wrappedObject = new SerializedObject(Wrapped);
+            var content = VRCFuryWrap.Content(wrappedObject);
             string path = Owner != null ? VRCFuryToggleDefaults.MenuName(Owner) : content?.FindPropertyRelative("name")?.stringValue ?? "";
             var icon = (content?.FindPropertyRelative("enableIcon")?.boolValue ?? false)
                 ? content.FindPropertyRelative("icon.objRef")?.objectReferenceValue as Texture2D : null;
-            string param = (content?.FindPropertyRelative("useGlobalParam")?.boolValue ?? false)
+            string parameter = (content?.FindPropertyRelative("useGlobalParam")?.boolValue ?? false)
                 ? content.FindPropertyRelative("globalParam")?.stringValue : null;
-            return (path, icon, param);
+            return (path, icon, parameter);
         }
 
         bool Changed(VAPToggle source) => source == null
@@ -77,7 +77,7 @@ namespace VAP.Editor {
                 var (isSlider, ownOn, ownValue) = VRCFuryToggleDefaults.GetDefault(Wrapped);
                 bool on = Owner.overrideDefault ? Owner.defaultOn : ownOn;
                 float value = Owner.overrideDefault ? Owner.defaultValue : ownValue;
-                var (fullPath, icon, param) = Info();
+                var (fullPath, icon, parameter) = Info();
                 var steps = MenuSection.CleanName(fullPath).Split('/').Select(itemName => itemName.Trim()).Where(itemName => itemName.Length > 0).ToList();
                 if (steps.Count > 0) {
                     steps.RemoveAt(steps.Count - 1);
@@ -87,14 +87,14 @@ namespace VAP.Editor {
                 }
                 string full = MenuSection.CleanName(fullPath);
                 string shortName = full.Substring(full.LastIndexOf('/') + 1).Trim();
-                string info = MenuSection.ParamInfo(string.IsNullOrEmpty(param) ? "VRCFury parameter" : param, isSlider ? "Float" : "Bool", SyncedBits(isSlider), true);
-                string next = string.Join("/", steps) + "|" + SyncedBits(isSlider) + "|" + full + "|" + (icon != null ? icon.GetInstanceID() : 0) + "|" + info + "|" + isSlider;
+                string parameterInfo = MenuSection.ParamInfo(string.IsNullOrEmpty(parameter) ? "VRCFury parameter" : parameter, isSlider ? "Float" : "Bool", SyncedBits(isSlider), true);
+                string next = string.Join("/", steps) + "|" + SyncedBits(isSlider) + "|" + full + "|" + (icon != null ? icon.GetInstanceID() : 0) + "|" + parameterInfo + "|" + isSlider;
                 if (next != key) {
                     key = next;
                     header.Clear();
                     header.Add(VAPMenuUI.Header(steps, null, SyncedBits(isSlider) + " synced bits"));
                     line.Clear();
-                    name = VAPMenuUI.Name(icon, shortName.Length == 0 ? "No menu path" : shortName, full.Length == 0 ? info : full + "\n" + info);
+                    name = VAPMenuUI.Name(icon, shortName.Length == 0 ? "No menu path" : shortName, full.Length == 0 ? parameterInfo : full + "\n" + parameterInfo);
                     name.style.marginRight = 8f;
                     line.Add(name);
                     line.Add(isSlider ? (VisualElement)slider : toggle);
@@ -130,8 +130,8 @@ namespace VAP.Editor {
                 return 1;
             }
 
-            using var so = new SerializedObject(Wrapped);
-            int bits = so.FindProperty("content")?.FindPropertyRelative("sliderBitWidthOverride")?.intValue ?? 0;
+            using var wrappedObject = new SerializedObject(Wrapped);
+            int bits = VRCFuryWrap.Content(wrappedObject)?.FindPropertyRelative("sliderBitWidthOverride")?.intValue ?? 0;
             return bits == 0 ? 7 : Mathf.Clamp(bits, 1, 8);
         }
 
@@ -145,9 +145,9 @@ namespace VAP.Editor {
         }
 
         (string, string, bool) WrappedInfo() {
-            var (_, _, param) = Info();
-            using var so = new SerializedObject(Wrapped);
-            return ("Toggle", param, VRCFuryWrap.Changed(so.FindProperty("content")));
+            var (_, _, parameter) = Info();
+            using var wrappedObject = new SerializedObject(Wrapped);
+            return ("Toggle", parameter, VRCFuryWrap.Changed(VRCFuryWrap.Content(wrappedObject)));
         }
 
         internal static bool IsWrappable(Component component) => VRCFuryWrap.HasFeature(component, FeatureType);

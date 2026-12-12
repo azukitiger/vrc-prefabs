@@ -55,9 +55,9 @@ namespace VAP.Editor {
                 return names;
             }
 
-            foreach (var smr in meshes) {
-                if (smr != null) {
-                    names.UnionWith(Blendshapes.Names(smr.sharedMesh));
+            foreach (var skinnedMeshRenderer in meshes) {
+                if (skinnedMeshRenderer != null) {
+                    names.UnionWith(Blendshapes.Names(skinnedMeshRenderer.sharedMesh));
                 }
             }
 
@@ -80,7 +80,7 @@ namespace VAP.Editor {
             }
 
             var names = set.FindPropertyRelative("faceTrackingBlendshapeNames");
-            var mults = set.FindPropertyRelative("faceTrackingBlendshapeMultipliers");
+            var multipliers = set.FindPropertyRelative("faceTrackingBlendshapeMultipliers");
             int filled = 0;
             for (int index = 0; index < names.arraySize; index++) {
                 var name = names.GetArrayElementAtIndex(index);
@@ -94,7 +94,7 @@ namespace VAP.Editor {
                     continue;
                 }
                 name.stringValue = shape;
-                mults.GetArrayElementAtIndex(index).floatValue = 1f;
+                multipliers.GetArrayElementAtIndex(index).floatValue = 1f;
                 filled++;
             }
             return filled;
@@ -104,28 +104,28 @@ namespace VAP.Editor {
             EnsureArrays(target);
             EnsureArrays(source);
             int filled = 0;
-            foreach (var (namesPath, multsPath) in new[] {
+            foreach (var (namesPath, multipliersPath) in new[] {
                          ("faceTrackingBlendshapeNames", "faceTrackingBlendshapeMultipliers"),
                          ("visemeBlendshapeNames", "visemeBlendshapeMultipliers") }) {
-                var tNames = target.FindPropertyRelative(namesPath);
-                var tMults = target.FindPropertyRelative(multsPath);
-                var sNames = source.FindPropertyRelative(namesPath);
-                var sMults = source.FindPropertyRelative(multsPath);
-                if (tNames == null || sNames == null) {
+                var targetNames = target.FindPropertyRelative(namesPath);
+                var targetMultipliers = target.FindPropertyRelative(multipliersPath);
+                var sourceNames = source.FindPropertyRelative(namesPath);
+                var sourceMultipliers = source.FindPropertyRelative(multipliersPath);
+                if (targetNames == null || sourceNames == null) {
                     continue;
                 }
 
-                int count = Math.Min(tNames.arraySize, sNames.arraySize);
+                int count = Math.Min(targetNames.arraySize, sourceNames.arraySize);
                 for (int index = 0; index < count; index++) {
-                    var property = tNames.GetArrayElementAtIndex(index);
-                    string text = sNames.GetArrayElementAtIndex(index).stringValue;
+                    var property = targetNames.GetArrayElementAtIndex(index);
+                    string text = sourceNames.GetArrayElementAtIndex(index).stringValue;
                     if (!string.IsNullOrEmpty(property.stringValue) || string.IsNullOrEmpty(text)) {
                         continue;
                     }
 
                     property.stringValue = text;
-                    if (tMults != null && sMults != null && index < tMults.arraySize && index < sMults.arraySize) {
-                        tMults.GetArrayElementAtIndex(index).floatValue = sMults.GetArrayElementAtIndex(index).floatValue;
+                    if (targetMultipliers != null && sourceMultipliers != null && index < targetMultipliers.arraySize && index < sourceMultipliers.arraySize) {
+                        targetMultipliers.GetArrayElementAtIndex(index).floatValue = sourceMultipliers.GetArrayElementAtIndex(index).floatValue;
                     }
 
                     filled++;
@@ -136,8 +136,8 @@ namespace VAP.Editor {
 
         public static void Clear(SerializedProperty set) {
             EnsureArrays(set);
-            foreach (var prop in new[] { "faceTrackingBlendshapeNames", "visemeBlendshapeNames" }) {
-                var names = set.FindPropertyRelative(prop);
+            foreach (var property in new[] { "faceTrackingBlendshapeNames", "visemeBlendshapeNames" }) {
+                var names = set.FindPropertyRelative(property);
                 for (int index = 0; index < names.arraySize; index++) {
                     names.GetArrayElementAtIndex(index).stringValue = "";
                 }
@@ -147,36 +147,36 @@ namespace VAP.Editor {
         public static Result Apply(VRCAvatarDescriptor descriptor, IEnumerable<SkinnedMeshRenderer> addMeshes,
             VRCAvatarDescriptor.FaceTrackingBlendshapesSet template, string format, bool recordUndo) {
             var result = new Result { missing = new List<string>(), warnings = new List<string>() };
-            var so = new SerializedObject(descriptor);
+            var serializedObject = new SerializedObject(descriptor);
 
-            var meshList = so.FindProperty("faceTrackingMeshes");
+            var meshList = serializedObject.FindProperty("faceTrackingMeshes");
             var allMeshes = new List<SkinnedMeshRenderer>();
             if (meshList != null) {
                 var present = new HashSet<UnityEngine.Object>();
                 for (int index = 0; index < meshList.arraySize; index++) {
-                    var obj = meshList.GetArrayElementAtIndex(index).objectReferenceValue;
-                    present.Add(obj);
-                    if (obj is SkinnedMeshRenderer existing) {
+                    var referenced = meshList.GetArrayElementAtIndex(index).objectReferenceValue;
+                    present.Add(referenced);
+                    if (referenced is SkinnedMeshRenderer existing) {
                         allMeshes.Add(existing);
                     }
                 }
-                foreach (var smr in addMeshes ?? Array.Empty<SkinnedMeshRenderer>()) {
-                    if (smr == null || present.Contains(smr)) {
+                foreach (var skinnedMeshRenderer in addMeshes ?? Array.Empty<SkinnedMeshRenderer>()) {
+                    if (skinnedMeshRenderer == null || present.Contains(skinnedMeshRenderer)) {
                         continue;
                     }
 
                     if (meshList.arraySize >= MaxFaceTrackingMeshes) {
-                        result.warnings.Add($"Face Tracking Meshes is full ({MaxFaceTrackingMeshes}); {smr.name} was not added.");
+                        result.warnings.Add($"Face Tracking Meshes is full ({MaxFaceTrackingMeshes}); {skinnedMeshRenderer.name} was not added.");
                         continue;
                     }
                     int at = meshList.arraySize++;
-                    meshList.GetArrayElementAtIndex(at).objectReferenceValue = smr;
-                    present.Add(smr);
-                    allMeshes.Add(smr);
+                    meshList.GetArrayElementAtIndex(at).objectReferenceValue = skinnedMeshRenderer;
+                    present.Add(skinnedMeshRenderer);
+                    allMeshes.Add(skinnedMeshRenderer);
                 }
             }
 
-            var sets = so.FindProperty("faceTrackingBlendshapesSetList");
+            var sets = serializedObject.FindProperty("faceTrackingBlendshapesSetList");
             if (sets == null) {
                 result.warnings.Add("This VRChat SDK has no Blendshapes Sets on the avatar descriptor.");
                 return result;
@@ -209,41 +209,41 @@ namespace VAP.Editor {
                 }
             }
 
-            var ftEnabled = so.FindProperty("enableFaceTracking");
-            var allKeys = so.FindProperty("useAllTrackingKeys");
-            if (ftEnabled != null && !ftEnabled.boolValue) {
+            var faceTrackingEnabled = serializedObject.FindProperty("enableFaceTracking");
+            var allKeys = serializedObject.FindProperty("useAllTrackingKeys");
+            if (faceTrackingEnabled != null && !faceTrackingEnabled.boolValue) {
                 result.warnings.Add("Face Tracking is off on the avatar descriptor, so the set has no effect.");
             } else if (allKeys != null && !allKeys.boolValue) {
                 result.warnings.Add("\"Use All Tracking Keys\" is off, so only the basic keys are used in game.");
             }
 
             if (recordUndo) {
-                so.ApplyModifiedProperties();
+                serializedObject.ApplyModifiedProperties();
             } else {
-                so.ApplyModifiedPropertiesWithoutUndo();
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
             }
 
             return result;
         }
 
         public static string Describe(Result result, string setName, string format, string avatarName) {
-            string msg = (result.created ? $"Created Blendshapes Set \"{setName}\" on {avatarName}: "
+            string message = (result.created ? $"Created Blendshapes Set \"{setName}\" on {avatarName}: "
                              : $"Replaced the existing Blendshapes Set \"{setName}\" on {avatarName}: ") +
                          $"{result.mapped} of {result.keyCount} tracking keys mapped.";
             if (result.mapped == 0 && !HasFormat(format)) {
-                msg += "\n\nThe set has no mappings and no Auto-Fill Format is set.";
+                message += "\n\nThe set has no mappings and no Auto-Fill Format is set.";
             } else if (result.mapped == 0) {
-                msg += $"\n\nNo mappings, and no {Normalize(format)} blendshapes were found on the Face Tracking Meshes.";
+                message += $"\n\nNo mappings, and no {Normalize(format)} blendshapes were found on the Face Tracking Meshes.";
             } else if (result.missing.Count > 0) {
-                msg += $"\n\nLeft empty, not found on any face tracking mesh ({result.missing.Count}): " +
+                message += $"\n\nLeft empty, not found on any face tracking mesh ({result.missing.Count}): " +
                        string.Join(", ", result.missing.Take(10)) + (result.missing.Count > 10 ? ", ..." : "");
             }
 
             foreach (var warning in result.warnings) {
-                msg += "\n\n" + warning;
+                message += "\n\n" + warning;
             }
 
-            return msg;
+            return message;
         }
 
         static void Resize(SerializedProperty array, int size, Action<SerializedProperty> init) {

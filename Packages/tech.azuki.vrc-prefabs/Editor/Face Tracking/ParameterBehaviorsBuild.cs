@@ -34,7 +34,7 @@ namespace VAP.Editor {
                 var target = descriptor.faceTrackingParameterBehaviors;
                 var sets = ReadSets(descriptor);
 
-                var ftShapes = FaceTrackingBlendshapes(descriptor);
+                var faceTrackingShapes = FaceTrackingBlendshapes(descriptor);
                 int added = 0, dropped = 0, fromCorrectives = 0;
                 void Add(VRCAvatarDescriptor.FaceTrackingParameterBehavior behavior) {
                     if (target.Count >= MaxParameterBehaviors) {
@@ -56,7 +56,7 @@ namespace VAP.Editor {
 
                 var applied = AppliedBlendshapes(target);
                 foreach (var (component, behaviors) in own.Where(owner => owner.component.generateCorrectives)) {
-                    foreach (var behavior in Correctives(component, sets, ftShapes, applied, Limits(behaviors))) {
+                    foreach (var behavior in Correctives(component, sets, faceTrackingShapes, applied, Limits(behaviors))) {
                         Add(behavior);
                         fromCorrectives++;
                     }
@@ -89,8 +89,8 @@ namespace VAP.Editor {
 
         internal static HashSet<string> FaceTrackingBlendshapes(VRCAvatarDescriptor descriptor) {
             HashSet<string> result = null;
-            using (var so = new SerializedObject(descriptor)) {
-                var meshes = so.FindProperty("faceTrackingMeshes");
+            using (var serializedObject = new SerializedObject(descriptor)) {
+                var meshes = serializedObject.FindProperty("faceTrackingMeshes");
                 if (meshes == null) {
                     return null;
                 }
@@ -142,9 +142,9 @@ namespace VAP.Editor {
                     }
 
                     var products = new List<string>();
-                    foreach (int ka in keysOf[first]) {
-                        foreach (int kb in keysOf[second]) {
-                            products.Add($"{Limited(TrackingKeyGroups.Keys[ka], first, limits)} * {Limited(TrackingKeyGroups.Keys[kb], second, limits)}");
+                    foreach (int firstKey in keysOf[first]) {
+                        foreach (int secondKey in keysOf[second]) {
+                            products.Add($"{Limited(TrackingKeyGroups.Keys[firstKey], first, limits)} * {Limited(TrackingKeyGroups.Keys[secondKey], second, limits)}");
                         }
                     }
 
@@ -261,10 +261,10 @@ namespace VAP.Editor {
                 case VRCAvatarDescriptor.ParameterBehaviorCombineMode.Multiply:
                     return string.Join(" * ", inputs);
                 default:
-                    string fn = mode == VRCAvatarDescriptor.ParameterBehaviorCombineMode.Min ? "min" : "max";
+                    string function = mode == VRCAvatarDescriptor.ParameterBehaviorCombineMode.Min ? "min" : "max";
                     string expression = inputs[0];
                     for (int index = 1; index < inputs.Count; index++) {
-                        expression = $"{fn}({expression}, {inputs[index]})";
+                        expression = $"{function}({expression}, {inputs[index]})";
                     }
 
                     return expression;
@@ -373,8 +373,8 @@ namespace VAP.Editor {
 
         internal static Dictionary<string, string[]> ReadSets(VRCAvatarDescriptor descriptor) {
             var result = new Dictionary<string, string[]>();
-            using (var so = new SerializedObject(descriptor)) {
-                var list = so.FindProperty("faceTrackingBlendshapesSetList");
+            using (var serializedObject = new SerializedObject(descriptor)) {
+                var list = serializedObject.FindProperty("faceTrackingBlendshapesSetList");
                 if (list != null) {
                     for (int index = 0; index < list.arraySize; index++) {
                         AddSet(result, list.GetArrayElementAtIndex(index));
@@ -470,7 +470,7 @@ namespace VAP.Editor {
             InPhase(BuildPhase.Transforming)
                 .AfterPlugin("tech.azuki.vrc-prefabs.face-tracking-debug")
                 .AfterPlugin("tech.azuki.vrc-prefabs.blendshape-set-hook")
-                .Run("Add face tracking parameter behaviors", ctx => ParameterBehaviorsBuild.Process(ctx.AvatarRootObject));
+                .Run("Add face tracking parameter behaviors", context => ParameterBehaviorsBuild.Process(context.AvatarRootObject));
         }
     }
 #endif

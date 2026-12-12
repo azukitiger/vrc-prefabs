@@ -26,11 +26,11 @@ namespace VAP.Editor {
                     return;
                 }
                 serializedObject.Update();
-                var prop = serializedObject.FindProperty(nameof(VAPFloorAdjuster.height));
-                bool show = !prop.hasMultipleDifferentValues && Mathf.Abs(prop.floatValue) >= 0.0005f;
-                note.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                var property = serializedObject.FindProperty(nameof(VAPFloorAdjuster.height));
+                bool show = !property.hasMultipleDifferentValues && Mathf.Abs(property.floatValue) >= 0.0005f;
+                VAPUI.SetVisible(note, show);
                 if (show) {
-                    float currentHeight = prop.floatValue;
+                    float currentHeight = property.floatValue;
                     note.text = $"The armature moves {(currentHeight > 0 ? "up" : "down")} {Mathf.Abs(currentHeight) * 100f:0.0} cm at build time.";
                 }
             }
