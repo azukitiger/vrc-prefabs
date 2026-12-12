@@ -384,6 +384,7 @@ namespace VAP.Editor {
                 if (bars != null) {
                     bars.style.display = prefab ? StyleKeyword.Null : DisplayStyle.None;
                 }
+                root.Query(name: "unity-prefab-override-bars-container").ForEach(nested => nested.style.display = prefab ? StyleKeyword.Null : DisplayStyle.None);
                 if (prefab) {
                     return;
                 }
