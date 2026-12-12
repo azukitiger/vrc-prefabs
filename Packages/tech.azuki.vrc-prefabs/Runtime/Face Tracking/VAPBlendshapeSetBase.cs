@@ -6,6 +6,7 @@ using VRC.SDKBase;
 namespace VAP {
     public abstract class VAPBlendshapeSetBase : MonoBehaviour, IEditorOnly {
         public const string IconPath = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Icon.png";
+        public const string FaceTrackingIconPath = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Face Tracking Icon.png";
 
         public VRCAvatarDescriptor.FaceTrackingBlendshapesSet blendshapesSet =
             new VRCAvatarDescriptor.FaceTrackingBlendshapesSet { setName = "", setWeight = 1f };
