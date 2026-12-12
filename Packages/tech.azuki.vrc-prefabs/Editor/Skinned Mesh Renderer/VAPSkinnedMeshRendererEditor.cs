@@ -830,9 +830,7 @@ namespace VAP.Editor {
         }
 
         [MenuItem("CONTEXT/VAPSkinnedMeshRenderer/Unwrap", true)]
-        static bool ValidateUnwrap(MenuCommand command) =>
-            command.context is VAPSkinnedMeshRenderer skinnedMesh && skinnedMesh.wrapped != null &&
-            (!PrefabUtility.IsPartOfPrefabInstance(skinnedMesh) || PrefabUtility.IsAddedComponentOverride(skinnedMesh));
+        static bool ValidateUnwrap(MenuCommand command) => WrappedToggles.CanUnwrap(command.context);
 
         [MenuItem("CONTEXT/VAPSkinnedMeshRenderer/Unwrap")]
         static void Unwrap(MenuCommand command) {
