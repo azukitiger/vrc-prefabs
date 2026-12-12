@@ -27,7 +27,7 @@ namespace VAP.Editor {
             if (!enabled) {
                 return VAPUI.SkinColor(new Color(1f, 1f, 1f, 0.11f), new Color(1f, 1f, 1f, 0.6f));
             } else {
-                return VAPUI.SkinColor(new Color(1f, 1f, 1f, 0.05f), new Color(1f, 1f, 1f, 0.35f));
+                return Color.clear;
             }
         }
     }

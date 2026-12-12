@@ -82,8 +82,8 @@ namespace VAP.Editor {
             editBounds = VAPUI.IconButton(EditorGUIUtility.IconContent("EditCollider").image, "Edit the bounds in the Scene view.", ToggleBounds);
             editBounds.style.width = 28f;
             boundsBox.AddRight(editBounds);
-            boundsBox.Body.Add(Field("m_AABB.m_Center", CenterLabel));
-            boundsBox.Body.Add(Field("m_AABB.m_Extent", ExtentLabel));
+            boundsBox.Body.Add(WideVectorField("m_AABB.m_Center", CenterLabel));
+            boundsBox.Body.Add(WideVectorField("m_AABB.m_Extent", ExtentLabel));
             rendererPanel.Add(boundsBox.Root);
 
             lightingBox = Box("Lighting", false, "Whether the mesh casts shadows, and where it samples light and reflection probes.", "m_CastShadows", "m_ProbeAnchor");
@@ -130,6 +130,18 @@ namespace VAP.Editor {
         static PropertyField Field(string path, GUIContent label) {
             var field = new PropertyField { bindingPath = path, label = label.text, tooltip = label.tooltip };
             field.AddToClassList(BaseField<int>.alignedFieldUssClassName);
+            return field;
+        }
+
+        static Vector3Field WideVectorField(string path, GUIContent label) {
+            var field = new Vector3Field(label.text) { bindingPath = path, tooltip = label.tooltip };
+            field.labelElement.style.minWidth = 0f;
+            field.labelElement.style.width = 48f;
+            field.Query(className: BaseCompositeField<Vector3, FloatField, float>.fieldUssClassName).ForEach(axis => {
+                axis.style.minWidth = 0f;
+                axis.style.flexBasis = 0f;
+                axis.style.flexGrow = 1f;
+            });
             return field;
         }
 
