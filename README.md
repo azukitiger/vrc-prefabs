@@ -365,7 +365,7 @@ Right-click a **Skinned Mesh Renderer** and pick **Wrap with VAP**, or add **VAP
 | Enabled | Turns the renderer on or off |
 | Mesh, Root Bone, Bounds, Materials | Same as the **Skinned Mesh Renderer** |
 | BlendShapes | Every blendshape of the mesh, with a search field. Empty blendshapes that move nothing and whose name starts with a symbol like `-`, `=` or `_` become folding group headers for the blendshapes below them. Right-click a header to expand or collapse the groups. **Show Active** lists only the blendshapes above 0 |
-| Calculate Blendshape Normals | Only shown when the model's import settings have **Blend Shape Normals** set to `None`. When enabled, recalculates the normals and tangents of the listed blendshapes at build time, the way Blender shades them. Click **+** to add a row, then type a blendshape name or pick one from the search button next to it. A warning icon shows when a row is empty or the mesh doesn't have that blendshape. **Copy** and **Paste** move the list as text, one blendshape per line. |
+| Calculate Blendshape Normals | Only shown when the model's import settings have **Blend Shape Normals** set to `None`. Recalculates the normals and tangents of the listed blendshapes at build time, the way Blender shades them. **Copy** and **Paste** move the list as text, one blendshape per line |
 | Cast Shadows | Whether the mesh casts shadows in worlds with realtime lights |
 | Anchor Override | Where probes are sampled. Use the same transform on every mesh of the avatar so they are lit the same |
 
@@ -378,10 +378,10 @@ Adds extra settings for the avatar's own **VRC Avatar Descriptor**. Add it to th
 ### Configuration
 | Setting | Description |
 |-|-|
-| Menu | Changes parameter defaults and removes menu items of the descriptor's **Expressions Menu** and **Expression Parameters**. The assets are never changed. A copy is edited at build time. Right-click a menu item to remove or restore it. A removed item keeps its default value, which can still be changed. Parameters used only by removed items are kept on the avatar but are no longer synced or saved, so everyone loads the default |
+| Menu | Changes parameter defaults and removes menu items of the descriptor's **Expressions Menu** and **Expression Parameters**. The assets are never changed. Right-click a menu item to remove or restore it. A removed item keeps its default value, which can still be changed. Parameters used only by removed items are kept on the avatar but are no longer synced or saved, so everyone loads the default |
 | Frame Time | Adds the [Frame Time](#frame-time) parameters to the avatar |
 | Play Audio Clips | Sets the clips of every **VRC Animator Play Audio** behaviour in the descriptor's playable layers, without changing the controllers |
-| Eye Look Parameters | Needs a [VRC Eye Look](#-vrc-eye-look) on the avatar. The parameter the animators use for each Eye Look parameter. At build time it is renamed to the Eye Look name in those animators, the menu and the expression parameters. The pupil dilation parameters are read directly instead: a left expression parameter left at `None` is added at build time, and a right one left at `None` uses the left one. All rows are always listed, and a box says when the avatar has no VRC Eye Look |
+| Eye Look Parameters | Needs a [VRC Eye Look](#-vrc-eye-look) on the avatar. The parameter the animators use for each Eye Look parameter. At build time it is renamed to the Eye Look name in those animators, the menu and the expression parameters. The pupil dilation parameters are read directly instead: a left expression parameter left at `None` is added at build time, and a right one left at `None` uses the left one |
 
 **Convert to Full Controller** in the component menu replaces this component with a **VAP VRCFury Full Controller** that has the same settings. The descriptor's playable layer controllers, Expressions Menu and Expression Parameters move to the Full Controller, and those fields of the descriptor are emptied.
 
@@ -394,14 +394,14 @@ Smooths one parameter of a **VRC Contact Receiver** or a **VRC PhysBone** on the
 |-|-|
 | Contact Parameter or PhysBone Parameter | The parameter to smooth. For a PhysBone, `_IsGrabbed`, `_IsPosed`, `_Angle`, `_Stretch` or `_Squish` |
 | Smoothing Factor | `Touch` (8), `Gesture` (20) or `Custom`; higher follows faster |
-| Rise Factor & Drop Factor | Shown instead of **Smoothing Factor** after clicking its chain icon. **Rise Factor** is used while the input goes up and **Drop Factor** while it goes down, so an output can, for example, snap on and fade out. Each also offers `None`, which follows the input directly in that direction; setting both to `None` stops the build. Click the chain icon again to go back to one factor |
+| Rise Factor & Drop Factor | Shown instead of **Smoothing Factor** after clicking its chain icon. **Rise Factor** is used while the input goes up and **Drop Factor** while it goes down, so an output can, for example, snap on and fade out. Each also offers `None`, which follows the input directly in that direction; setting both to `None` stops the build |
 | Passes | `Double` smooths through an extra hidden step for a softer curve, `Single` moves straight toward the input |
 | Output Parameter | Receives the smoothed value. Left empty, the input followed by `_Smooth` is used |
 | Timer | Counts, in seconds, how long the input is above **Start Above Value** (`0` by default), in the **Timer Parameter** (input followed by `_Timer` if empty), and resets when it is at or below it. Click the chain icon to set a separate **Reset Below Value**, which can be equal or lower; in between, a timer that has started keeps counting and one that hasn't stays at `0` |
 
 Each input can only be smoothed once, and an output or timer name used by two smoothings stops the build.
 
-When a VRCFury Full Controller above the Contact Receiver or PhysBone uses its parameter and doesn't make it global, VRCFury would rename it and break the smoothing. In that case the parameter is renamed at build time to `VAP_<hash>_<parameter>` in the component and in that Full Controller's animators, parameters and menus, and made global there. Like VRCFury, only the highest such Full Controller is used. The **Output Parameter** is renamed the same way in that Full Controller. The hash comes from the object's path in the avatar, so it is the same on every platform.
+When a VRCFury Full Controller above the Contact Receiver or PhysBone uses its parameter without making it global, the parameter and the **Output Parameter** are renamed at build time to `VAP_<hash>_<parameter>` in that Full Controller and made global there, so VRCFury doesn't break the smoothing.
 
 ### Frame Time
 
@@ -431,11 +431,11 @@ The range the eyes turn, using the humanoid eye muscles. Starts with the eye lim
 | Setting | Description |
 |-|-|
 | Min & Max | Changing one changes the rig's eye limits to match at build time. Without a humanoid rig, values that weren't changed show `0` |
-| Preview | Shows a **VAP Eye Look** panel in the Scene view with a circle for each eye. Drag the dot to aim that eye, or double-click to center it. The link button moves both eyes together |
+| Preview | Shows a **VAP Eye Look** panel in the Scene view to aim the eyes |
 
 #### Blendshapes
 
-The eyes also move these blendshapes on every mesh of the avatar that has them. A field left empty uses the default name, and a check mark shows the blendshapes that were found.
+The eyes also move these blendshapes on every mesh of the avatar that has them. A field left empty uses the default name.
 
 | Setting | Description |
 |-|-|
@@ -444,29 +444,35 @@ The eyes also move these blendshapes on every mesh of the avatar that has them. 
 
 #### Eye Look Fade
 
-Some eye blendshapes look wrong when combined with eye look blendshapes. Add them to **Eye Look Fade** to fade the `EyeLook*` blendshapes while they are moved. At build time, every animation in the avatar's animators that moves one of these blendshapes also fades the `EyeLook*` blendshapes, following how far the blendshape is moved.
+Some eye blendshapes look wrong combined with the `EyeLook*` blendshapes. At build time, every animation that moves one listed here also fades the `EyeLook*` blendshapes, following how far it is moved.
 
 | Setting | Description |
 |-|-|
 | Slider | How much to fade |
 | Left Eye, Right Eye or Both Eyes | Which eyes it fades |
 | Up & Down or Whole | **Up & Down** (the default) fades only the up and down `EyeLook*` blendshapes, **Whole** fades all of them |
-| Eye button | Shown while **Preview** is on. Sets the blendshape to full and applies its fade, so it can be seen while aiming the eyes in the **VAP Eye Look** panel. One **Left Eye** and one **Right Eye** entry can be previewed together. A **Both Eyes** entry replaces them |
+| Eye button | Shown while **Preview** is on. Sets the blendshape to full and applies its fade. One **Left Eye** and one **Right Eye** entry can be previewed together |
 
 #### Blink Behavior
 
-List parameters in **Blink Behavior** to force shut the eyelids for VRC simulated eye tracking. Entries are checked in list order, and while an entry is at a blink of 0 the next one decides, so any of them can shut the eyelid.
+**Blink Behavior** shuts the eyelids from parameters for VRC simulated eye tracking, using blend trees. Each **Blink** node has a **Left** and **Right** value. **Edit Blend Tree** opens the graph, where nodes are edited in place and extra options are in the right-click menu. Without a tree, only eyelid tracking and the automatic blink move the eyelids.
 
 | Setting | Description |
 |-|-|
-| Parameter | Any parameter name. The search button lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar |
-| Left Eye, Right Eye or Both Eyes | Which eyelids it shuts |
-| Mode | **Blend** (the default) uses the entry's own blink. **Blended Additive** adds it to the entry above, so two touches at 0.3 shut the eyelid to 0.6, capped at fully shut |
-| Thresholds | Each **Threshold** is a parameter value with the **Blink** it gives at that value (0 is open, 1 is fully shut), and the blink blends between them. New entries start with 0 to 0 and 1 to 1 |
+| Tree Type | **1D** blends between thresholds of one parameter, **2D Cartesian** between positions of two parameters, **Direct** adds up all of its children |
+| Parameter | Typed on the node, two for **2D Cartesian**. The search button lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar |
+| Threshold or Position | Typed on each row of a **1D** or **2D Cartesian** node |
+| Blink | **Left** and **Right**, from `-1` to `1`. `0` is open, `1` is shut and below `0` opens wider. The link button keeps both the same, on by default |
+
+**Ease** entries (pink) hold their own tree, eased against **Entry** like the **Ease** entries in **Pupil Behavior**. Positive values fade out near fully shut and negative values near normally open, so the eyelid never passes either. The ranges come from the tree's lowest and highest values for each eye. Each **Ease** entry eases against **Entry** only.
+
+**Direct** entries (yellow) hold their own tree. Their values are added straight on top after **Entry** and every **Ease** entry.
+
+Old lists convert on their own: **Both Eyes** entries set both values and one-eye entries leave the other at `0`. The first edit saves the tree.
 
 #### Dilation Range
 
-Turns the pupil dilation on and limits how far the pupils can constrict or dilate, depending on the user's dilation setting. The dilation adds up the input, **Blink Dilation** and **Pupil Behavior**, kept between `0` and `1`. The user's own setting then moves where neutral lands while `0` and `1` stay in place, so with the setting at `0.75` a dilation of `0.75` becomes `0.875`.
+Turns the pupil dilation on and limits how far the pupils can constrict or dilate, depending on the user's dilation setting. The dilation adds up the input, **Blink Dilation** and **Pupil Behavior**, kept between `0` and `1`. The setting moves where neutral lands while `0` and `1` stay in place, so at `0.75` a dilation of `0.75` becomes `0.875`.
 
 Fully constricted lands on **Min Constrict Value**, fully dilated on **Max Dilation Value**, and neutral lands on the setting itself, kept between the two. For example, with the setting at `1` and the default `0.25` to `1`, a dilation of `0` gives `0.25` and `0.5` gives `1`. No parameter is added for it.
 
@@ -481,7 +487,7 @@ Settings in between blend between the rows.
 
 #### Blink Dilation
 
-Blendshapes that close the eyes. At build time, every animation in the avatar's animators that moves one of them also dilates the pupil of that eye. Once the blendshape goes past `0.9`, the pupil dilates by `0.3` more, eased like an **Eased Additive** **Pupil Behavior** entry so it fades out near fully dilated. This extra dilation is smoothed in two passes with the `Touch` [Frame Time](#frame-time) factor.
+Blendshapes that close the eyes. At build time, every animation that moves one of them also dilates that eye's pupil. Past `0.9`, the pupil dilates `0.3` more. This builds as an **Ease** tree on top of **Pupil Behavior**, with a range of `0.3`. It is smoothed in two passes with the `Touch` [Frame Time](#frame-time) factor.
 
 | Setting | Description |
 |-|-|
@@ -490,14 +496,14 @@ Blendshapes that close the eyes. At build time, every animation in the avatar's 
 
 #### Pupil Behavior
 
-Works like **Blink Behavior**, but each entry adds its **Dilation** to the dilation of the eyes it is set for. Every entry is added, so two entries at `0.2` dilate by `0.4`. Parameters are added as they are, so they should already be smoothed. No parameter is added for it.
+**Pupil Behavior** moves the pupils from parameters with the same graph as **Blink Behavior**, edited in the **Pupil Behavior** window. It has only **Ease** and **Direct** entries, no **Entry**. Each **Dilation** node has a **Left** and **Right** value, from `-1` (constricts) to `1` (dilates), linked by default. Parameters should already be smoothed.
 
-| Setting | Description |
+| Entry | Description |
 |-|-|
-| Parameter | Any parameter name. The search button lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar |
-| Left Eye, Right Eye or Both Eyes | Which pupils it moves |
-| Mode | **Eased Additive** (the default) fades out within its own largest **Dilation** of fully constricted or fully dilated, following the current dilation, so it never stops abruptly at the edge. For example, a `-0.25` entry subtracts the full `0.25` down to a dilation of `0.25`, so `0.5` gives `0.25` and `0.25` gives `0`. Halfway along its parameter it subtracts `0.125` from `0.5`, but only `0.0625` from `0.125`, so it glides to `0` instead of stopping there. **Linear Additive** always adds the full amount, capped between `0` and `1` |
-| Thresholds | Each **Threshold** is a parameter value with the **Dilation** it adds at that value, from `-1` (constricts) to `1` (dilates), and the dilation blends between them. New entries start with 0 to 0 and 1 to 1 |
+| Ease (pink) | Fades out within its own largest value of fully constricted or fully dilated, so it glides to the edge. For example, a `-0.25` value takes `0.5` to `0.25` and `0.25` to `0`. Halfway along its parameter it takes `0.125` from `0.5` but only `0.0625` from `0.125`. The ranges come from the tree's lowest and highest values for each eye |
+| Direct (yellow) | Added straight on top after every **Ease** entry and **Blink Dilation**, kept within **Dilation Range** |
+
+Old lists convert on their own. **Eased Additive** entries become **Ease** entries and **Linear Additive** entries become **Direct** entries, each with a **1D** tree on its parameter. One-eye entries leave the other eye at `0`. **Linear Additive** amounts now add after easing instead of before. The first edit saves the trees.
 
 <details>
 <summary><b>Expression Parameters Inputs</b></summary>
@@ -505,7 +511,7 @@ Works like **Blink Behavior**, but each entry adds its **Dilation** to the dilat
 | Property | Type | Range | Values |
 |-|-|-|-|
 | UserEyeTrackingSensitivity | Float | 0 to 1 | 0 moves the eyes as far as the tracking says, 1 doubles how far they move. Only used while the user's own eye tracking is on. |
-| EyeLook/Derp | Float | 0 to 1 | 0 is normal, 1 makes the eyes point apart, the left eye out to the left and the right eye out to the right. Values in between blend smoothly. |
+| EyeLook/Derp | Float | 0 to 1 | 0 is normal, 1 makes the eyes point apart, the left eye out to the left and the right eye out to the right. |
 | EyeLook/Blinking | Bool | Off or On | On blinks whenever VRChat's simulated eye tracking blinks, Off keeps the eyelids open. On by default. Not used while the user's own eye tracking is on. |
 | EyeLook/LeftDilation | Float | 0 to 1 | The user's dilation of the left eye: where neutral lands, with `0` and `1` staying in place. Defaults to `0.5`, which changes nothing. Saved and synced. Added at build time when it doesn't exist. |
 | EyeLook/RightDilation | Float | 0 to 1 | Same for the right eye. When it is `None`, the right eye uses the left one. |
@@ -521,7 +527,7 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 
 | Property | Type | Range | Values |
 |-|-|-|-|
-| VAP/EyeLook/ShutLidLeft | Float | 0 to 1 | 1 shuts the left eyelid without eye tracking. Only used when **Blink Behavior** has no entry for the left eye. |
+| VAP/EyeLook/ShutLidLeft | Float | 0 to 1 | 1 shuts the left eyelid without eye tracking. Only used when **Blink Behavior** has no tree for the left eye. |
 | VAP/EyeLook/ShutLidRight | Float | 0 to 1 | Same for the right eyelid. |
 | VAP/EyeLook/LeftFade | Float | 0 to 1 | Fades the left eye's `EyeLook*` blendshapes in all directions, 1 fades them fully. **Eye Look Fade** sets it in animations at build time. |
 | VAP/EyeLook/RightFade | Float | 0 to 1 | Same for the right eye. |
@@ -543,10 +549,14 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 | VAP/EyeLeftY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
 | VAP/EyeRightX | Float | -1 to 1 | -1 looks fully left, 0 looks straight ahead, 1 looks fully right. Left and right are from the avatar's point of view. |
 | VAP/EyeRightY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
-| VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Blink Behavior** without eye tracking. **Linear Additive** entries can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
-| VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Blink Behavior** without eye tracking. **Linear Additive** entries can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
+| VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Blink Behavior** without eye tracking. **Blink Behavior** trees can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
+| VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Blink Behavior** without eye tracking. **Blink Behavior** trees can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
+| VAP/EyeLook/BlinkTotalLeft | Float | -1 to 1 | How shut **Blink Behavior**'s **Entry** has the left eyelid. Only added when an **Ease** entry has a tree. |
+| VAP/EyeLook/BlinkTotalRight | Float | -1 to 1 | Same for the right eyelid. |
 | VAP/Pupil/LeftDilation | Float | 0 to 1 | The left pupil's dilation. 0 is constricted, 0.5 is neutral, 1 is dilated. |
 | VAP/Pupil/RightDilation | Float | 0 to 1 | Same for the right pupil. |
+| VAP/Pupil/LeftTotal | Float | -1 to 2 | The left pupil's dilation with **Direct** entries, before **Dilation Range**. Only added when a **Direct** entry has a tree. |
+| VAP/Pupil/RightTotal | Float | -1 to 2 | Same for the right pupil. |
 
 After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.
 
@@ -654,7 +664,7 @@ Finds every animation in the project that changes a property.
 ### Instructions
 1. Right-click a property in the Inspector, like a PhysBone setting or a blendshape, and pick **Find Animations Using This Property**.
 2. For fields that can't be right-clicked, like a PhysBone's Rotation, open the component's **⋮** menu and pick **Find Animations Using This Component**. It lists every animation that changes that component, or turns its game object on or off.
-3. A window lists each animation that changes it, with the path and property it uses. Click one to find it in the Project, or double-click it to open it.
+3. A window lists each animation that changes it, with the path and property it uses.
 
 Animations are matched by the object's name and the property, not the full path, so animations recorded from any root are found.
 
@@ -684,7 +694,7 @@ Shows the VRChat SDK's gizmos of **VRC PhysBone**, **VRC PhysBone Collider**, **
 ### Instructions
 1. If the **VRC Gizmos** panel isn't shown, hover the Scene view and press the `` ` `` key (or click the Scene tab's **⋮** > **Overlay Menu**) and turn it on.
 2. Turn on the needed toggles: cursor, pin and avatar.
-3. Select a bone, or the object a component is on, then click the arrow next to the pin. It lists the PhysBones, colliders and contacts that target it or sit on it. Click the pin icon next to one to pin or unpin it, or the properties icon to open it in its own tab.
+3. Select a bone, or the object a component is on, then click the arrow next to the pin. It lists the PhysBones, colliders and contacts that target it or sit on it, to pin or unpin.
 
 ### Settings
 | Setting | Description |
@@ -694,7 +704,7 @@ Shows the VRChat SDK's gizmos of **VRC PhysBone**, **VRC PhysBone Collider**, **
 | Avatar | Also draws the colliders set on every avatar descriptor (head, torso, hands, feet and fingers) |
 | Clear Pins | Under the pin list, unpins everything |
 
-PhysBones, colliders and contacts also get a pin icon in their component header, left of the **?** icon, to pin or unpin them from the Inspector. Pins are saved per project on this computer.
+PhysBones, colliders and contacts also get a pin icon in their component header. Pins are saved per project on this computer.
 
 ---
 

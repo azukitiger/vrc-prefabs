@@ -380,8 +380,11 @@ namespace VAP.Editor {
             readonly List<(string name, AnimatorControllerParameterType type, float value)> parameters = new List<(string, AnimatorControllerParameterType, float)>();
             internal readonly List<string> Globals = new List<string> { Weight };
 
+            readonly BlinkTrees behaviors;
+
             internal Builder(VAPEyeLook eyeLook, Dictionary<string, string> names, bool[] blinks, List<Object> made) {
                 this.eyeLook = eyeLook;
+                behaviors = BlinkTrees.OfPupil(eyeLook);
                 this.names = names;
                 this.blinks = blinks;
                 this.made = made;
@@ -392,15 +395,12 @@ namespace VAP.Editor {
             string Set(int side) => names[side == Left ? "pupilSetL" : "pupilSetR"];
             string Input(int side) => names[side == Left ? "pupilInputL" : "pupilInputR"];
             string Output(int side) => names[side == Left ? "pupilOutL" : "pupilOutR"];
-            static string Target(int side) => "VAP/Pupil/" + SideNames[side] + "Target";
-            readonly bool[] linear = new bool[2];
-            string Source(int side) {
-                if (linear[side]) {
-                    return Target(side);
-                } else {
-                    return Input(side);
-                }
-            }
+            static string Total(int side) => "VAP/Pupil/" + SideNames[side] + "Total";
+            readonly bool[] direct = new bool[2];
+            string Source(int side) => Input(side);
+            string Write(int side) => direct[side] ? Total(side) : Output(side);
+            static float Number(VAPEyeLook.BlinkChild child, int side) => Mathf.Clamp(BlinkTrees.Value(child, side == Left), -1f, 1f);
+
             static string Label(ICollection<int> sides) => sides.Count == 2 ? "Pupils" : SideNames[sides.First()] + " Pupil";
 
             T Made<T>(T item) where T : Object => ControllerCopy.AddHidden(made, item);
@@ -441,14 +441,6 @@ namespace VAP.Editor {
                 }
             }
 
-            void Drive(List<ChildMotion> trees, Func<int, string> parameter, IEnumerable<int> sides, string what, float value, float amount) {
-                foreach (var group in sides.GroupBy(parameter)) {
-                    var list = group.ToList();
-                    Parameter(group.Key, value);
-                    trees.Add(Child(Aap("VAP " + Label(list) + " " + what, list.Select(side => (Target(side), amount))), group.Key));
-                }
-            }
-
             Motion Blink(int sideIndex, Func<Motion> shut, Func<Motion> opened) {
                 string side = SideNames[sideIndex] + " Pupil";
                 Motion bonus = null, rest = null;
@@ -483,17 +475,39 @@ namespace VAP.Editor {
                     points.RemoveAt(points.Count - 1);
                 }
                 if (points.Count == 1) {
-                    return Aap(name, Output(side), points[0].result);
+                    return Aap(name, Write(side), points[0].result);
                 }
-                return Line(name, parameter, points.Select(point => (point.knot, (Motion)Aap(name + " " + label(point.knot, point.result), Output(side), point.result))));
+                return Line(name, parameter, points.Select(point => (point.knot, (Motion)Aap(name + " " + label(point.knot, point.result), Write(side), point.result))));
             }
 
             Motion Eased(int side, string name, float set, float amount, float range) {
                 if (amount == 0f) {
-                    return Aap(name + " None", Output(side), 0f);
+                    return Aap(name + " None", Write(side), 0f);
                 }
                 var knots = Knots(amount, range).Concat(new[] { Neutral, Reaching(Neutral, amount, range) }).Select(knot => Mathf.Round(Mathf.Clamp01(knot) * 10000f) / 10000f).Distinct().OrderBy(knot => knot);
                 return Points(name + " " + amount, Source(side), side, knots, knot => Map(eyeLook, Settled(knot, amount, range), set) - Map(eyeLook, knot, set), (knot, value) => "at " + knot);
+            }
+
+            Motion Node(string name, int index, Func<VAPEyeLook.BlinkChild, Motion> leaf, HashSet<int> path) {
+                var tree = behaviors.Tree(index);
+                if (tree == null || tree.children.Count == 0 || !path.Add(index)) {
+                    return leaf(new VAPEyeLook.BlinkChild());
+                }
+                string Input(string parameter) => string.IsNullOrEmpty(parameter) ? Weight : parameter;
+                string label = name + " " + (tree.type == VAPEyeLook.BlinkTreeType.Direct ? "Direct" : tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D ? tree.parameter + " " + tree.parameterY : tree.parameter);
+                Motion Kid(VAPEyeLook.BlinkChild child) => behaviors.Tree(child.tree) != null ? Node(name, child.tree, leaf, path) : leaf(child);
+                Motion result;
+                if (tree.type == VAPEyeLook.BlinkTreeType.Direct) {
+                    result = Direct(label, tree.children.Select(child => Child(Kid(child))).ToArray());
+                } else if (tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D) {
+                    var plane = Tree(label, BlendTreeType.FreeformCartesian2D, Input(tree.parameter), tree.children.Select(child => new ChildMotion { motion = Kid(child), position = child.position, timeScale = 1f, directBlendParameter = Weight }));
+                    plane.blendParameterY = Input(tree.parameterY);
+                    result = plane;
+                } else {
+                    result = Line(label, Input(tree.parameter), tree.children.OrderBy(child => child.threshold).Select(child => (child.threshold, Kid(child))));
+                }
+                path.Remove(index);
+                return result;
             }
 
             readonly List<Func<float, Motion>>[] eased = { new List<Func<float, Motion>>(), new List<Func<float, Motion>>() };
@@ -543,15 +557,31 @@ namespace VAP.Editor {
             }
 
 
+            const int LimitSteps = 32;
+
+            Motion Limit(int side) {
+                string name = "VAP " + SideNames[side] + " Pupil Limit";
+                Motion At(float set) {
+                    float low = Map(eyeLook, 0f, set), high = Map(eyeLook, 1f, set);
+                    if (high - low < 0.0001f) {
+                        return Aap(name + " " + set, Output(side), low);
+                    }
+                    return Line(name + " " + set, Total(side), new[] { (low, (Motion)Aap(name + " Min", Output(side), low)), (high, (Motion)Aap(name + " Max", Output(side), high)) });
+                }
+                var knots = SetKnots(eyeLook).Concat(Enumerable.Range(0, LimitSteps + 1).Select(step => (float)step / LimitSteps)).Select(knot => Mathf.Round(knot * 10000f) / 10000f).Distinct().OrderBy(knot => knot).ToList();
+                bool Flat(float knot) => Mathf.Abs(Map(eyeLook, 0f, knot) - Map(eyeLook, 0f, knots[0])) < 0.0001f && Mathf.Abs(Map(eyeLook, 1f, knot) - Map(eyeLook, 1f, knots[0])) < 0.0001f;
+                return knots.All(Flat) ? At(knots[0]) : Line(name, Set(side), knots.Select(knot => (knot, At(knot))));
+            }
+
             internal AnimatorController Fx() {
                 Parameter(Weight, 1f);
                 var trees = new List<ChildMotion>();
                 var reset = new List<(string, float)>();
                 foreach (int side in Both) {
-                    linear[side] = Behaviors(eyeLook).Any(behavior => behavior.mode != VAPEyeLook.PupilBehaviorMode.EasedAdditive && (side == Left ? behavior.useLeft : behavior.useRight));
-                    if (linear[side]) {
-                        Parameter(Target(side), Neutral, false);
-                        reset.Add((Target(side), 0f));
+                    direct[side] = behaviors.Directs.Any(root => behaviors.Uses(root, side == Left));
+                    if (direct[side]) {
+                        Parameter(Total(side), Neutral, false);
+                        reset.Add((Total(side), 0f));
                     }
                     Parameter(Input(side), 0.5f);
                     Parameter(Output(side), Neutral);
@@ -561,22 +591,24 @@ namespace VAP.Editor {
                 foreach (string set in Both.Select(Set).Distinct()) {
                     Parameter(set, Neutral);
                 }
-                Drive(trees, Input, Both.Where(side => linear[side]), "Dilation Input", 0.5f, 1f);
-                foreach (var behavior in Behaviors(eyeLook)) {
-                    var sides = Both.Where(side => side == Left ? behavior.useLeft : behavior.useRight).ToList();
-                    Parameter(behavior.parameter, 0f);
-                    var thresholds = behavior.thresholds.Where(threshold => threshold != null).GroupBy(threshold => threshold.value).Select(group => group.First()).OrderBy(threshold => threshold.value).ToList();
-                    if (behavior.mode != VAPEyeLook.PupilBehaviorMode.EasedAdditive) {
-                        string name = "VAP " + Label(sides) + " " + behavior.parameter;
-                        trees.Add(Child(Line(name, behavior.parameter, thresholds.Select(threshold => (threshold.value, (Motion)Aap(name + " " + threshold.value, sides.Select(side => (Target(side), Mathf.Clamp(threshold.dilation, -1f, 1f)))))))));
-                        continue;
+                foreach (string parameter in behaviors.Parameters()) {
+                    Parameter(parameter, 0f);
+                }
+                for (int index = 0; index < behaviors.Directs.Count; index++) {
+                    int root = behaviors.Directs[index];
+                    foreach (int side in Both.Where(side => behaviors.Uses(root, side == Left))) {
+                        string name = "VAP " + SideNames[side] + " Pupil Direct " + (index + 1);
+                        trees.Add(Child(Node(name, root, child => Aap(name + " " + Number(child, side), Total(side), Number(child, side)), new HashSet<int>())));
                     }
-                    float constrict = Mathf.Max(0.01f, thresholds.Select(threshold => -Mathf.Clamp(threshold.dilation, -1f, 0f)).DefaultIfEmpty(0f).Max());
-                    float dilate = Mathf.Max(0.01f, thresholds.Select(threshold => Mathf.Clamp(threshold.dilation, 0f, 1f)).DefaultIfEmpty(0f).Max());
-                    foreach (int side in sides) {
-                        string name = "VAP " + SideNames[side] + " Pupil Eased " + behavior.parameter;
-                        string parameter = behavior.parameter;
-                        eased[side].Add(set => Line(name, parameter, thresholds.Select(threshold => (threshold.value, Eased(side, name, set, Mathf.Clamp(threshold.dilation, -1f, 1f), threshold.dilation < 0f ? constrict : dilate)))));
+                }
+                for (int index = 0; index < behaviors.Eases.Count; index++) {
+                    int root = behaviors.Eases[index];
+                    foreach (int side in Both.Where(side => behaviors.Uses(root, side == Left))) {
+                        var (dilate, constrict) = behaviors.Range(root, side == Left);
+                        dilate = Mathf.Max(0.01f, dilate);
+                        constrict = Mathf.Max(0.01f, constrict);
+                        string name = "VAP " + SideNames[side] + " Pupil Ease " + (index + 1);
+                        eased[side].Add(set => Node(name, root, child => Eased(side, name, set, Number(child, side), Number(child, side) < 0f ? constrict : dilate), new HashSet<int>()));
                     }
                 }
                 foreach (int sideIndex in Both) {
@@ -593,6 +625,9 @@ namespace VAP.Editor {
                         eased[sideIndex].Add(set => Line(name, Smoothed(sideIndex), new[] { (0f, Eased(sideIndex, name, set, 0f, BlinkDilation)), (1f, Eased(sideIndex, name, set, BlinkDilation, BlinkDilation)) }));
                     }
                     trees.Add(Child(Clamp(sideIndex)));
+                }
+                foreach (int sideIndex in Both.Where(side => direct[side])) {
+                    trees.Add(Child(Limit(sideIndex)));
                 }
 
                 var machine = Made(new AnimatorStateMachine { name = FxName });

@@ -19,7 +19,8 @@ namespace VAP.Editor {
 
         VAPBox pupilBlinkBox, pupilBehaviorBox, pupilRangeBox;
         readonly List<(FloatField min, FloatField max)> pupilRangeFields = new List<(FloatField, FloatField)>();
-        VAPList pupilBlinks, pupilBehaviors;
+        VAPList pupilBlinks;
+        BlinkTreePreview pupilPreview;
         Toggle pupilLid;
         VisualElement pupilRangeTable;
         System.Action refreshPupilEnabled;
@@ -77,7 +78,7 @@ namespace VAP.Editor {
             root.Add(pupilRangeBox.Root);
 
             pupilBlinkBox = new VAPBox("VAP.EyeLook.PupilBlink", "Blink Dilation") {
-                Description = "Dilates the pupils while these blendshapes close the eyes.",
+                Description = "Dilates the pupils while these blendshapes close the eyes. Builds as an Ease tree on top of Pupil Behavior.",
                 Overrides = () => new[] { Prop(PupilBlinksName), Prop(PupilLidName) },
                 AfterRevert = Rehide,
             };
@@ -99,13 +100,11 @@ namespace VAP.Editor {
 
             pupilBehaviorBox = new VAPBox("VAP.EyeLook.PupilBehavior", "Pupil Behavior") {
                 Description = "Adds to the pupil dilation from parameters, like contacts or physbones.",
-                Overrides = () => new[] { Prop(PupilBehaviorsName) },
+                Overrides = () => PupilBehaviorProperties(),
                 AfterRevert = Rehide,
             };
-            pupilBehaviors = new VAPList(serializedObject, PupilBehaviorsName, MakePupilBehavior, (row, property, added) => BindBehavior((EntryRow)row, property, added), AddPupilBehavior, Refresh) {
-                AfterRevert = Rehide,
-            };
-            pupilBehaviorBox.Body.Add(UIDefaults(pupilBehaviors.Root));
+            pupilPreview = new BlinkTreePreview(BlinkTreeKind.Pupil);
+            pupilBehaviorBox.Body.Add(UIDefaults(pupilPreview));
             root.Add(pupilBehaviorBox.Root);
         }
 
@@ -121,9 +120,9 @@ namespace VAP.Editor {
             var blinkList = serializedObject.FindProperty(PupilBlinksName);
             pupilBlinkBox.SetHeader("Blink Dilation", blinkList.arraySize + (blinkList.arraySize == 1 ? " Blendshape" : " Blendshapes"), VRCFuryWrap.Changed(blinkList) || VRCFuryWrap.Changed(lid));
             pupilBlinks.Refresh(!Locked && enabled, !Locked && enabled);
-            var behaviorList = serializedObject.FindProperty(PupilBehaviorsName);
-            pupilBehaviorBox.SetHeader("Pupil Behavior", behaviorList.arraySize + (behaviorList.arraySize == 1 ? " Parameter" : " Parameters"), VRCFuryWrap.Changed(behaviorList));
-            pupilBehaviors.Refresh(!Locked && enabled, !Locked && enabled);
+            int treeCount = BlinkTreePreview.Count(BlinkTrees.OfPupil(eyeLook));
+            pupilBehaviorBox.SetHeader("Pupil Behavior", treeCount == 0 ? "Off" : treeCount + (treeCount == 1 ? " Tree" : " Trees"), PupilBehaviorProperties().Any(VRCFuryWrap.Changed));
+            pupilPreview.Refresh(eyeLook);
             bool rangeChanged = false;
             for (int index = 0; index < PupilRanges.Length; index++) {
                 var range = serializedObject.FindProperty(PupilRanges[index].field);
@@ -137,6 +136,8 @@ namespace VAP.Editor {
             }
             pupilRangeBox.SetHeader("Dilation Range", null, rangeChanged || VRCFuryWrap.Changed(Prop(PupilDilationName)));
         }
+
+        SerializedProperty[] PupilBehaviorProperties() => new[] { Prop(PupilBehaviorsName), Prop(nameof(VAPEyeLook.pupilTrees)), Prop(nameof(VAPEyeLook.pupilEases)), Prop(nameof(VAPEyeLook.pupilDirects)) };
 
         class PupilRow : VAPListRow {
             internal VisualElement First;
