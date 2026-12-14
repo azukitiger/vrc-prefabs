@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -56,7 +55,7 @@ namespace VAP.Editor {
                 frame.SetHeader("Frame Time", null, VRCFuryWrap.Changed(frameTime) || VRCFuryWrap.Changed(Serialized.FindProperty(nameof(VAPExpressions.frameTimeFactors))));
                 factors.Refresh(Owner.frameTimeFactors, Locked);
                 int count = list.Sum(controller => Clips.Found(controller).Count);
-                audio.SetHeader("Play Audio Clips", count + (count == 1 ? " Play Audio" : " Play Audios"), list.Any(controller => Clips.AnyChanged(controller, PlayAudioClipsBuild.Prefix(controller))));
+                audio.SetHeader("Play Audio Clips", VAPUI.Count(count, "Play Audio", "Play Audios"), list.Any(controller => Clips.AnyChanged(controller, PlayAudioClipsBuild.Prefix(controller))));
             }
             Refresh();
             VAPUI.Every(root, 500, Refresh);
@@ -67,4 +66,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

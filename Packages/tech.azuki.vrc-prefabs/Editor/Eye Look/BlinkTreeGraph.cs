@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -54,7 +53,16 @@ namespace VAP.Editor {
 
             bool UsesRowFields => Editing && RowFields.Count == Rows.Count && RowFields.Count > 0;
 
-            float Top => PaddingTop + TitleHeight + (UsesFields ? Fields.Count * FieldHeight : string.IsNullOrEmpty(Subtitle) ? 0f : SubtitleHeight);
+            float Top => PaddingTop + TitleHeight + Header;
+
+            float Header {
+                get {
+                    if (UsesFields) {
+                        return Fields.Count * FieldHeight;
+                    }
+                    return string.IsNullOrEmpty(Subtitle) ? 0f : SubtitleHeight;
+                }
+            }
 
             float Row => UsesRowFields ? FieldHeight : RowHeight;
 
@@ -272,10 +280,14 @@ namespace VAP.Editor {
             if (element == null) {
                 return;
             }
-            bool drop = box == dropTarget;
-            var color = drop ? DropOutline : box.Key == selected ? SelectedOutline : Color.Lerp(Ground, box.Color, 0.9f);
+            var color = Color.Lerp(Ground, box.Color, 0.9f);
+            float width = 1f;
+            if (box == dropTarget) {
+                (color, width) = (DropOutline, 3f);
+            } else if (box.Key == selected) {
+                (color, width) = (SelectedOutline, 2f);
+            }
             element.style.borderTopColor = element.style.borderBottomColor = element.style.borderLeftColor = element.style.borderRightColor = color;
-            float width = drop ? 3f : box.Key == selected ? 2f : 1f;
             element.style.borderTopWidth = element.style.borderBottomWidth = element.style.borderLeftWidth = element.style.borderRightWidth = width;
         }
 
@@ -315,11 +327,15 @@ namespace VAP.Editor {
                     var kid = box.Kids[index];
                     int row = box.KidRows[index];
                     bool moving = dragging && kid == pressed;
-                    var from = moving ? dragPoint : new Vector2(box.Rect.xMax, row >= 0 ? box.RowCenter(row) : box.Rect.y + PaddingTop + TitleHeight * 0.5f);
+                    float start = row >= 0 ? box.RowCenter(row) : box.Rect.y + PaddingTop + TitleHeight * 0.5f;
+                    var from = moving ? dragPoint : new Vector2(box.Rect.xMax, start);
                     var to = new Vector2(kid.Rect.xMin, kid.Rect.y + PaddingTop + TitleHeight * 0.5f);
                     var tip = new Vector2(to.x - ArrowLength, to.y);
                     float reach = moving ? Mathf.Max(40f, Mathf.Abs(tip.x - from.x) * 0.5f) : Mathf.Max(1f, (tip.x - from.x) * 0.5f);
-                    var color = moving ? (dropTarget != null ? DropOutline : SelectedOutline) : Color.Lerp(Ground, kid.Color, 0.95f);
+                    var color = Color.Lerp(Ground, kid.Color, 0.95f);
+                    if (moving) {
+                        color = dropTarget != null ? DropOutline : SelectedOutline;
+                    }
                     painter.lineWidth = 2.5f;
                     painter.strokeColor = color;
                     painter.BeginPath();
@@ -597,4 +613,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

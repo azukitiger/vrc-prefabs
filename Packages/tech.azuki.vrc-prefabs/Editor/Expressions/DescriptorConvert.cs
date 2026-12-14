@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Linq;
 using UnityEditor;
@@ -34,8 +33,8 @@ namespace VAP.Editor {
                 moved.Add("Parameters: " + descriptor.expressionParameters.name);
             }
             string list = moved.Count > 0 ? string.Join("\n", moved.Select(item => "- " + item)) : "- Nothing";
-            string message = "Are you sure? This will remove the following assets from the VRC Avatar Descriptor and add them to a new VRCFury Full Controller:\n\n" +
-                list + "\n\nYou will need to revert it manually if you ever need to.";
+            string message = "Moves these assets from the VRC Avatar Descriptor into a new VRCFury Full Controller:\n\n" +
+                list + "\n\nThis can only be undone by hand.";
             if (!EditorUtility.DisplayDialog(Title, message, "Convert", "Cancel")) {
                 return;
             }
@@ -88,4 +87,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

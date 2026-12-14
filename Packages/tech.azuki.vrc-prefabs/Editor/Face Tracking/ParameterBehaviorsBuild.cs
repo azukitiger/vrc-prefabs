@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -215,18 +214,12 @@ namespace VAP.Editor {
         internal static List<VRCAvatarDescriptor.FaceTrackingParameterBehavior> Behaviors(
             VAPParameterBehaviors behaviors, Dictionary<string, string[]> sets, bool log) {
             var result = new List<VRCAvatarDescriptor.FaceTrackingParameterBehavior>();
-            if (behaviors.parameterBehaviors != null) {
-                foreach (var behavior in behaviors.parameterBehaviors) {
-                    if (behavior != null) {
-                        result.Add(WithSharedSet(Copy(behavior), behaviors));
-                    }
-                }
+            foreach (var behavior in behaviors.parameterBehaviors) {
+                result.Add(WithSharedSet(Copy(behavior), behaviors));
             }
 
-            if (behaviors.trackingKeyBehaviors != null) {
-                foreach (var entry in behaviors.trackingKeyBehaviors) {
-                    result.AddRange(Expand(entry, sets, behaviors, log));
-                }
+            foreach (var entry in behaviors.trackingKeyBehaviors) {
+                result.AddRange(Expand(entry, sets, behaviors, log));
             }
 
             return result;
@@ -342,7 +335,7 @@ namespace VAP.Editor {
                     continue;
                 }
 
-                if (behaviors.disabledCorrectives != null && behaviors.disabledCorrectives.Contains(shape)) {
+                if (behaviors.disabledCorrectives.Contains(shape)) {
                     continue;
                 }
 
@@ -475,4 +468,3 @@ namespace VAP.Editor {
     }
 #endif
 }
-#endif

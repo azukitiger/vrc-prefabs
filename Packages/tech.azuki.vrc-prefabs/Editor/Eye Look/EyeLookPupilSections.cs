@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -118,10 +117,10 @@ namespace VAP.Editor {
             VAPUI.Set(pupilLid, lid.boolValue);
             VAPUI.SetOverride(pupilLid, lid.prefabOverride);
             var blinkList = serializedObject.FindProperty(PupilBlinksName);
-            pupilBlinkBox.SetHeader("Blink Dilation", blinkList.arraySize + (blinkList.arraySize == 1 ? " Blendshape" : " Blendshapes"), VRCFuryWrap.Changed(blinkList) || VRCFuryWrap.Changed(lid));
+            pupilBlinkBox.SetHeader("Blink Dilation", VAPUI.Count(blinkList.arraySize, "Blendshape", "Blendshapes"), VRCFuryWrap.Changed(blinkList) || VRCFuryWrap.Changed(lid));
             pupilBlinks.Refresh(!Locked && enabled, !Locked && enabled);
             int treeCount = BlinkTreePreview.Count(BlinkTrees.OfPupil(eyeLook));
-            pupilBehaviorBox.SetHeader("Pupil Behavior", treeCount == 0 ? "Off" : treeCount + (treeCount == 1 ? " Tree" : " Trees"), PupilBehaviorProperties().Any(VRCFuryWrap.Changed));
+            pupilBehaviorBox.SetHeader("Pupil Behavior", treeCount == 0 ? "Off" : VAPUI.Count(treeCount, "Tree", "Trees"), PupilBehaviorProperties().Any(VRCFuryWrap.Changed));
             pupilPreview.Refresh(eyeLook);
             bool rangeChanged = false;
             for (int index = 0; index < PupilRanges.Length; index++) {
@@ -227,4 +226,3 @@ namespace VAP.Editor {
 
     }
 }
-#endif

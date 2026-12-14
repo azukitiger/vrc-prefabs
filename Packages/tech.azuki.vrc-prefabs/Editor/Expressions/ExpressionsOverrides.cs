@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -11,8 +10,7 @@ namespace VAP.Editor {
         internal static readonly Color Bar = new Color(0.004f, 0.6f, 0.85f);
 
         static void Changed(VAPExpressions expressions) {
-            expressions.defaultOverrides.RemoveAll(defaultOverride => defaultOverride == null);
-            expressions.controlOverrides.RemoveAll(controlOverride => controlOverride == null || controlOverride.IsEmpty);
+            expressions.controlOverrides.RemoveAll(controlOverride => controlOverride.IsEmpty);
             EditorUtility.SetDirty(expressions);
             PrefabUtility.RecordPrefabInstancePropertyModifications(expressions);
             ClearUnchanged(expressions, "defaultOverrides", "controlOverrides");
@@ -132,7 +130,7 @@ namespace VAP.Editor {
         internal static void RevertDefault(VAPExpressions expressions, string name) {
             Undo.RecordObject(expressions, "Revert Default");
             var theirs = Source(expressions)?.FindDefault(name);
-            expressions.defaultOverrides.RemoveAll(defaultOverride => defaultOverride != null && defaultOverride.name == name);
+            expressions.defaultOverrides.RemoveAll(defaultOverride => defaultOverride.name == name);
             if (theirs != null) {
                 expressions.defaultOverrides.Add(new VAPExpressions.DefaultOverride { name = name, value = theirs.value });
             }
@@ -234,4 +232,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using UnityEditor;
 
 namespace VAP.Editor {
@@ -44,4 +43,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

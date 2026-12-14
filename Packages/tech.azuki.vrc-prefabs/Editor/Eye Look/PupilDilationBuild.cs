@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -56,7 +55,7 @@ namespace VAP.Editor {
         internal static bool IsKey(string key) => Fields.Any(field => field.key == key);
 
         internal static string NameProblem(VAPExpressions expressions, string key) {
-            var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry != null && nameEntry.key == key);
+            var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry.key == key);
             string name = entry?.name;
             if (string.IsNullOrEmpty(name)) {
                 return null;
@@ -67,10 +66,10 @@ namespace VAP.Editor {
             if (Fields.Any(field => !Shared(field.key, key) && field.name == name)) {
                 return $"\"{name}\" is already a pupil dilation parameter.";
             }
-            if (expressions.eyeLookNames.Count(nameEntry => nameEntry != null && nameEntry.name == name && Fields.Any(field => field.key == nameEntry.key) && !Shared(nameEntry.key, key)) > 0) {
+            if (expressions.eyeLookNames.Any(nameEntry => nameEntry.name == name && Fields.Any(field => field.key == nameEntry.key) && !Shared(nameEntry.key, key))) {
                 return $"\"{name}\" is listed more than once.";
             }
-            if (expressions.eyeLookNames.Any(nameEntry => nameEntry != null && nameEntry.name == name && !IsKey(nameEntry.key))) {
+            if (expressions.eyeLookNames.Any(nameEntry => nameEntry.name == name && !IsKey(nameEntry.key))) {
                 return $"\"{name}\" is already an Eye Look parameter.";
             }
             return null;
@@ -99,7 +98,7 @@ namespace VAP.Editor {
             var owners = avatarRoot.GetComponentsInChildren<VAPExpressions>(true).Where(expressions => expressions.eyeLookParameters && !(expressions is VAPDescriptorExpressions de && de.Other() != null));
             foreach (var expressions in VAPAvatar.RootFirst(owners)) {
                 foreach (var field in Fields) {
-                    var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry != null && nameEntry.key == field.key);
+                    var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry.key == field.key);
                     if (entry == null || string.IsNullOrEmpty(entry.name) || entry.name == field.name) {
                         continue;
                     }
@@ -155,8 +154,7 @@ namespace VAP.Editor {
         }
 
         internal static IEnumerable<VAPEyeLook.PupilBehavior> Behaviors(VAPEyeLook eyeLook) =>
-            (eyeLook.pupilBehaviors ?? new List<VAPEyeLook.PupilBehavior>()).Where(behavior => behavior != null && !string.IsNullOrEmpty(behavior.parameter) && (behavior.useLeft || behavior.useRight)
-                && behavior.thresholds != null && behavior.thresholds.Any(threshold => threshold != null));
+            eyeLook.pupilBehaviors.Where(behavior => !string.IsNullOrEmpty(behavior.parameter) && (behavior.useLeft || behavior.useRight) && behavior.thresholds.Count > 0);
 
         internal static void Process(GameObject avatarRoot, Action<Object> saveAsset) {
             var eyeLook = Component(avatarRoot);
@@ -212,7 +210,7 @@ namespace VAP.Editor {
         }
 
         static IEnumerable<VAPEyeLook.EyeShape> BlinkShapes(VAPEyeLook eyeLook) =>
-            (eyeLook.pupilBlinks ?? new List<VAPEyeLook.EyeShape>()).Where(shape => shape != null && !string.IsNullOrEmpty(shape.blendshape) && (shape.useLeft || shape.useRight));
+            eyeLook.pupilBlinks.Where(shape => !string.IsNullOrEmpty(shape.blendshape) && (shape.useLeft || shape.useRight));
 
         static bool[] BlinkSides(VAPEyeLook eyeLook) => new[] { BlinkShapes(eyeLook).Any(shape => shape.useLeft), BlinkShapes(eyeLook).Any(shape => shape.useRight) };
 
@@ -279,7 +277,7 @@ namespace VAP.Editor {
 
         static bool[] PatchBlinks(GameObject avatarRoot, VAPEyeLook eyeLook, Action<Object> saveAsset) {
             var amounts = new Dictionary<string, float[]>();
-            foreach (var shape in eyeLook.pupilBlinks ?? new List<VAPEyeLook.EyeShape>()) {
+            foreach (var shape in eyeLook.pupilBlinks) {
                 if (shape == null || string.IsNullOrEmpty(shape.blendshape) || !shape.useLeft && !shape.useRight) {
                     continue;
                 }
@@ -322,7 +320,7 @@ namespace VAP.Editor {
         }
 
         static (float min, float max) Range(VAPEyeLook eyeLook, float set) {
-            var rows = new[] { eyeLook.pupilRangeLow, eyeLook.pupilRangeNeutral, eyeLook.pupilRangeHigh }.Select(range => range ?? new VAPEyeLook.DilationRange()).ToArray();
+            var rows = new[] { eyeLook.pupilRangeLow, eyeLook.pupilRangeNeutral, eyeLook.pupilRangeHigh };
             float fraction = Mathf.Clamp01(set) / Neutral;
             int index = Mathf.Min(1, (int)fraction);
             float blend = fraction - index;
@@ -494,7 +492,7 @@ namespace VAP.Editor {
                     return leaf(new VAPEyeLook.BlinkChild());
                 }
                 string Input(string parameter) => string.IsNullOrEmpty(parameter) ? Weight : parameter;
-                string label = name + " " + (tree.type == VAPEyeLook.BlinkTreeType.Direct ? "Direct" : tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D ? tree.parameter + " " + tree.parameterY : tree.parameter);
+                string label = name + " " + BlinkTrees.Label(tree);
                 Motion Kid(VAPEyeLook.BlinkChild child) => behaviors.Tree(child.tree) != null ? Node(name, child.tree, leaf, path) : leaf(child);
                 Motion result;
                 if (tree.type == VAPEyeLook.BlinkTreeType.Direct) {
@@ -666,4 +664,3 @@ namespace VAP.Editor {
     }
 #endif
 }
-#endif

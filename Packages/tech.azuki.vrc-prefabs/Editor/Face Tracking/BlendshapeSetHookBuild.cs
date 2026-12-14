@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -158,7 +157,7 @@ namespace VAP.Editor {
         }
 
         internal static List<SkinnedMeshRenderer> HookMeshes(VAPBlendshapeSetHook hook) =>
-            (hook.meshes ?? new SkinnedMeshRenderer[0]).Where(renderer => renderer != null && renderer.sharedMesh != null).Distinct().ToList();
+            hook.meshes.Where(renderer => renderer != null && renderer.sharedMesh != null).Distinct().ToList();
 
         internal static string StripFormat(string format, string name) {
             if (string.IsNullOrEmpty(format) || !FaceTrackingDebugSetFiller.Matches(format, name)) {
@@ -340,4 +339,3 @@ namespace VAP.Editor {
     }
 #endif
 }
-#endif

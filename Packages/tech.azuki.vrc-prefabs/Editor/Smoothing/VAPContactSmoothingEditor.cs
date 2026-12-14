@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -17,7 +16,7 @@ namespace VAP.Editor {
         static readonly GUIContent OutputLabel = new GUIContent("Output Parameter",
             "Animator parameter that receives the smoothed value. If empty, VAP/ followed by the input parameter.");
         static readonly GUIContent SmoothingLabel = new GUIContent("Smoothing Factor",
-            "How fast the output follows the input. Custom sets your own speed.");
+            "How fast the output follows the input. Custom sets a speed.");
         static readonly GUIContent IncreaseLabel = new GUIContent("Rise Factor",
             "Smoothing used when the value goes up. None follows the input directly.");
         static readonly GUIContent DecreaseLabel = new GUIContent("Drop Factor",
@@ -368,4 +367,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

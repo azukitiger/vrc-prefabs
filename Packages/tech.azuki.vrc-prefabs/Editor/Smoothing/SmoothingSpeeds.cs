@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Linq;
 using UnityEditor;
@@ -50,4 +49,3 @@ namespace VAP.Editor {
         internal static Entry Find(string name) => Entries.FirstOrDefault(entry => entry.name == name);
     }
 }
-#endif

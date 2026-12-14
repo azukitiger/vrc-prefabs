@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +13,8 @@ namespace VAP.Editor {
         static bool Pro => EditorGUIUtility.isProSkin;
 
         internal static Color SkinColor(Color dark, Color light) => Pro ? dark : light;
+
+        internal static string Count(int count, string one, string many) => count + " " + (count == 1 ? one : many);
 
         internal static void SetVisible(VisualElement element, bool visible) {
             element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
@@ -808,4 +809,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif
