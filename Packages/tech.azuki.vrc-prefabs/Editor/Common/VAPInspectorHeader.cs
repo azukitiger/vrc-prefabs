@@ -200,6 +200,9 @@ namespace VAP.Editor {
                     titlebar.MarkDirtyRepaint();
                     return;
                 }
+                if (OnNativeToggle(area)) {
+                    Event.current.mousePosition = new Vector2(NativeToggleRect(area).xMax + 4f, Event.current.mousePosition.y);
+                }
                 original?.Invoke();
                 if (Event.current.type != EventType.Repaint) {
                     return;
@@ -241,6 +244,16 @@ namespace VAP.Editor {
             var box = IconRect(area);
             return new Rect(box.xMax + 6, Mathf.Round(area.y + (area.height - ToggleSize) / 2), ToggleSize, ToggleSize);
         }
+
+        static bool OnNativeToggle(Rect area) {
+            var currentEvent = Event.current;
+            if (currentEvent.button != 0 || (currentEvent.type != EventType.MouseDown && currentEvent.type != EventType.MouseUp)) {
+                return false;
+            }
+            return NativeToggleRect(area).Contains(currentEvent.mousePosition);
+        }
+
+        static Rect NativeToggleRect(Rect area) => new Rect(IconRect(area).xMax, area.y, 24f, area.height);
 
         static bool HandleToggle(Rect area, Toggle toggle) {
             var currentEvent = Event.current;
