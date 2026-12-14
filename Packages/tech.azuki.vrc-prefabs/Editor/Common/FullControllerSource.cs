@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using UnityEditor;
 using VRC.SDK3.Avatars.ScriptableObjects;
 
@@ -62,4 +61,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

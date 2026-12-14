@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -13,7 +12,7 @@ namespace VAP.Editor {
         static readonly GUIContent DefaultsLabel = new GUIContent("Defaults", "Values every avatar with frame time gets.");
         static readonly GUIContent FactorsLabel = new GUIContent("Custom Factors",
             "Smoothing gives a smoothing factor for the given speed. Linear gives the value multiplied by the frame time, like StepSizeOne. " +
-            "Use the parameter name your animators use. At build time it is renamed by its value (like VAP/Smooth/Speed2.5 or VAP/Smooth/Linear2) " +
+            "The parameter name the animators use. At build time it is renamed by its value (like VAP/Smooth/Speed2.5 or VAP/Smooth/Linear2) " +
             "in the animators here and made global, so equal values share one parameter and different values never clash.");
         const float KindWidth = 80f;
         const float ValueWidth = 50f;
@@ -126,4 +125,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

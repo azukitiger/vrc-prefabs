@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -56,4 +55,3 @@ namespace VAP.Editor {
             "The VRCFury Full Controller's own settings: its controllers, menus and parameters."), this);
     }
 }
-#endif

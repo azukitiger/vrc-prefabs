@@ -16,7 +16,7 @@ namespace VAP {
         [NotKeyable]
         public string outputParameter = "";
 
-        [Tooltip("How fast the output follows the input. Custom sets your own speed, None follows the input directly.")]
+        [Tooltip("How fast the output follows the input. Custom sets a speed, None follows the input directly.")]
         [NotKeyable]
         public string smoothing = "Touch";
 

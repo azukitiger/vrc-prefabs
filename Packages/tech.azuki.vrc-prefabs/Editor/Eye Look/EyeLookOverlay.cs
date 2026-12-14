@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using UnityEditor;
 using UnityEditor.Overlays;
 using UnityEngine;
@@ -147,4 +146,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

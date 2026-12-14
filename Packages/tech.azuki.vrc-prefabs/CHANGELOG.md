@@ -1,16 +1,12 @@
-# Version 3.7.8
+# Version 3.8.0
 - Fixed wrapping components reloading when making reverts.
+- Replaced lists with graphs for Blink & Pupil behaviors.
 
 # Version 3.7.7
 - Fixed missing blendshapes for Brow movement.
-
-# Version 3.7.6
 - Fixed UI bug when changing Rotation Values VRC in Eye Look component.
-
-# Version 3.7.5
 - Create VAP Full Controllers as last child objects.
 - Unity 2022 fix for VRC Gizmos.
-- UI fixes.
 - Replaced Pupil Dilation Prefab with VRC Eye Look.
 
 ## Version 3.6.0

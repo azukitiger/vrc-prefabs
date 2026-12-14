@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -177,7 +176,7 @@ namespace VAP.Editor {
             string shadows = ShadowNames[Mathf.Clamp(rendererObject.FindProperty("m_CastShadows").intValue, 0, ShadowNames.Length - 1)];
             lightingBox.SetHeader("Lighting", "Shadows " + shadows, Changed("m_CastShadows") || Changed("m_ProbeAnchor"));
             int count = rendererObject.FindProperty("m_Materials").arraySize;
-            materialsBox.SetHeader("Materials", count + (count == 1 ? " Material" : " Materials"), Changed("m_Materials"));
+            materialsBox.SetHeader("Materials", VAPUI.Count(count, "Material", "Materials"), Changed("m_Materials"));
             if (materials == null) {
                 BuildMaterials(materialsBox.Body);
             }
@@ -849,4 +848,3 @@ namespace VAP.Editor {
             VAPSkinnedMeshRendererEditor.ClearEmptyShapes();
     }
 }
-#endif

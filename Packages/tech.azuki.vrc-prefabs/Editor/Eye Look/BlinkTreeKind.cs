@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,35 +19,14 @@ namespace VAP.Editor {
         internal Func<VAPEyeLook, BlinkTrees> Of;
         internal Func<VAPEyeLook, bool> UsesLegacy;
         internal Action<VAPEyeLook> ClearLegacy;
-        internal Func<VAPEyeLook, List<VAPEyeLook.BlinkTree>> GetTrees;
+        internal Func<VAPEyeLook, List<VAPEyeLook.BlinkTree>> Trees;
         internal Action<VAPEyeLook, List<VAPEyeLook.BlinkTree>> SetTrees;
-        internal Func<VAPEyeLook, int> GetEntry;
+        internal Func<VAPEyeLook, int> Entry;
         internal Action<VAPEyeLook, int> SetEntry;
-        internal Func<VAPEyeLook, List<int>> GetEases;
+        internal Func<VAPEyeLook, List<int>> Eases;
         internal Action<VAPEyeLook, List<int>> SetEases;
-        internal Func<VAPEyeLook, List<int>> GetDirects;
+        internal Func<VAPEyeLook, List<int>> Directs;
         internal Action<VAPEyeLook, List<int>> SetDirects;
-
-        internal List<VAPEyeLook.BlinkTree> Trees(VAPEyeLook target) {
-            if (GetTrees(target) == null) {
-                SetTrees(target, new List<VAPEyeLook.BlinkTree>());
-            }
-            return GetTrees(target);
-        }
-
-        internal List<int> Eases(VAPEyeLook target) {
-            if (GetEases(target) == null) {
-                SetEases(target, new List<int>());
-            }
-            return GetEases(target);
-        }
-
-        internal List<int> Directs(VAPEyeLook target) {
-            if (GetDirects(target) == null) {
-                SetDirects(target, new List<int>());
-            }
-            return GetDirects(target);
-        }
 
         internal void Materialize(VAPEyeLook target) {
             if (!UsesLegacy(target)) {
@@ -63,12 +41,12 @@ namespace VAP.Editor {
         }
 
         internal void Remap(VAPEyeLook target, Func<int, int> map) {
-            SetEntry(target, map(GetEntry(target)));
+            SetEntry(target, map(Entry(target)));
             SetEases(target, Eases(target).Select(map).ToList());
             SetDirects(target, Directs(target).Select(map).ToList());
         }
 
-        internal IEnumerable<int> Roots(VAPEyeLook target) => new[] { GetEntry(target) }.Concat(Eases(target)).Concat(Directs(target));
+        internal IEnumerable<int> Roots(VAPEyeLook target) => new[] { Entry(target) }.Concat(Eases(target)).Concat(Directs(target));
 
         internal static readonly BlinkTreeKind Blink = new BlinkTreeKind {
             Title = "Blink Behavior",
@@ -89,13 +67,13 @@ namespace VAP.Editor {
                 target.forceBlinks = new List<VAPEyeLook.ForceBlink>();
                 target.blinkRight = -1;
             },
-            GetTrees = target => target.blinkTrees,
+            Trees = target => target.blinkTrees,
             SetTrees = (target, value) => target.blinkTrees = value,
-            GetEntry = target => target.blinkTree,
+            Entry = target => target.blinkTree,
             SetEntry = (target, value) => target.blinkTree = value,
-            GetEases = target => target.blinkEases,
+            Eases = target => target.blinkEases,
             SetEases = (target, value) => target.blinkEases = value,
-            GetDirects = target => target.blinkDirects,
+            Directs = target => target.blinkDirects,
             SetDirects = (target, value) => target.blinkDirects = value,
         };
 
@@ -115,15 +93,14 @@ namespace VAP.Editor {
             Of = BlinkTrees.OfPupil,
             UsesLegacy = BlinkTrees.UsesPupilLegacy,
             ClearLegacy = target => target.pupilBehaviors = new List<VAPEyeLook.PupilBehavior>(),
-            GetTrees = target => target.pupilTrees,
+            Trees = target => target.pupilTrees,
             SetTrees = (target, value) => target.pupilTrees = value,
-            GetEntry = target => -1,
+            Entry = target => -1,
             SetEntry = (target, value) => { },
-            GetEases = target => target.pupilEases,
+            Eases = target => target.pupilEases,
             SetEases = (target, value) => target.pupilEases = value,
-            GetDirects = target => target.pupilDirects,
+            Directs = target => target.pupilDirects,
             SetDirects = (target, value) => target.pupilDirects = value,
         };
     }
 }
-#endif

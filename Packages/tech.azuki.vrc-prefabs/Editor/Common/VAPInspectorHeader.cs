@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEditor;
@@ -288,4 +287,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

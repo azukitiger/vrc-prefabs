@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -155,4 +154,3 @@ namespace VAP.Editor {
         public override VisualElement CreateInspectorGUI() => wrap.Build(this, Wrapped != null && Owner != null ? Top() : new VisualElement(), WrappedInfo, null, "The VRCFury Toggle's own settings: what it turns on and off.");
     }
 }
-#endif

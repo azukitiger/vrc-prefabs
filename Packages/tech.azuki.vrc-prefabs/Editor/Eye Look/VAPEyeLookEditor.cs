@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -228,7 +227,7 @@ namespace VAP.Editor {
             RefreshMiddle(eyeLook);
 
             var fadeList = serializedObject.FindProperty(FadesName);
-            fadeBox.SetHeader("Eye Look Fade", fadeList.arraySize + (fadeList.arraySize == 1 ? " Blendshape" : " Blendshapes"), VRCFuryWrap.Changed(fadeList));
+            fadeBox.SetHeader("Eye Look Fade", VAPUI.Count(fadeList.arraySize, "Blendshape", "Blendshapes"), VRCFuryWrap.Changed(fadeList));
             bool fadeAllowed = !kinds.Contains(OldPrefab.EyeRotation);
             if (!fadeAllowed) {
                 testLeft = testRight = -1;
@@ -236,7 +235,7 @@ namespace VAP.Editor {
             fadeBox.SetDependencyDisabled(!fadeAllowed);
             fades.Refresh(!Previewing && !Locked, !Locked);
             int treeCount = BlinkTreePreview.Count(BlinkTrees.Of(eyeLook));
-            blinkBox.SetHeader("Blink Behavior", treeCount == 0 ? "Off" : treeCount + (treeCount == 1 ? " Tree" : " Trees"), BlinkProperties().Any(VRCFuryWrap.Changed));
+            blinkBox.SetHeader("Blink Behavior", treeCount == 0 ? "Off" : VAPUI.Count(treeCount, "Tree", "Trees"), BlinkProperties().Any(VRCFuryWrap.Changed));
             blinkBox.SetDependencyDisabled(kinds.Contains(OldPrefab.BetterBlink));
             blinkPreview.Refresh(eyeLook);
 
@@ -291,7 +290,7 @@ namespace VAP.Editor {
             int count = list.Count;
             testLeft = testLeft < count ? testLeft : -1;
             testRight = testRight < count ? testRight : -1;
-            foreach (int index in new[] { testLeft, testRight }.Where(position => position >= 0).Distinct().ToList()) {
+            foreach (int index in new[] { testLeft, testRight }.Where(position => position >= 0).Distinct()) {
                 int side = FadeSide(list[index]);
                 if (side == 2) {
                     testLeft = testRight = index;
@@ -895,4 +894,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif

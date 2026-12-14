@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using UnityEngine;
 using UnityEngine.Rendering;
 #if VAP_NDMF
@@ -46,4 +45,3 @@ namespace VAP.Editor {
     }
 #endif
 }
-#endif

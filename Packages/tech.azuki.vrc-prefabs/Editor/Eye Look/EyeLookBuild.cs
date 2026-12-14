@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -116,7 +115,7 @@ namespace VAP.Editor {
         }
 
         internal static string NameProblem(VAPExpressions expressions, string key, ICollection<OldPrefab> kinds) {
-            var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry != null && nameEntry.key == key);
+            var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry.key == key);
             string name = entry?.name;
             if (string.IsNullOrEmpty(name)) {
                 return null;
@@ -128,7 +127,7 @@ namespace VAP.Editor {
             if (shown.Any(field => field.key != key && field.name == name)) {
                 return $"\"{name}\" is already an Eye Look parameter.";
             }
-            if (expressions.eyeLookNames.Count(nameEntry => nameEntry != null && nameEntry.name == name && shown.Any(field => field.key == nameEntry.key)) > 1) {
+            if (expressions.eyeLookNames.Count(nameEntry => nameEntry.name == name && shown.Any(field => field.key == nameEntry.key)) > 1) {
                 return $"\"{name}\" is listed more than once.";
             }
             return null;
@@ -137,7 +136,7 @@ namespace VAP.Editor {
         internal static Dictionary<string, string> Renames(VAPExpressions expressions, ICollection<OldPrefab> kinds) {
             var names = new Dictionary<string, string>();
             foreach (var field in Shown(kinds)) {
-                var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry != null && nameEntry.key == field.key);
+                var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry.key == field.key);
                 if (entry == null || string.IsNullOrEmpty(entry.name) || entry.name == field.name) {
                     continue;
                 }
@@ -293,7 +292,7 @@ namespace VAP.Editor {
 
             var oldObjects = OldPrefabs(avatarRoot).Select(owner => owner.gameObject).ToList();
             var oldType = VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType);
-            foreach (var gameObject in oldObjects.Distinct().ToList()) {
+            foreach (var gameObject in oldObjects.Distinct()) {
                 Debug.Log(Log + $"Removed the old \"{gameObject.name}\" prefab; VRC Eye Look replaces it.", eyeLook);
                 var oldVrcFuryComponents = oldType == null ? new Component[0] : gameObject.GetComponents(oldType).Where(IsOldVRCFury).ToArray();
                 if (oldVrcFuryComponents.Length > 0) {
@@ -410,7 +409,7 @@ namespace VAP.Editor {
         }
 
         internal static List<VAPEyeLook.ForceBlink> ForceBlinks(VAPEyeLook eyeLook) =>
-            (eyeLook.forceBlinks ?? new List<VAPEyeLook.ForceBlink>()).Where(blink => blink != null && !string.IsNullOrEmpty(blink.parameter) && (blink.useLeft || blink.useRight) && blink.thresholds != null && blink.thresholds.Count > 0).ToList();
+            eyeLook.forceBlinks.Where(blink => !string.IsNullOrEmpty(blink.parameter) && (blink.useLeft || blink.useRight) && blink.thresholds.Count > 0).ToList();
 
         internal static readonly (string muscle, string field)[] Ranges = {
             ("Left Eye In-Out", nameof(VAPEyeLook.leftInOut)),
@@ -421,7 +420,7 @@ namespace VAP.Editor {
 
         internal static (string muscle, float? min, float? max)[] RangeOverrides(VAPEyeLook eyeLook) {
             var values = new[] { eyeLook.leftInOut, eyeLook.leftDownUp, eyeLook.rightInOut, eyeLook.rightDownUp };
-            return Ranges.Select((row, index) => (row.muscle, range: values[index])).Where(row => row.range != null && (row.range.minOverridden || row.range.maxOverridden))
+            return Ranges.Select((row, index) => (row.muscle, range: values[index])).Where(row => row.range.minOverridden || row.range.maxOverridden)
                 .Select(row => (row.muscle, row.range.minOverridden ? Mathf.Clamp(row.range.min, -180f, 0f) : (float?)null, row.range.maxOverridden ? Mathf.Clamp(row.range.max, 0f, 180f) : (float?)null)).ToArray();
         }
 
@@ -509,7 +508,7 @@ namespace VAP.Editor {
         static void PatchFade(GameObject avatarRoot, VAPEyeLook eyeLook, Names names, Action<Object> saveAsset) {
             var targets = new[] { names.verticalFadeLeft, names.verticalFadeRight, names.fadeLeft, names.fadeRight };
             var amounts = new Dictionary<string, float[]>();
-            foreach (var fade in eyeLook.verticalEaseOuts ?? new List<VAPEyeLook.Fade>()) {
+            foreach (var fade in eyeLook.verticalEaseOuts) {
                 if (fade == null || string.IsNullOrEmpty(fade.blendshape) || fade.Left <= 0f && fade.Right <= 0f) {
                     continue;
                 }
@@ -792,7 +791,7 @@ namespace VAP.Editor {
                 if (tree == null || tree.children.Count == 0 || !path.Add(index)) {
                     return LidDelta(0f, left, false);
                 }
-                string label = name + " " + (tree.type == VAPEyeLook.BlinkTreeType.Direct ? "Direct" : tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D ? tree.parameter + " " + tree.parameterY : tree.parameter);
+                string label = name + " " + BlinkTrees.Label(tree);
                 Motion Child(VAPEyeLook.BlinkChild child) => child.tree >= 0 ? BlinkNode(name, child.tree, left, path, leaf) : leaf(child);
                 string Input(string parameter) => string.IsNullOrEmpty(parameter) ? Weight : parameter;
                 Motion result;
@@ -964,4 +963,3 @@ namespace VAP.Editor {
     }
 #endif
 }
-#endif

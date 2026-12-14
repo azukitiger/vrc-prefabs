@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -314,7 +313,7 @@ namespace VAP.Editor {
         [MenuItem("CONTEXT/VAPFullController/Unwrap")]
         static void UnwrapFullController(MenuCommand command) {
             var fullController = (VAPFullController)command.context;
-            bool hasChanges = fullController.defaultOverrides.Count > 0 || fullController.controlOverrides.Exists(controlOverride => controlOverride != null && !controlOverride.IsEmpty);
+            bool hasChanges = fullController.defaultOverrides.Count > 0 || fullController.controlOverrides.Exists(controlOverride => !controlOverride.IsEmpty);
             if (hasChanges && !EditorUtility.DisplayDialog("Unwrap VRCFury Full Controller",
                     "The start values and removed menu items set on this component can't be kept, because they would have to change the menu and parameter files. Unwrap anyway?",
                     "Unwrap", "Cancel")) {
@@ -340,4 +339,3 @@ namespace VAP.Editor {
         }
     }
 }
-#endif
