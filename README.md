@@ -38,7 +38,7 @@ Prefabs and assets that add **advanced animations and interactive systems** to *
 
 A **prefab** is a ready-made object. To add one, drag it from the Project window onto the avatar in the **hierarchy**.
 
-Words used in the tables below:
+Terms:
 - **Animator parameters** are used by the avatar's animations (its animator). **Expression parameters** are the ones VRChat saves and uses in the **Expression Menu**, the round menu opened in game.
 - **Synced** means other players get the value too. ✔ means synced and ✖ means only the local user has it. Synced values use **bits** from the avatar's limited sync space.
 - **Input** parameters are set by the avatar so the prefab can use them. **Output** parameters are set by the prefab, for use in the avatar's own animations.
@@ -328,7 +328,7 @@ These are added from **Add Component** > **VAP** in the **Inspector**. They are 
 > [!IMPORTANT]
 > Requires [NDMF](https://ndmf.nadena.dev) and [VRCFury](https://vrcfury.com) in the project. These are installed automatically.
 
-Components that can only be defined once per avatar will only use the one closest to the avatar root.
+When a component allows only one per avatar, the one closest to the avatar root is used.
 
 ## 🧩 Animation Combiner
 
@@ -418,9 +418,9 @@ Custom factors can be added in the **Frame Time** section, named after the param
 
 ## 🧩 VRC Eye Look
 
-Handles the eye rotations and blinking, from both VRChat's simulated eye tracking and the user's own eye tracking. It also sets up the avatar descriptor's **Eye Look** and **Face Tracking** at build time. It creates 5 behavior parameters.
+Handles the eye rotations and blinking, from both VRChat's simulated eye tracking and the user's own eye tracking. At build time it also sets up the avatar descriptor's **Eye Look** and **Face Tracking**, and creates 5 behavior parameters.
 
-It can also give a pupil dilation per eye in `VAP/Pupil/LeftDilation` and `VAP/Pupil/RightDilation`, from `0` (constricted) through `0.5` (neutral) to `1` (dilated), for the avatar's own animators to read. It is turned on in **Dilation Range**.
+With **Dilation Range** on, the avatar's own animators can read a pupil dilation per eye in `VAP/Pupil/LeftDilation` and `VAP/Pupil/RightDilation`, from `0` (constricted) through `0.5` (neutral) to `1` (dilated).
 
 ### Configuration
 
@@ -455,7 +455,7 @@ Some eye blendshapes look wrong combined with the `EyeLook*` blendshapes. At bui
 
 #### Blink Behavior
 
-**Blink Behavior** shuts the eyelids from parameters for VRC simulated eye tracking, using blend trees. Each **Blink** node has a **Left** and **Right** value. **Edit Blend Tree** opens the graph, where nodes are edited in place and extra options are in the right-click menu. Without a tree, only eyelid tracking and the automatic blink move the eyelids.
+Shuts the eyelids from parameters for VRC simulated eye tracking, using blend trees. Each **Blink** node has a **Left** and **Right** value. **Edit Blend Tree** opens the graph, where nodes are edited in place and extra options are in the right-click menu. Without a tree, only eyelid tracking and the automatic blink move the eyelids.
 
 | Setting | Description |
 |-|-|
@@ -464,7 +464,7 @@ Some eye blendshapes look wrong combined with the `EyeLook*` blendshapes. At bui
 | Threshold or Position | Typed on each row of a **1D** or **2D Cartesian** node |
 | Blink | **Left** and **Right**, from `-1` to `1`. `0` is open, `1` is shut and below `0` opens wider. The link button keeps both the same, on by default |
 
-**Ease** entries (pink) hold their own tree, eased against **Entry** like the **Ease** entries in **Pupil Behavior**. Positive values fade out near fully shut and negative values near normally open, so the eyelid never passes either. The ranges come from the tree's lowest and highest values for each eye. Each **Ease** entry eases against **Entry** only.
+**Ease** entries (pink) hold their own tree, eased against **Entry** like the **Ease** entries in **Pupil Behavior**. Positive values fade out near fully shut and negative values near normally open. The ranges come from the tree's lowest and highest values for each eye. Each **Ease** entry eases against **Entry** only.
 
 **Direct** entries (yellow) hold their own tree. Their values are added straight on top after **Entry** and every **Ease** entry.
 
@@ -496,12 +496,12 @@ Blendshapes that close the eyes. At build time, every animation that moves one o
 
 #### Pupil Behavior
 
-**Pupil Behavior** moves the pupils from parameters with the same graph as **Blink Behavior**, edited in the **Pupil Behavior** window. It has only **Ease** and **Direct** entries, no **Entry**. Each **Dilation** node has a **Left** and **Right** value, from `-1` (constricts) to `1` (dilates), linked by default. Parameters should already be smoothed.
+Moves the pupils from parameters with the same graph as **Blink Behavior**, edited in the **Pupil Behavior** window. It has only **Ease** and **Direct** entries, no **Entry**. Each **Dilation** node has a **Left** and **Right** value, from `-1` (constricts) to `1` (dilates), linked by default. Parameters should already be smoothed.
 
 | Entry | Description |
 |-|-|
-| Ease (pink) | Fades out within its own largest value of fully constricted or fully dilated, so it glides to the edge. For example, a `-0.25` value takes `0.5` to `0.25` and `0.25` to `0`. Halfway along its parameter it takes `0.125` from `0.5` but only `0.0625` from `0.125`. The ranges come from the tree's lowest and highest values for each eye |
-| Direct (yellow) | Added straight on top after every **Ease** entry and **Blink Dilation**, kept within **Dilation Range** |
+| Ease (pink) | Fades out within its own largest value of fully constricted or fully dilated. For example, a `-0.25` value takes `0.5` to `0.25` and `0.25` to `0`. Halfway along its parameter it takes `0.125` from `0.5` but only `0.0625` from `0.125`. The ranges come from the tree's lowest and highest values for each eye |
+| Direct (yellow) | Added on top after every **Ease** entry and **Blink Dilation**, kept within **Dilation Range** |
 
 Old lists convert on their own. **Eased Additive** entries become **Ease** entries and **Linear Additive** entries become **Direct** entries, each with a **1D** tree on its parameter. One-eye entries leave the other eye at `0`. **Linear Additive** amounts now add after easing instead of before. The first edit saves the trees.
 
