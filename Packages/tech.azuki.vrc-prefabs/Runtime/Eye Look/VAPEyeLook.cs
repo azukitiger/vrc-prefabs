@@ -121,6 +121,73 @@ namespace VAP {
         [NotKeyable]
         public List<ForceBlink> forceBlinks = new List<ForceBlink>();
 
+        public enum BlinkTreeType {
+            Simple1D,
+            Cartesian2D,
+            Direct,
+        }
+
+        [Serializable]
+        public class BlinkChild {
+            [NotKeyable]
+            public float threshold;
+
+            [NotKeyable]
+            public Vector2 position;
+
+            [NotKeyable]
+            public string weight = "";
+
+            [NotKeyable]
+            [Range(-1f, 1f)]
+            public float blink;
+
+            [NotKeyable]
+            [Range(-1f, 1f)]
+            public float blinkRight;
+
+            [NotKeyable]
+            public bool unlinked;
+
+            [NotKeyable]
+            public int tree = -1;
+        }
+
+        [Serializable]
+        public class BlinkTree {
+            [NotKeyable]
+            public string name = "";
+
+            [NotKeyable]
+            public BlinkTreeType type = BlinkTreeType.Simple1D;
+
+            [NotKeyable]
+            public string parameter = "";
+
+            [NotKeyable]
+            public string parameterY = "";
+
+            [NotKeyable]
+            public List<BlinkChild> children = new List<BlinkChild>();
+        }
+
+        [NotKeyable]
+        public List<BlinkTree> blinkTrees = new List<BlinkTree>();
+
+        [NotKeyable]
+        [FormerlySerializedAs("blinkLeft")]
+        public int blinkTree = -1;
+
+        [NotKeyable]
+        [HideInInspector]
+        public int blinkRight = -1;
+
+        [NotKeyable]
+        public List<int> blinkEases = new List<int>();
+
+        [NotKeyable]
+        public List<int> blinkDirects = new List<int>();
+
         [NotKeyable] public string lookUpLeft = "";
         [NotKeyable] public string lookDownLeft = "";
         [NotKeyable] public string lookInLeft = "";
@@ -226,6 +293,15 @@ namespace VAP {
 
         [NotKeyable]
         public List<PupilBehavior> pupilBehaviors = new List<PupilBehavior>();
+
+        [NotKeyable]
+        public List<BlinkTree> pupilTrees = new List<BlinkTree>();
+
+        [NotKeyable]
+        public List<int> pupilEases = new List<int>();
+
+        [NotKeyable]
+        public List<int> pupilDirects = new List<int>();
 
         [Serializable]
         public class DilationRange {

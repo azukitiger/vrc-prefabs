@@ -50,6 +50,8 @@ namespace VAP.Editor {
         internal const string Weight = ControllerCopy.DirectWeight;
         const string BlinkDouble = "Driver/BlinkDouble";
         const string BlinkWeight = "Proxy/BlinkWeight";
+        const string BlinkTotalLeft = "VAP/EyeLook/BlinkTotalLeft";
+        const string BlinkTotalRight = "VAP/EyeLook/BlinkTotalRight";
         const string SingleFramePath = "Packages/tech.azuki.vrc-prefabs/Assets/Common/Single Frame.anim";
 
         static readonly Dictionary<string, OldPrefab> OldControllers = new Dictionary<string, OldPrefab> {
@@ -363,8 +365,8 @@ namespace VAP.Editor {
             };
 
             var made = new List<Object>();
-            var forceBlinks = oldKinds.Contains(OldPrefab.BetterBlink) ? new List<VAPEyeLook.ForceBlink>() : ForceBlinks(eyeLook);
-            var builder = new Builder(names, meshes, made, shapeNames, forceBlinks);
+            var blinks = oldKinds.Contains(OldPrefab.BetterBlink) ? BlinkTrees.Empty : BlinkTrees.Of(eyeLook);
+            var builder = new Builder(names, meshes, made, shapeNames, blinks);
             if (limits.Length > 0) {
                 ApplyLimits(avatarRoot, limits, saveAsset, eyeLook);
             }
@@ -375,7 +377,7 @@ namespace VAP.Editor {
             }
 
             var globals = new List<string> { Weight, names.rawLeftX, names.rawRightX, names.rawY, names.rawLidLeft, names.rawLidRight, names.tracking, names.sensitivity, names.derp, names.blink, names.shutLidLeft, names.shutLidRight, names.fadeLeft, names.fadeRight, names.verticalFadeLeft, names.verticalFadeRight, names.outputLeftX, names.outputLeftY, names.outputRightX, names.outputRightY, names.outputLidLeft, names.outputLidRight };
-            globals.AddRange(forceBlinks.Select(blink => blink.parameter));
+            globals.AddRange(blinks.Parameters());
             if (names.blinkLeft != null) {
                 globals.Add(names.blinkLeft);
                 globals.Add(names.blinkRight);
@@ -548,10 +550,10 @@ namespace VAP.Editor {
             readonly List<Object> made;
             readonly Motion none;
             readonly Dictionary<string, string> shapeNames;
-            readonly List<VAPEyeLook.ForceBlink> forceBlinks;
+            readonly BlinkTrees blinks;
 
-            internal Builder(Names names, List<(string path, Mesh mesh)> meshes, List<Object> made, Dictionary<string, string> shapeNames, List<VAPEyeLook.ForceBlink> forceBlinks = null) {
-                this.forceBlinks = forceBlinks ?? new List<VAPEyeLook.ForceBlink>();
+            internal Builder(Names names, List<(string path, Mesh mesh)> meshes, List<Object> made, Dictionary<string, string> shapeNames, BlinkTrees blinks = null) {
+                this.blinks = blinks ?? BlinkTrees.Empty;
                 this.names = names;
                 this.meshes = meshes;
                 this.shapeNames = shapeNames ?? new Dictionary<string, string>();
@@ -729,19 +731,6 @@ namespace VAP.Editor {
 
             static float Inverted(float lid) => Mathf.Clamp01(1f - lid / Open);
 
-            List<(List<VAPEyeLook.ForceBlink> entries, string proxy)> BlinkGroups(bool left) {
-                var groups = new List<List<VAPEyeLook.ForceBlink>>();
-                foreach (var blink in forceBlinks.Where(entry => left ? entry.useLeft : entry.useRight)) {
-                    if (blink.mode == VAPEyeLook.ForceBlinkMode.Additive && groups.Count > 0) {
-                        groups[groups.Count - 1].Add(blink);
-                    } else {
-                        groups.Add(new List<VAPEyeLook.ForceBlink> { blink });
-                    }
-                }
-                string sideName = left ? "Left" : "Right";
-                return groups.Select((list, index) => (list, list.Count > 1 && index < groups.Count - 1 ? "VAP/EyeLook/ForceBlink" + sideName + index : null)).ToList();
-            }
-
             AnimationClip BlinkAmount(float amount, bool left) {
                 float lid = Mathf.Lerp(Open, Closed, amount);
                 var values = new List<(string, float)> { (left ? names.outputLidLeft : names.outputLidRight, lid) };
@@ -749,49 +738,81 @@ namespace VAP.Editor {
                 if (blink != null) {
                     values.Add((blink, Inverted(lid)));
                 }
+                if (blinks.Eased) {
+                    values.Add((left ? BlinkTotalLeft : BlinkTotalRight, amount));
+                }
                 return Aap(values.ToArray());
             }
 
-            AnimationClip LidDelta(float amount, bool left) {
+            AnimationClip LidDelta(float amount, bool left, bool total = true) {
                 float dilation = (Closed - Open) * amount;
                 var values = new List<(string, float)> { (left ? names.outputLidLeft : names.outputLidRight, dilation) };
                 string blink = left ? names.blinkLeft : names.blinkRight;
                 if (blink != null) {
                     values.Add((blink, -dilation / Open));
                 }
+                if (total && blinks.Eased) {
+                    values.Add((left ? BlinkTotalLeft : BlinkTotalRight, amount));
+                }
                 return Aap(values.ToArray());
             }
 
-            Motion EntryTree(string name, VAPEyeLook.ForceBlink entry, Func<float, Motion> blink) =>
-                Line(name + " " + entry.parameter, entry.parameter, entry.thresholds.OrderBy(threshold => threshold.value).Select(threshold => (threshold.value, blink(Mathf.Clamp01(threshold.blink)))).ToArray());
+            Motion EaseLeaf(string name, float amount, bool left, (float shut, float open) range) {
+                if (amount == 0f) {
+                    return LidDelta(0f, left, false);
+                }
+                float reach = amount > 0f ? range.shut : range.open;
+                var knots = PupilDilationBuild.Knots(amount, reach);
+                return Line(name + " Ease " + amount, left ? BlinkTotalLeft : BlinkTotalRight, knots.Select(knot => (knot, (Motion)LidDelta(PupilDilationBuild.Settled(knot, amount, reach) - knot, left, false))).ToArray());
+            }
 
-            Motion ForceBlinkTree(string name, string input, bool left) {
-                var groups = BlinkGroups(left);
-                if (groups.Count == 0) {
-                    return Line(name, input, (0f, BlinkAmount(0f, left)), (1f, BlinkAmount(1f, left)));
+            Motion BlinkSide(string name, string input, bool left, int root) {
+                Motion main = blinks.Tree(root) == null
+                    ? Line(name, input, (0f, BlinkAmount(0f, left)), (1f, BlinkAmount(1f, left)))
+                    : Direct(name, BlinkAmount(0f, left), BlinkNode(name, root, left, new HashSet<int>(), child => LidDelta(Mathf.Clamp(BlinkTrees.Value(child, left), -1f, 1f), left)));
+                var eases = blinks.Eases.Where(ease => blinks.Tree(ease) != null).ToList();
+                var directs = blinks.Directs.Where(direct => blinks.Tree(direct) != null).ToList();
+                if (eases.Count == 0 && directs.Count == 0) {
+                    return main;
                 }
-                Motion next = BlinkAmount(0f, left);
-                for (int groupIndex = groups.Count - 1; groupIndex >= 0; groupIndex--) {
-                    var (group, proxy) = groups[groupIndex];
-                    var off = next;
-                    var head = EntryTree(name, group[0], blinkAmount => blinkAmount <= 0f ? off : BlinkAmount(blinkAmount, left));
-                    if (group.Count == 1) {
-                        next = head;
-                    } else if (proxy == null) {
-                        next = Direct(name + " " + group[0].parameter + " Additive",
-                            new[] { head }.Concat(group.Skip(1).Select(blink => EntryTree(name, blink, blinkAmount => blinkAmount <= 0f ? null : LidDelta(blinkAmount, left)))).ToArray());
-                    } else {
-                        var sum = Direct(name + " " + group[0].parameter + " Sum", group.Select(blink => EntryTree(name, blink, blinkAmount => Aap((proxy, blinkAmount)))).ToArray());
-                        next = Direct(name + " " + group[0].parameter + " Additive", sum,
-                            Line(name + " " + group[0].parameter + " Capped", proxy, (0f, off), (1f, BlinkAmount(1f, left))));
-                    }
+                var motions = new List<Motion> { main };
+                for (int index = 0; index < eases.Count; index++) {
+                    var range = blinks.Range(eases[index], left);
+                    string label = name + " Ease " + (index + 1);
+                    motions.Add(BlinkNode(label, eases[index], left, new HashSet<int>(), child => EaseLeaf(label, Mathf.Clamp(BlinkTrees.Value(child, left), -1f, 1f), left, range)));
                 }
-                return next;
+                for (int index = 0; index < directs.Count; index++) {
+                    motions.Add(BlinkNode(name + " Direct " + (index + 1), directs[index], left, new HashSet<int>(), child => LidDelta(Mathf.Clamp(BlinkTrees.Value(child, left), -1f, 1f), left, false)));
+                }
+                return Direct(name + " Eased", motions.ToArray());
+            }
+
+            Motion BlinkNode(string name, int index, bool left, HashSet<int> path, Func<VAPEyeLook.BlinkChild, Motion> leaf) {
+                var tree = blinks.Tree(index);
+                if (tree == null || tree.children.Count == 0 || !path.Add(index)) {
+                    return LidDelta(0f, left, false);
+                }
+                string label = name + " " + (tree.type == VAPEyeLook.BlinkTreeType.Direct ? "Direct" : tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D ? tree.parameter + " " + tree.parameterY : tree.parameter);
+                Motion Child(VAPEyeLook.BlinkChild child) => child.tree >= 0 ? BlinkNode(name, child.tree, left, path, leaf) : leaf(child);
+                string Input(string parameter) => string.IsNullOrEmpty(parameter) ? Weight : parameter;
+                Motion result;
+                if (tree.type == VAPEyeLook.BlinkTreeType.Direct) {
+                    var direct = Tree(label, BlendTreeType.Direct, null);
+                    Motion Weighted(VAPEyeLook.BlinkChild child) => string.IsNullOrEmpty(child.weight) ? Child(child) : Line(label + " " + child.weight, child.weight, (0f, LidDelta(0f, left, false)), (1f, Child(child) ?? none));
+                    direct.children = tree.children.Select(child => new ChildMotion { motion = Weighted(child) ?? none, timeScale = 1f, directBlendParameter = Weight }).ToArray();
+                    result = direct;
+                } else if (tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D) {
+                    result = Plane(label, Input(tree.parameter), Input(tree.parameterY), tree.children.Select(child => (child.position.x, child.position.y, Child(child))).ToArray());
+                } else {
+                    result = Line(label, Input(tree.parameter), tree.children.OrderBy(child => child.threshold).Select(child => (child.threshold, Child(child))).ToArray());
+                }
+                path.Remove(index);
+                return result;
             }
 
             AnimatorControllerLayer BlinkLayer() {
                 var machine = Machine("VAP Eye Look Blink");
-                BlendTree Control() => Direct("Blink Control", ForceBlinkTree("Left Blink", names.shutLidLeft, true), ForceBlinkTree("Right Blink", names.shutLidRight, false));
+                BlendTree Control() => Direct("Blink Control", BlinkSide("Left Blink", names.shutLidLeft, true, blinks.Root), BlinkSide("Right Blink", names.shutLidRight, false, blinks.Root));
                 var curve = Made(new AnimationClip { name = "Blink Curve" });
                 AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkWeight),
                     new AnimationCurve(new Keyframe(0f, 0f, 30f, 30f), new Keyframe(0.1f, 1f, 0f, -30f), new Keyframe(0.2f, 0f, 0f, 0f)));
@@ -892,8 +913,11 @@ namespace VAP.Editor {
                     });
                 }
                 if (fx) {
-                    list.AddRange(forceBlinks.Select(blink => F(blink.parameter)));
-                    list.AddRange(new[] { true, false }.SelectMany(BlinkGroups).Where(group => group.proxy != null).Select(group => F(group.proxy)));
+                    list.AddRange(blinks.Parameters().Select(parameter => F(parameter)));
+                }
+                if (fx && blinks.Eased) {
+                    list.Add(F(BlinkTotalLeft));
+                    list.Add(F(BlinkTotalRight));
                 }
                 if (fx && names.blinkLeft != null) {
                     list.Add(F(names.blinkLeft));
