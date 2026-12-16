@@ -47,9 +47,8 @@ namespace VAP.Editor {
                     Visit(child.tree);
                 }
             }
-            Visit(data.Root);
-            foreach (int ease in data.Eases.Concat(data.Directs)) {
-                Visit(ease);
+            foreach (int root in data.AllRoots) {
+                Visit(root);
             }
             return seen.Count;
         }
@@ -66,7 +65,7 @@ namespace VAP.Editor {
                 return;
             }
             var data = kind.Of(eyeLook);
-            note.text = data.Legacy ? "Converted from the old " + kind.Title + " list. The first edit in the editor saves it as blend trees." : "";
+            note.text = data.Legacy ? "Converted from an older " + kind.Title + " format. The first edit in the editor saves it in the new one." : "";
             VAPUI.SetVisible(note, data.Legacy);
             graph.Show(BlinkTreeWindow.Boxes(kind, eyeLook, data));
             graph.Frame();

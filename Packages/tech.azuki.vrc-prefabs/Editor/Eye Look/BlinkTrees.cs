@@ -5,50 +5,64 @@ using UnityEngine;
 namespace VAP.Editor {
     internal class BlinkTrees {
         internal readonly List<VAPEyeLook.BlinkTree> Trees;
-        internal readonly int Root;
         internal readonly bool Legacy;
+        internal int Root = -1;
+        internal int RightRoot = -1;
         internal List<int> Eases = new List<int>();
+        internal List<int> RightEases = new List<int>();
         internal List<int> Directs = new List<int>();
+        internal List<int> RightDirects = new List<int>();
         internal const int DirectSide = 1000;
+        internal const int RightSide = 10000;
 
-        BlinkTrees(List<VAPEyeLook.BlinkTree> trees, int root, bool legacy) {
+        BlinkTrees(List<VAPEyeLook.BlinkTree> trees, bool legacy) {
             Trees = trees;
-            Root = root;
             Legacy = legacy;
         }
 
-        internal bool Eased => Eases.Any(ease => Tree(ease) != null);
+        internal static int Slot(int side) => side % RightSide;
+
+        internal static bool IsRight(int side) => side >= RightSide;
+
+        internal int EntryOf(bool left) => left ? Root : RightRoot;
+
+        internal List<int> EasesOf(bool left) => left ? Eases : RightEases;
+
+        internal List<int> DirectsOf(bool left) => left ? Directs : RightDirects;
+
+        internal bool EasedOn(bool left) => EasesOf(left).Any(ease => Tree(ease) != null);
+
+        internal IEnumerable<int> AllRoots => new[] { Root }.Concat(Eases).Concat(Directs).Concat(new[] { RightRoot }).Concat(RightEases).Concat(RightDirects);
 
         internal int RootOf(int side) {
-            if (side == 0) {
-                return Root;
+            bool left = !IsRight(side);
+            int slot = Slot(side);
+            if (slot == 0) {
+                return EntryOf(left);
             }
-            var (list, index) = side >= DirectSide ? (Directs, side - DirectSide) : (Eases, side - 1);
+            var (list, index) = slot >= DirectSide ? (DirectsOf(left), slot - DirectSide) : (EasesOf(left), slot - 1);
             return index < list.Count ? list[index] : -1;
         }
 
-        internal static bool UsesLegacy(VAPEyeLook eyeLook) {
-            var trees = eyeLook.blinkTrees;
-            if (trees.Count == 0) {
-                return EyeLookBuild.ForceBlinks(eyeLook).Count > 0;
-            }
-            return Valid(trees, eyeLook.blinkRight) >= 0 && eyeLook.blinkRight != eyeLook.blinkTree;
-        }
+        internal static bool UsesLegacy(VAPEyeLook eyeLook) => eyeLook.blinkTrees.Count == 0 && EyeLookBuild.ForceBlinks(eyeLook).Count > 0;
 
         internal static BlinkTrees Of(VAPEyeLook eyeLook) {
             var trees = eyeLook.blinkTrees;
-            var eases = eyeLook.blinkEases;
-            var directs = eyeLook.blinkDirects;
             if (!UsesLegacy(eyeLook)) {
-                return new BlinkTrees(trees, Valid(trees, eyeLook.blinkTree), false) { Eases = eases.Select(ease => Valid(trees, ease)).ToList(), Directs = directs.Select(direct => Valid(trees, direct)).ToList() };
+                return new BlinkTrees(trees, false) {
+                    Root = Valid(trees, eyeLook.blinkEntryLeft),
+                    RightRoot = Valid(trees, eyeLook.blinkEntryRight),
+                    Eases = eyeLook.blinkEasesLeft.Select(ease => Valid(trees, ease)).ToList(),
+                    RightEases = eyeLook.blinkEasesRight.Select(ease => Valid(trees, ease)).ToList(),
+                    Directs = eyeLook.blinkDirectsLeft.Select(direct => Valid(trees, direct)).ToList(),
+                    RightDirects = eyeLook.blinkDirectsRight.Select(direct => Valid(trees, direct)).ToList(),
+                };
             }
-            if (trees.Count == 0) {
-                return Convert(EyeLookBuild.ForceBlinks(eyeLook));
-            }
-            var merged = Merge(trees, Valid(trees, eyeLook.blinkTree), Valid(trees, eyeLook.blinkRight));
-            merged.Eases = eases.Select(ease => Valid(trees, ease) >= 0 ? Copy(trees, ease, merged.Trees, 0, new HashSet<int>()) : -1).ToList();
-            merged.Directs = directs.Select(direct => Valid(trees, direct) >= 0 ? Copy(trees, direct, merged.Trees, 0, new HashSet<int>()) : -1).ToList();
-            return merged;
+            var forceBlinks = EyeLookBuild.ForceBlinks(eyeLook);
+            var result = new BlinkTrees(new List<VAPEyeLook.BlinkTree>(), true);
+            result.Root = ConvertSide(result.Trees, forceBlinks.Where(blink => blink.useLeft).ToList());
+            result.RightRoot = ConvertSide(result.Trees, forceBlinks.Where(blink => blink.useRight).ToList());
+            return result;
         }
 
         internal static bool UsesPupilLegacy(VAPEyeLook eyeLook) => eyeLook.pupilTrees.Count == 0 && PupilDilationBuild.Behaviors(eyeLook).Any();
@@ -56,32 +70,37 @@ namespace VAP.Editor {
         internal static BlinkTrees OfPupil(VAPEyeLook eyeLook) {
             var trees = eyeLook.pupilTrees;
             if (!UsesPupilLegacy(eyeLook)) {
-                return new BlinkTrees(trees, -1, false) {
-                    Eases = eyeLook.pupilEases.Select(ease => Valid(trees, ease)).ToList(),
-                    Directs = eyeLook.pupilDirects.Select(direct => Valid(trees, direct)).ToList(),
+                return new BlinkTrees(trees, false) {
+                    Root = Valid(trees, eyeLook.pupilEntryLeft),
+                    RightRoot = Valid(trees, eyeLook.pupilEntryRight),
+                    Eases = eyeLook.pupilEasesLeft.Select(ease => Valid(trees, ease)).ToList(),
+                    RightEases = eyeLook.pupilEasesRight.Select(ease => Valid(trees, ease)).ToList(),
+                    Directs = eyeLook.pupilDirectsLeft.Select(direct => Valid(trees, direct)).ToList(),
+                    RightDirects = eyeLook.pupilDirectsRight.Select(direct => Valid(trees, direct)).ToList(),
                 };
             }
-            var result = new BlinkTrees(new List<VAPEyeLook.BlinkTree>(), -1, true);
-            foreach (var behavior in PupilDilationBuild.Behaviors(eyeLook)) {
-                var tree = new VAPEyeLook.BlinkTree { parameter = behavior.parameter };
-                foreach (var threshold in behavior.thresholds.GroupBy(threshold => threshold.value).Select(group => group.First()).OrderBy(threshold => threshold.value)) {
-                    var child = new VAPEyeLook.BlinkChild { threshold = threshold.value };
-                    float amount = Mathf.Clamp(threshold.dilation, -1f, 1f);
-                    SetValue(child, behavior.useLeft ? amount : 0f, behavior.useRight ? amount : 0f);
-                    tree.children.Add(child);
+            var result = new BlinkTrees(new List<VAPEyeLook.BlinkTree>(), true);
+            foreach (bool left in new[] { true, false }) {
+                foreach (var behavior in PupilDilationBuild.Behaviors(eyeLook)) {
+                    bool used = left ? behavior.useLeft : behavior.useRight;
+                    var tree = new VAPEyeLook.BlinkTree { parameter = behavior.parameter };
+                    foreach (var threshold in behavior.thresholds.GroupBy(threshold => threshold.value).Select(group => group.First()).OrderBy(threshold => threshold.value)) {
+                        tree.children.Add(new VAPEyeLook.BlinkChild { threshold = threshold.value, blink = used ? Mathf.Clamp(threshold.dilation, -1f, 1f) : 0f });
+                    }
+                    int index = Add(result.Trees, tree);
+                    bool eased = behavior.mode == VAPEyeLook.PupilBehaviorMode.EasedAdditive;
+                    (eased ? result.EasesOf(left) : result.DirectsOf(left)).Add(index);
                 }
-                int index = Add(result.Trees, tree);
-                (behavior.mode == VAPEyeLook.PupilBehaviorMode.EasedAdditive ? result.Eases : result.Directs).Add(index);
             }
             return result;
         }
 
-        internal bool Uses(int root, bool left) {
-            var (shut, open) = Range(root, left);
+        internal bool Uses(int root) {
+            var (shut, open) = Range(root);
             return shut > 0f || open > 0f;
         }
 
-        internal (float shut, float open) Range(int root, bool left) {
+        internal (float shut, float open) Range(int root) {
             float shut = 0f, open = 0f;
             var seen = new HashSet<int>();
             void Visit(int index) {
@@ -93,7 +112,7 @@ namespace VAP.Editor {
                     if (child.tree >= 0) {
                         Visit(child.tree);
                     } else {
-                        float value = Mathf.Clamp(Value(child, left), -1f, 1f);
+                        float value = Mathf.Clamp(child.blink, -1f, 1f);
                         shut = Mathf.Max(shut, value);
                         open = Mathf.Max(open, -value);
                     }
@@ -103,7 +122,7 @@ namespace VAP.Editor {
             return (shut, open);
         }
 
-        internal static BlinkTrees Empty => new BlinkTrees(new List<VAPEyeLook.BlinkTree>(), -1, false);
+        internal static BlinkTrees Empty => new BlinkTrees(new List<VAPEyeLook.BlinkTree>(), false);
 
         static int Valid(List<VAPEyeLook.BlinkTree> trees, int index) => index >= 0 && index < trees.Count ? index : -1;
 
@@ -114,116 +133,6 @@ namespace VAP.Editor {
             VAPEyeLook.BlinkTreeType.Cartesian2D => tree.parameter + " " + tree.parameterY,
             _ => tree.parameter,
         };
-
-        internal static float Value(VAPEyeLook.BlinkChild child, bool left) => left || !child.unlinked ? child.blink : child.blinkRight;
-
-        internal static void SetValue(VAPEyeLook.BlinkChild child, float left, float right) {
-            child.blink = left;
-            child.blinkRight = right;
-            child.unlinked = !Mathf.Approximately(left, right);
-        }
-
-        internal static BlinkTrees Convert(List<VAPEyeLook.ForceBlink> forceBlinks) {
-            var trees = new List<VAPEyeLook.BlinkTree>();
-            if (forceBlinks.All(blink => blink.useLeft && blink.useRight)) {
-                return new BlinkTrees(trees, ConvertSide(trees, forceBlinks), true);
-            }
-            var source = new List<VAPEyeLook.BlinkTree>();
-            int left = ConvertSide(source, forceBlinks.Where(blink => blink.useLeft).ToList());
-            int right = ConvertSide(source, forceBlinks.Where(blink => blink.useRight).ToList());
-            return Merge(source, left, right);
-        }
-
-        static BlinkTrees Merge(List<VAPEyeLook.BlinkTree> source, int left, int right) {
-            var trees = new List<VAPEyeLook.BlinkTree>();
-            int root;
-            if (left >= 0 && right >= 0 && Same(source, left, right, new HashSet<int>())) {
-                root = Combine(source, left, right, trees);
-            } else if (left >= 0 && right >= 0) {
-                var both = new VAPEyeLook.BlinkTree { type = VAPEyeLook.BlinkTreeType.Direct };
-                both.children.Add(new VAPEyeLook.BlinkChild { tree = Copy(source, left, trees, 1, new HashSet<int>()) });
-                both.children.Add(new VAPEyeLook.BlinkChild { tree = Copy(source, right, trees, 2, new HashSet<int>()) });
-                root = Add(trees, both);
-            } else if (left >= 0) {
-                root = Copy(source, left, trees, 1, new HashSet<int>());
-            } else {
-                root = Copy(source, right, trees, 2, new HashSet<int>());
-            }
-            return new BlinkTrees(trees, root, true);
-        }
-
-        static bool Same(List<VAPEyeLook.BlinkTree> source, int left, int right, HashSet<int> path) {
-            if (left == right) {
-                return true;
-            }
-            if (Valid(source, left) < 0 || Valid(source, right) < 0) {
-                return false;
-            }
-            var leftTree = source[left];
-            var rightTree = source[right];
-            if (leftTree.type != rightTree.type || leftTree.parameter != rightTree.parameter || (leftTree.type == VAPEyeLook.BlinkTreeType.Cartesian2D && leftTree.parameterY != rightTree.parameterY) || leftTree.children.Count != rightTree.children.Count || !path.Add(left)) {
-                return false;
-            }
-            for (int index = 0; index < leftTree.children.Count; index++) {
-                var leftChild = leftTree.children[index];
-                var rightChild = rightTree.children[index];
-                bool place = leftTree.type switch {
-                    VAPEyeLook.BlinkTreeType.Simple1D => leftChild.threshold == rightChild.threshold,
-                    VAPEyeLook.BlinkTreeType.Cartesian2D => leftChild.position == rightChild.position,
-                    _ => true,
-                };
-                if (!place || leftChild.weight != rightChild.weight || (leftChild.tree >= 0) != (rightChild.tree >= 0) || (leftChild.tree >= 0 && !Same(source, leftChild.tree, rightChild.tree, path))) {
-                    path.Remove(left);
-                    return false;
-                }
-            }
-            path.Remove(left);
-            return true;
-        }
-
-        static VAPEyeLook.BlinkTree Shell(VAPEyeLook.BlinkTree tree) => new VAPEyeLook.BlinkTree { type = tree.type, parameter = tree.parameter, parameterY = tree.parameterY };
-
-        static VAPEyeLook.BlinkChild Place(VAPEyeLook.BlinkChild child) => new VAPEyeLook.BlinkChild { threshold = child.threshold, position = child.position, weight = child.weight };
-
-        static int Combine(List<VAPEyeLook.BlinkTree> source, int left, int right, List<VAPEyeLook.BlinkTree> trees) {
-            var leftTree = source[left];
-            var rightTree = source[right];
-            var result = Shell(leftTree);
-            int index = Add(trees, result);
-            for (int child = 0; child < leftTree.children.Count; child++) {
-                var leftChild = leftTree.children[child];
-                var rightChild = rightTree.children[child];
-                var copy = Place(leftChild);
-                if (leftChild.tree >= 0) {
-                    copy.tree = leftChild.tree == rightChild.tree ? Copy(source, leftChild.tree, trees, 0, new HashSet<int>()) : Combine(source, leftChild.tree, rightChild.tree, trees);
-                } else {
-                    SetValue(copy, Value(leftChild, true), Value(rightChild, false));
-                }
-                result.children.Add(copy);
-            }
-            return index;
-        }
-
-        static int Copy(List<VAPEyeLook.BlinkTree> source, int index, List<VAPEyeLook.BlinkTree> trees, int eye, HashSet<int> path) {
-            if (Valid(source, index) < 0 || !path.Add(index)) {
-                return -1;
-            }
-            var tree = source[index];
-            var result = Shell(tree);
-            int added = Add(trees, result);
-            foreach (var child in tree.children) {
-                var copy = Place(child);
-                if (child.tree >= 0) {
-                    copy.tree = Copy(source, child.tree, trees, eye, path);
-                } else {
-                    float left = Value(child, true), right = Value(child, false);
-                    SetValue(copy, eye == 2 ? 0f : left, eye == 1 ? 0f : right);
-                }
-                result.children.Add(copy);
-            }
-            path.Remove(index);
-            return added;
-        }
 
         static int ConvertSide(List<VAPEyeLook.BlinkTree> trees, List<VAPEyeLook.ForceBlink> entries) {
             var groups = new List<List<VAPEyeLook.ForceBlink>>();
@@ -276,9 +185,7 @@ namespace VAP.Editor {
                 if (tree == null || !seen.Add(index)) {
                     return;
                 }
-                if (tree.type == VAPEyeLook.BlinkTreeType.Direct) {
-                    result.AddRange(tree.children.Select(child => child.weight));
-                } else {
+                if (tree.type != VAPEyeLook.BlinkTreeType.Direct) {
                     result.Add(tree.parameter);
                     if (tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D) {
                         result.Add(tree.parameterY);
@@ -288,9 +195,8 @@ namespace VAP.Editor {
                     Visit(child.tree);
                 }
             }
-            Visit(Root);
-            foreach (int ease in Eases.Concat(Directs)) {
-                Visit(ease);
+            foreach (int root in AllRoots) {
+                Visit(root);
             }
             return result.Where(name => !string.IsNullOrEmpty(name)).Distinct();
         }

@@ -156,6 +156,7 @@ namespace VAP.Editor {
             Add(content);
             RegisterCallback<WheelEvent>(OnWheel);
             RegisterCallback<PointerDownEvent>(OnPointerDown);
+            RegisterCallback<PointerDownEvent>(SelectFromField, TrickleDown.TrickleDown);
             RegisterCallback<PointerMoveEvent>(OnPointerMove);
             RegisterCallback<PointerUpEvent>(OnPointerUp);
             RegisterCallback<KeyDownEvent>(OnKeyDown);
@@ -419,6 +420,17 @@ namespace VAP.Editor {
                 }
             }
             return false;
+        }
+
+        void SelectFromField(PointerDownEvent pointerEvent) {
+            if (ReadOnly || !InField(pointerEvent.target)) {
+                return;
+            }
+            var owner = BoxAt((Vector2)pointerEvent.localPosition);
+            if (owner != null && owner.Key != selected) {
+                Select(owner.Key);
+                Picked?.Invoke(owner.Key);
+            }
         }
 
         void OnPointerDown(PointerDownEvent pointerEvent) {

@@ -737,7 +737,7 @@ namespace VAP.Editor {
                 if (blink != null) {
                     values.Add((blink, Inverted(lid)));
                 }
-                if (blinks.Eased) {
+                if (blinks.EasedOn(left)) {
                     values.Add((left ? BlinkTotalLeft : BlinkTotalRight, amount));
                 }
                 return Aap(values.ToArray());
@@ -750,7 +750,7 @@ namespace VAP.Editor {
                 if (blink != null) {
                     values.Add((blink, -dilation / Open));
                 }
-                if (total && blinks.Eased) {
+                if (total && blinks.EasedOn(left)) {
                     values.Add((left ? BlinkTotalLeft : BlinkTotalRight, amount));
                 }
                 return Aap(values.ToArray());
@@ -765,23 +765,24 @@ namespace VAP.Editor {
                 return Line(name + " Ease " + amount, left ? BlinkTotalLeft : BlinkTotalRight, knots.Select(knot => (knot, (Motion)LidDelta(PupilDilationBuild.Settled(knot, amount, reach) - knot, left, false))).ToArray());
             }
 
-            Motion BlinkSide(string name, string input, bool left, int root) {
+            Motion BlinkSide(string name, string input, bool left) {
+                int root = blinks.EntryOf(left);
                 Motion main = blinks.Tree(root) == null
                     ? Line(name, input, (0f, BlinkAmount(0f, left)), (1f, BlinkAmount(1f, left)))
-                    : Direct(name, BlinkAmount(0f, left), BlinkNode(name, root, left, new HashSet<int>(), child => LidDelta(Mathf.Clamp(BlinkTrees.Value(child, left), -1f, 1f), left)));
-                var eases = blinks.Eases.Where(ease => blinks.Tree(ease) != null).ToList();
-                var directs = blinks.Directs.Where(direct => blinks.Tree(direct) != null).ToList();
+                    : Direct(name, BlinkAmount(0f, left), BlinkNode(name, root, left, new HashSet<int>(), child => LidDelta(Mathf.Clamp(child.blink, -1f, 1f), left)));
+                var eases = blinks.EasesOf(left).Where(ease => blinks.Tree(ease) != null).ToList();
+                var directs = blinks.DirectsOf(left).Where(direct => blinks.Tree(direct) != null).ToList();
                 if (eases.Count == 0 && directs.Count == 0) {
                     return main;
                 }
                 var motions = new List<Motion> { main };
                 for (int index = 0; index < eases.Count; index++) {
-                    var range = blinks.Range(eases[index], left);
+                    var range = blinks.Range(eases[index]);
                     string label = name + " Ease " + (index + 1);
-                    motions.Add(BlinkNode(label, eases[index], left, new HashSet<int>(), child => EaseLeaf(label, Mathf.Clamp(BlinkTrees.Value(child, left), -1f, 1f), left, range)));
+                    motions.Add(BlinkNode(label, eases[index], left, new HashSet<int>(), child => EaseLeaf(label, Mathf.Clamp(child.blink, -1f, 1f), left, range)));
                 }
                 for (int index = 0; index < directs.Count; index++) {
-                    motions.Add(BlinkNode(name + " Direct " + (index + 1), directs[index], left, new HashSet<int>(), child => LidDelta(Mathf.Clamp(BlinkTrees.Value(child, left), -1f, 1f), left, false)));
+                    motions.Add(BlinkNode(name + " Direct " + (index + 1), directs[index], left, new HashSet<int>(), child => LidDelta(Mathf.Clamp(child.blink, -1f, 1f), left, false)));
                 }
                 return Direct(name + " Eased", motions.ToArray());
             }
@@ -797,8 +798,7 @@ namespace VAP.Editor {
                 Motion result;
                 if (tree.type == VAPEyeLook.BlinkTreeType.Direct) {
                     var direct = Tree(label, BlendTreeType.Direct, null);
-                    Motion Weighted(VAPEyeLook.BlinkChild child) => string.IsNullOrEmpty(child.weight) ? Child(child) : Line(label + " " + child.weight, child.weight, (0f, LidDelta(0f, left, false)), (1f, Child(child) ?? none));
-                    direct.children = tree.children.Select(child => new ChildMotion { motion = Weighted(child) ?? none, timeScale = 1f, directBlendParameter = Weight }).ToArray();
+                    direct.children = tree.children.Select(child => new ChildMotion { motion = Child(child) ?? none, timeScale = 1f, directBlendParameter = Weight }).ToArray();
                     result = direct;
                 } else if (tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D) {
                     result = Plane(label, Input(tree.parameter), Input(tree.parameterY), tree.children.Select(child => (child.position.x, child.position.y, Child(child))).ToArray());
@@ -811,7 +811,7 @@ namespace VAP.Editor {
 
             AnimatorControllerLayer BlinkLayer() {
                 var machine = Machine("VAP Eye Look Blink");
-                BlendTree Control() => Direct("Blink Control", BlinkSide("Left Blink", names.shutLidLeft, true, blinks.Root), BlinkSide("Right Blink", names.shutLidRight, false, blinks.Root));
+                BlendTree Control() => Direct("Blink Control", BlinkSide("Left Blink", names.shutLidLeft, true), BlinkSide("Right Blink", names.shutLidRight, false));
                 var curve = Made(new AnimationClip { name = "Blink Curve" });
                 AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkWeight),
                     new AnimationCurve(new Keyframe(0f, 0f, 30f, 30f), new Keyframe(0.1f, 1f, 0f, -30f), new Keyframe(0.2f, 0f, 0f, 0f)));
@@ -914,8 +914,10 @@ namespace VAP.Editor {
                 if (fx) {
                     list.AddRange(blinks.Parameters().Select(parameter => F(parameter)));
                 }
-                if (fx && blinks.Eased) {
+                if (fx && blinks.EasedOn(true)) {
                     list.Add(F(BlinkTotalLeft));
+                }
+                if (fx && blinks.EasedOn(false)) {
                     list.Add(F(BlinkTotalRight));
                 }
                 if (fx && names.blinkLeft != null) {
