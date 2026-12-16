@@ -459,8 +459,15 @@ namespace VAP.Editor {
         }
 
         static T CopyInto<T>(T source, Dictionary<Object, Object> map) where T : Object {
-            var copy = CopyKeepingName(source);
+            var copy = source is AnimatorStateMachine || source is AnimatorState || source is BlendTree ? CopySerialized(source) : CopyKeepingName(source);
             map[source] = copy;
+            return copy;
+        }
+
+        static T CopySerialized<T>(T source) where T : Object {
+            var copy = (T)Activator.CreateInstance(source.GetType());
+            EditorUtility.CopySerialized(source, copy);
+            copy.name = source.name;
             return copy;
         }
 
