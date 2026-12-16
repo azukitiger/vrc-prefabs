@@ -584,7 +584,7 @@ namespace VAP.Editor {
                 trees.Add(Child(Aap("VAP Reset Pupils", reset)));
                 foreach (int side in Both.Where(side => behaviors.Tree(behaviors.EntryOf(side == Left)) != null)) {
                     string name = "VAP " + SideNames[side] + " Pupil Entry";
-                    trees.Add(Child(Direct(name, Child(Aap(name + " Neutral", Input(side), Neutral)), Child(Node(name, behaviors.EntryOf(side == Left), child => Aap(name + " " + Number(child, side), Input(side), Number(child, side) * Neutral), new HashSet<int>())))));
+                    trees.Add(Child(Node(name, behaviors.EntryOf(side == Left), child => Aap(name + " " + Mathf.Clamp01(child.blink), Input(side), Mathf.Clamp01(child.blink)), new HashSet<int>())));
                 }
                 foreach (string set in Both.Select(Set).Distinct()) {
                     Parameter(set, Neutral);

@@ -496,11 +496,11 @@ Blendshapes that close the eyes. At build time, every animation that moves one o
 
 #### Pupil Behavior
 
-Moves the pupils from parameters with the same graph as **Blink Behavior**, edited in the **Pupil Behavior** window. Each eye has its own entries: **Entry Left** and **Entry Right**, and every **Ease** and **Direct** entry is for one eye. Each **Dilation** node has one value, from `-1` (constricts) to `1` (dilates). Parameters should already be smoothed.
+Moves the pupils from parameters with the same graph as **Blink Behavior**, edited in the **Pupil Behavior** window. Each eye has its own entries: **Entry Left** and **Entry Right**, and every **Ease** and **Direct** entry is for one eye. Each **Dilation** node has one value: from `0` to `1` in **Entry** trees, and from `-1` (constricts) to `1` (dilates) in **Ease** and **Direct** trees. Moving a node between them converts its value. Parameters should already be smoothed.
 
 | Entry | Description |
 |-|-|
-| Entry (green) | Sets the dilation from its tree. `0` is neutral, `-1` constricts and `1` dilates by the full range. Without a tree it stays at `0` |
+| Entry (green) | Sets the dilation from its tree, on the same scale as the parameters: `0` constricts fully, `0.5` is neutral and `1` dilates fully. Without a tree it stays at `0.5` |
 | Ease (pink) | Fades out within its own largest value of fully constricted or fully dilated. For example, a `-0.25` value takes `0.5` to `0.25` and `0.25` to `0`. Halfway along its parameter it takes `0.125` from `0.5` but only `0.0625` from `0.125`. The range comes from the tree's lowest and highest values |
 | Direct (yellow) | Added on top after every **Ease** entry of its eye and **Blink Dilation**, kept within **Dilation Range** |
 

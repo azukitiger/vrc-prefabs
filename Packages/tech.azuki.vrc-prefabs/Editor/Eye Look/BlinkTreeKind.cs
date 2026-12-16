@@ -11,6 +11,8 @@ namespace VAP.Editor {
         internal string DirectText;
         internal string HeightKey;
         internal string EntryText;
+        internal bool AbsoluteEntry;
+        internal string EntryTip;
         internal string EmptyEntryText;
         internal string TreesField;
         internal string EntryField;
@@ -128,6 +130,8 @@ namespace VAP.Editor {
             DirectText = "Added after Ease",
             HeightKey = "VAP.EyeLook.PupilPreviewHeight",
             EntryText = "Dilation",
+            AbsoluteEntry = true,
+            EntryTip = "How much the pupil dilates: 0 constricts fully, 0.5 is neutral and 1 dilates fully.",
             EmptyEntryText = "Neutral",
             TreesField = nameof(VAPEyeLook.pupilTrees),
             EntryField = nameof(VAPEyeLook.pupilEntryLeft),
