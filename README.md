@@ -455,20 +455,20 @@ Some eye blendshapes look wrong combined with the `EyeLook*` blendshapes. At bui
 
 #### Blink Behavior
 
-Shuts the eyelids from parameters for VRC simulated eye tracking, using blend trees. Each **Blink** node has a **Left** and **Right** value. **Edit Blend Tree** opens the graph, where nodes are edited in place and extra options are in the right-click menu. Without a tree, only eyelid tracking and the automatic blink move the eyelids.
+Shuts the eyelids from parameters for VRC simulated eye tracking, using blend trees. Each eye has its own entries: **Entry Left** and **Entry Right**, and every **Ease** and **Direct** entry is for one eye. **Edit Blend Tree** opens the graph, where nodes are edited in place and extra options are in the right-click menu. Without a tree, only eyelid tracking and the automatic blink move that eyelid.
 
 | Setting | Description |
 |-|-|
 | Tree Type | **1D** blends between thresholds of one parameter, **2D Cartesian** between positions of two parameters, **Direct** adds up all of its children |
 | Parameter | Typed on the node, two for **2D Cartesian**. The search button lists the outputs of every VAP Contact Smoothing, VAP PhysBone Smoothing, VRC Contact Receiver & VRC Physbone on the avatar |
 | Threshold or Position | Typed on each row of a **1D** or **2D Cartesian** node |
-| Blink | **Left** and **Right**, from `-1` to `1`. `0` is open, `1` is shut and below `0` opens wider. The link button keeps both the same, on by default |
+| Blink | From `-1` to `1`. `0` is open, `1` is shut and below `0` opens wider |
 
-**Ease** entries (pink) hold their own tree, eased against **Entry** like the **Ease** entries in **Pupil Behavior**. Positive values fade out near fully shut and negative values near normally open. The ranges come from the tree's lowest and highest values for each eye. Each **Ease** entry eases against **Entry** only.
+**Ease** entries (pink) hold their own tree, eased against the **Entry** of their eye like the **Ease** entries in **Pupil Behavior**. Positive values fade out near fully shut and negative values near normally open. The range comes from the tree's lowest and highest values. Each **Ease** entry eases against **Entry** only.
 
-**Direct** entries (yellow) hold their own tree. Their values are added straight on top after **Entry** and every **Ease** entry.
+**Direct** entries (yellow) hold their own tree. Their values are added straight on top after **Entry** and every **Ease** entry of their eye.
 
-Old lists convert on their own: **Both Eyes** entries set both values and one-eye entries leave the other at `0`. The first edit saves the tree.
+Old lists convert on their own: each eye gets a tree from the entries that use it. The first edit saves the trees.
 
 #### Dilation Range
 
@@ -496,14 +496,15 @@ Blendshapes that close the eyes. At build time, every animation that moves one o
 
 #### Pupil Behavior
 
-Moves the pupils from parameters with the same graph as **Blink Behavior**, edited in the **Pupil Behavior** window. It has only **Ease** and **Direct** entries, no **Entry**. Each **Dilation** node has a **Left** and **Right** value, from `-1` (constricts) to `1` (dilates), linked by default. Parameters should already be smoothed.
+Moves the pupils from parameters with the same graph as **Blink Behavior**, edited in the **Pupil Behavior** window. Each eye has its own entries: **Entry Left** and **Entry Right**, and every **Ease** and **Direct** entry is for one eye. Each **Dilation** node has one value, from `-1` (constricts) to `1` (dilates). Parameters should already be smoothed.
 
 | Entry | Description |
 |-|-|
-| Ease (pink) | Fades out within its own largest value of fully constricted or fully dilated. For example, a `-0.25` value takes `0.5` to `0.25` and `0.25` to `0`. Halfway along its parameter it takes `0.125` from `0.5` but only `0.0625` from `0.125`. The ranges come from the tree's lowest and highest values for each eye |
-| Direct (yellow) | Added on top after every **Ease** entry and **Blink Dilation**, kept within **Dilation Range** |
+| Entry (green) | Sets the dilation from its tree. `0` is neutral, `-1` constricts and `1` dilates by the full range. Without a tree it stays at `0` |
+| Ease (pink) | Fades out within its own largest value of fully constricted or fully dilated. For example, a `-0.25` value takes `0.5` to `0.25` and `0.25` to `0`. Halfway along its parameter it takes `0.125` from `0.5` but only `0.0625` from `0.125`. The range comes from the tree's lowest and highest values |
+| Direct (yellow) | Added on top after every **Ease** entry of its eye and **Blink Dilation**, kept within **Dilation Range** |
 
-Old lists convert on their own. **Eased Additive** entries become **Ease** entries and **Linear Additive** entries become **Direct** entries, each with a **1D** tree on its parameter. One-eye entries leave the other eye at `0`. **Linear Additive** amounts now add after easing instead of before. The first edit saves the trees.
+Old lists convert on their own. **Eased Additive** entries become **Ease** entries and **Linear Additive** entries become **Direct** entries, each with a Left and a Right **1D** tree on its parameter. One-eye entries leave the other eye at `0`. **Linear Additive** amounts now add after easing instead of before. The first edit saves the trees.
 
 <details>
 <summary><b>Expression Parameters Inputs</b></summary>
@@ -527,14 +528,12 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 
 | Property | Type | Range | Values |
 |-|-|-|-|
-| VAP/EyeLook/ShutLidLeft | Float | 0 to 1 | 1 shuts the left eyelid without eye tracking. Only used when **Blink Behavior** has no tree for the left eye. |
+| VAP/EyeLook/ShutLidLeft | Float | 0 to 1 | 1 shuts the left eyelid without eye tracking. Only used when **Blink Behavior** has no **Entry Left** tree. |
 | VAP/EyeLook/ShutLidRight | Float | 0 to 1 | Same for the right eyelid. |
 | VAP/EyeLook/LeftFade | Float | 0 to 1 | Fades the left eye's `EyeLook*` blendshapes in all directions, 1 fades them fully. **Eye Look Fade** sets it in animations at build time. |
 | VAP/EyeLook/RightFade | Float | 0 to 1 | Same for the right eye. |
 | VAP/EyeLook/LeftVerticalFade | Float | 0 to 1 | Fades only the up and down `EyeLook*` blendshapes of the left eye. **Eye Look Fade** sets it in animations at build time. |
 | VAP/EyeLook/RightVerticalFade | Float | 0 to 1 | Same for the right eye. |
-| VAP/Pupil/LeftDilationInput | Float | 0 to 1 | Moves the left eye's dilation, for example from face tracking or expressions. 0.5 changes nothing, 0 constricts and 1 dilates by the full range. Defaults to `0.5`. Added as it is, so it should already be smoothed. |
-| VAP/Pupil/RightDilationInput | Float | 0 to 1 | Same for the right eye. |
 | VAP/Pupil/LeftBlink | Float | 0 to 1 | How closed the left eye is for **Blink Dilation**. Past `0.9`, the left pupil gets its blink dilation. **Blink Dilation** sets it at build time in every animation that moves one of its blendshapes. With **Use Eyelid Tracking**, `VAP/EyeLidLeft` shut past the same point also counts. |
 | VAP/Pupil/RightBlink | Float | 0 to 1 | Same for the right eye. |
 
@@ -551,11 +550,11 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 | VAP/EyeRightY | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
 | VAP/EyeLidLeft | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Blink Behavior** without eye tracking. **Blink Behavior** trees can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
 | VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Blink Behavior** without eye tracking. **Blink Behavior** trees can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
-| VAP/EyeLook/BlinkTotalLeft | Float | -1 to 1 | How shut **Blink Behavior**'s **Entry** has the left eyelid. Only added when an **Ease** entry has a tree. |
+| VAP/EyeLook/BlinkTotalLeft | Float | -1 to 1 | How shut **Blink Behavior**'s **Entry Left** has the left eyelid. Only added when an **Ease Left** entry has a tree. |
 | VAP/EyeLook/BlinkTotalRight | Float | -1 to 1 | Same for the right eyelid. |
 | VAP/Pupil/LeftDilation | Float | 0 to 1 | The left pupil's dilation. 0 is constricted, 0.5 is neutral, 1 is dilated. |
 | VAP/Pupil/RightDilation | Float | 0 to 1 | Same for the right pupil. |
-| VAP/Pupil/LeftTotal | Float | -1 to 2 | The left pupil's dilation with **Direct** entries, before **Dilation Range**. Only added when a **Direct** entry has a tree. |
+| VAP/Pupil/LeftTotal | Float | -1 to 2 | The left pupil's dilation with **Direct Left** entries, before **Dilation Range**. Only added when a **Direct Left** entry has a tree. |
 | VAP/Pupil/RightTotal | Float | -1 to 2 | Same for the right pupil. |
 
 After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.

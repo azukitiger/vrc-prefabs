@@ -31,15 +31,12 @@ namespace VAP.Editor {
         internal static readonly (string key, string name, string group, string type, string range)[] Fields = {
             ("pupilSetL", "EyeLook/LeftDilation", "Expression Parameters Inputs", "Float", "0 to 1"),
             ("pupilSetR", "EyeLook/RightDilation", "Expression Parameters Inputs", "Float", "0 to 1"),
-            ("pupilInputL", "VAP/Pupil/LeftDilationInput", "Animator Parameters Inputs", "Float", "0 to 1"),
-            ("pupilInputR", "VAP/Pupil/RightDilationInput", "Animator Parameters Inputs", "Float", "0 to 1"),
             ("pupilOutL", "VAP/Pupil/LeftDilation", "Animator Parameter Outputs", "Float", "0 to 1"),
             ("pupilOutR", "VAP/Pupil/RightDilation", "Animator Parameter Outputs", "Float", "0 to 1"),
         };
 
         internal static readonly Dictionary<string, string> Labels = new Dictionary<string, string> {
             { "pupilSetL", "Left Pupil Dilation" }, { "pupilSetR", "Right Pupil Dilation" },
-            { "pupilInputL", "Left Pupil Dilation Input" }, { "pupilInputR", "Right Pupil Dilation Input" },
             { "pupilOutL", "Left Dilation" }, { "pupilOutR", "Right Dilation" },
         };
 
@@ -48,7 +45,7 @@ namespace VAP.Editor {
         internal static List<(string key, string name, string group, string type, string range, bool renamed)> Shown() =>
             Fields.Select(field => (field.key, field.name, field.group, field.type, field.range, false)).ToList();
 
-        static readonly string[] Pairs = { "pupilSet", "pupilInput" };
+        static readonly string[] Pairs = { "pupilSet" };
 
         internal static bool Shared(string first, string second) => first == second || first.Length == second.Length && Pairs.Any(parameter => first.StartsWith(parameter) && second.StartsWith(parameter) && first.Length == parameter.Length + 1);
 
@@ -178,8 +175,7 @@ namespace VAP.Editor {
             var existing = ExpressionParameterNames(avatarRoot, vrcFuryType);
             foreach (string pair in Pairs) {
                 string right = pair + "R";
-                bool input = Fields.First(field => field.key == right).group == "Animator Parameters Inputs";
-                if (!input && !done.Contains(right) && !existing.Contains(map[right])) {
+                if (!done.Contains(right) && !existing.Contains(map[right])) {
                     map[right] = map[pair + "L"];
                 }
             }
@@ -391,13 +387,13 @@ namespace VAP.Editor {
 
             static readonly int[] Both = { Left, Right };
             string Set(int side) => names[side == Left ? "pupilSetL" : "pupilSetR"];
-            string Input(int side) => names[side == Left ? "pupilInputL" : "pupilInputR"];
+            static string Input(int side) => "VAP/Pupil/" + SideNames[side] + "DilationInput";
             string Output(int side) => names[side == Left ? "pupilOutL" : "pupilOutR"];
             static string Total(int side) => "VAP/Pupil/" + SideNames[side] + "Total";
             readonly bool[] direct = new bool[2];
             string Source(int side) => Input(side);
             string Write(int side) => direct[side] ? Total(side) : Output(side);
-            static float Number(VAPEyeLook.BlinkChild child, int side) => Mathf.Clamp(BlinkTrees.Value(child, side == Left), -1f, 1f);
+            static float Number(VAPEyeLook.BlinkChild child, int side) => Mathf.Clamp(child.blink, -1f, 1f);
 
             static string Label(ICollection<int> sides) => sides.Count == 2 ? "Pupils" : SideNames[sides.First()] + " Pupil";
 
@@ -576,33 +572,39 @@ namespace VAP.Editor {
                 var trees = new List<ChildMotion>();
                 var reset = new List<(string, float)>();
                 foreach (int side in Both) {
-                    direct[side] = behaviors.Directs.Any(root => behaviors.Uses(root, side == Left));
+                    direct[side] = behaviors.DirectsOf(side == Left).Any(behaviors.Uses);
                     if (direct[side]) {
                         Parameter(Total(side), Neutral, false);
                         reset.Add((Total(side), 0f));
                     }
-                    Parameter(Input(side), 0.5f);
+                    Parameter(Input(side), Neutral, false);
                     Parameter(Output(side), Neutral);
                     reset.Add((Output(side), 0f));
                 }
                 trees.Add(Child(Aap("VAP Reset Pupils", reset)));
+                foreach (int side in Both.Where(side => behaviors.Tree(behaviors.EntryOf(side == Left)) != null)) {
+                    string name = "VAP " + SideNames[side] + " Pupil Entry";
+                    trees.Add(Child(Direct(name, Child(Aap(name + " Neutral", Input(side), Neutral)), Child(Node(name, behaviors.EntryOf(side == Left), child => Aap(name + " " + Number(child, side), Input(side), Number(child, side) * Neutral), new HashSet<int>())))));
+                }
                 foreach (string set in Both.Select(Set).Distinct()) {
                     Parameter(set, Neutral);
                 }
                 foreach (string parameter in behaviors.Parameters()) {
                     Parameter(parameter, 0f);
                 }
-                for (int index = 0; index < behaviors.Directs.Count; index++) {
-                    int root = behaviors.Directs[index];
-                    foreach (int side in Both.Where(side => behaviors.Uses(root, side == Left))) {
+                int directCount = Both.Max(side => behaviors.DirectsOf(side == Left).Count);
+                for (int index = 0; index < directCount; index++) {
+                    foreach (int side in Both.Where(side => index < behaviors.DirectsOf(side == Left).Count && behaviors.Uses(behaviors.DirectsOf(side == Left)[index]))) {
+                        int root = behaviors.DirectsOf(side == Left)[index];
                         string name = "VAP " + SideNames[side] + " Pupil Direct " + (index + 1);
                         trees.Add(Child(Node(name, root, child => Aap(name + " " + Number(child, side), Total(side), Number(child, side)), new HashSet<int>())));
                     }
                 }
-                for (int index = 0; index < behaviors.Eases.Count; index++) {
-                    int root = behaviors.Eases[index];
-                    foreach (int side in Both.Where(side => behaviors.Uses(root, side == Left))) {
-                        var (dilate, constrict) = behaviors.Range(root, side == Left);
+                int easeCount = Both.Max(side => behaviors.EasesOf(side == Left).Count);
+                for (int index = 0; index < easeCount; index++) {
+                    foreach (int side in Both.Where(side => index < behaviors.EasesOf(side == Left).Count && behaviors.Uses(behaviors.EasesOf(side == Left)[index]))) {
+                        int root = behaviors.EasesOf(side == Left)[index];
+                        var (dilate, constrict) = behaviors.Range(root);
                         dilate = Mathf.Max(0.01f, dilate);
                         constrict = Mathf.Max(0.01f, constrict);
                         string name = "VAP " + SideNames[side] + " Pupil Ease " + (index + 1);

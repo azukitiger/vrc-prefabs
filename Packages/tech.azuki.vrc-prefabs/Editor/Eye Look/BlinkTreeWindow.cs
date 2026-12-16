@@ -59,11 +59,18 @@ namespace VAP.Editor {
             heading = new Label { style = { unityFontStyleAndWeight = FontStyle.Bold, unityTextAlign = TextAnchor.MiddleLeft, marginLeft = 4f, marginRight = 8f } };
             toolbar.Add(heading);
             toolbar.Add(new ToolbarSpacer { style = { flexGrow = 1f } });
-            add = new ToolbarMenu { text = "Add", tooltip = Kind.HasEntry ? "Add an Ease or Direct entry, or a tree to an empty Entry." : "Add an Ease or Direct entry." };
-            add.menu.AppendAction("Ease", _ => AddEase(), _ => DropdownMenuAction.Status.Normal);
-            add.menu.AppendAction("Direct", _ => AddDirect(), _ => DropdownMenuAction.Status.Normal);
-            foreach (var (label, type) in Types) {
-                add.menu.AppendAction("Entry Tree/" + label, _ => SetRoot(0, type), _ => !Kind.HasEntry || Data.Root >= 0 ? DropdownMenuAction.Status.Hidden : DropdownMenuAction.Status.Normal);
+            add = new ToolbarMenu { text = "Add", tooltip = "Add an Ease or Direct entry, or a tree to an empty Entry." };
+            foreach (bool left in Eyes) {
+                add.menu.AppendAction("Ease" + Kind.Eye(left), _ => AddEase(left), _ => DropdownMenuAction.Status.Normal);
+            }
+            foreach (bool left in Eyes) {
+                add.menu.AppendAction("Direct" + Kind.Eye(left), _ => AddDirect(left), _ => DropdownMenuAction.Status.Normal);
+            }
+            foreach (bool left in Eyes) {
+                int side = EntrySide(left);
+                foreach (var (label, type) in Types) {
+                    add.menu.AppendAction("Entry" + Kind.Eye(left) + " Tree/" + label, _ => SetRoot(side, type), _ => Data.RootOf(side) >= 0 ? DropdownMenuAction.Status.Hidden : DropdownMenuAction.Status.Normal);
+                }
             }
             toolbar.Add(add);
             toolbar.Add(new ToolbarButton(() => graph.Frame()) { text = "Frame All", tooltip = "Fit the whole graph in view (A). F frames the selected node." });
@@ -94,6 +101,10 @@ namespace VAP.Editor {
             Rebuild();
         }
 
+        static readonly bool[] Eyes = { true, false };
+
+        static int EntrySide(bool left) => left ? 0 : BlinkTrees.RightSide;
+
         bool Locked => eyeLook != null && VAPPrefabLock.IsFromPrefab(eyeLook);
 
         string Signature() => eyeLook == null ? "" : EditorJsonUtility.ToJson(eyeLook) + PrefabUtility.GetPropertyModifications(eyeLook)?.Length;
@@ -106,9 +117,7 @@ namespace VAP.Editor {
             } else if (locked) {
                 return "This VRC Eye Look comes from a prefab, so it can only be edited in the prefab.";
             } else if (data.Legacy) {
-                return "Converted from the old " + Kind.Title + " list. The first edit saves it as blend trees.";
-            } else if (data.Trees.Any(tree => tree.children.Any(child => !string.IsNullOrEmpty(child.weight)))) {
-                return "Some Direct children have a weight parameter. The first edit turns each into a 1D tree on that parameter.";
+                return "Converted from an older " + Kind.Title + " format. The first edit saves it in the new one.";
             }
             return "";
         }
@@ -181,9 +190,6 @@ namespace VAP.Editor {
             switch (tree.type) {
                 case VAPEyeLook.BlinkTreeType.Direct:
                     var subtree = data.Tree(child.tree);
-                    if (!string.IsNullOrEmpty(child.weight)) {
-                        return child.weight;
-                    }
                     return subtree != null ? TreeTitle(subtree) : ValueText(kind, child);
                 case VAPEyeLook.BlinkTreeType.Cartesian2D:
                     return "(" + Number(child.position.x) + ", " + Number(child.position.y) + ")";
@@ -194,8 +200,7 @@ namespace VAP.Editor {
 
         internal static string Number(float value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
-        internal static string ValueText(BlinkTreeKind kind, VAPEyeLook.BlinkChild child) =>
-            child.unlinked ? kind.ValueName + " L " + Number(child.blink) + "  R " + Number(child.blinkRight) : kind.ValueName + " " + Number(child.blink);
+        internal static string ValueText(BlinkTreeKind kind, VAPEyeLook.BlinkChild child) => kind.ValueName + " " + Number(child.blink);
 
         internal static Color TypeColor(VAPEyeLook.BlinkTreeType type) => type switch {
             VAPEyeLook.BlinkTreeType.Direct => BlinkTreeGraph.DirectColor,
@@ -211,36 +216,43 @@ namespace VAP.Editor {
         internal static List<BlinkTreeGraph.GraphBox> Boxes(BlinkTreeKind kind, VAPEyeLook target, BlinkTrees data, BlinkTreeWindow editor = null) {
             var serializedObject = target != null && !data.Legacy ? new SerializedObject(target) : null;
             var result = new List<BlinkTreeGraph.GraphBox>();
-            if (kind.HasEntry) {
-                result.Add(Output(kind, serializedObject, data, editor, 0));
+            foreach (bool left in Eyes) {
+                result.Add(Output(kind, serializedObject, data, editor, EntrySide(left)));
             }
-            for (int index = 0; index < data.Eases.Count; index++) {
-                result.Add(Output(kind, serializedObject, data, editor, index + 1));
+            foreach (bool left in Eyes) {
+                for (int index = 0; index < data.EasesOf(left).Count; index++) {
+                    result.Add(Output(kind, serializedObject, data, editor, EntrySide(left) + index + 1));
+                }
             }
-            for (int index = 0; index < data.Directs.Count; index++) {
-                result.Add(Output(kind, serializedObject, data, editor, BlinkTrees.DirectSide + index));
+            foreach (bool left in Eyes) {
+                for (int index = 0; index < data.DirectsOf(left).Count; index++) {
+                    result.Add(Output(kind, serializedObject, data, editor, EntrySide(left) + BlinkTrees.DirectSide + index));
+                }
             }
             return result;
         }
 
         static BlinkTreeGraph.GraphBox Output(BlinkTreeKind kind, SerializedObject serializedObject, BlinkTrees data, BlinkTreeWindow editor, int side) {
             int root = data.RootOf(side);
+            int slot = BlinkTrees.Slot(side);
+            bool left = !BlinkTrees.IsRight(side);
+            string eye = kind.Eye(left);
             string title, description, field;
             Color color;
-            if (side >= BlinkTrees.DirectSide) {
-                (title, description, color) = ("Direct", kind.DirectText, BlinkTreeGraph.AddedColor);
-                field = kind.DirectsField + ".Array.data[" + (side - BlinkTrees.DirectSide) + "]";
-            } else if (side > 0) {
-                (title, description, color) = ("Ease", kind.EaseText, BlinkTreeGraph.EaseColor);
-                field = kind.EasesField + ".Array.data[" + (side - 1) + "]";
+            if (slot >= BlinkTrees.DirectSide) {
+                (title, description, color) = ("Direct" + eye, kind.DirectText + eye, BlinkTreeGraph.AddedColor);
+                field = kind.DirectsFieldOf(left) + ".Array.data[" + (slot - BlinkTrees.DirectSide) + "]";
+            } else if (slot > 0) {
+                (title, description, color) = ("Ease" + eye, kind.EaseText + eye, BlinkTreeGraph.EaseColor);
+                field = kind.EasesFieldOf(left) + ".Array.data[" + (slot - 1) + "]";
             } else {
-                (title, description, color) = ("Entry", "Blink", BlinkTreeGraph.OutputColor);
-                field = kind.EntryField;
+                (title, description, color) = ("Entry" + eye, kind.EntryText, BlinkTreeGraph.OutputColor);
+                field = kind.EntryFieldOf(left);
             }
             if (root < 0 && editor != null) {
                 description = "Right-click to add a tree";
             } else if (root < 0) {
-                description = side > 0 ? "Empty" : "Eyelid tracking only";
+                description = slot > 0 ? "Empty" : kind.EmptyEntryText;
             }
             var box = new BlinkTreeGraph.GraphBox {
                 Key = "s" + side,
@@ -302,11 +314,7 @@ namespace VAP.Editor {
                     Changed = Changed(serializedObject, ChildPath(kind, index, child)),
                 };
                 if (editor != null && kid.Tree < 0) {
-                    VisualElement[] parts = null;
-                    Func<VisualElement[]> make = () => parts = parts ?? editor.ValueFields(index, child, item);
-                    kid.TitleField = () => make()[0];
-                    kid.Fields.Add(() => make()[1]);
-                    kid.Fields.Add(() => make()[2]);
+                    kid.Fields.Add(() => editor.ValueField(index, child, item));
                 }
                 box.Kids.Add(kid);
                 box.KidRows.Add(box.Rows.Count - 1);
@@ -322,7 +330,6 @@ namespace VAP.Editor {
             Undo.RecordObject(eyeLook, label);
             Kind.Materialize(eyeLook);
             Kind.ClearLegacy(eyeLook);
-            MoveWeights(eyeLook);
             change(eyeLook);
             Compact(eyeLook);
             PrefabUtility.RecordPrefabInstancePropertyModifications(eyeLook);
@@ -331,24 +338,6 @@ namespace VAP.Editor {
                 Rebuild();
             } else {
                 signature = Signature();
-            }
-        }
-
-        void MoveWeights(VAPEyeLook target) {
-            foreach (var tree in Kind.Trees(target).ToList()) {
-                foreach (var child in tree.children.Where(child => !string.IsNullOrEmpty(child.weight))) {
-                    if (tree.type == VAPEyeLook.BlinkTreeType.Direct) {
-                        Kind.Trees(target).Add(new VAPEyeLook.BlinkTree {
-                            parameter = child.weight,
-                            children = new List<VAPEyeLook.BlinkChild> {
-                                new VAPEyeLook.BlinkChild { threshold = 0f },
-                                new VAPEyeLook.BlinkChild { threshold = 1f, blink = child.blink, tree = child.tree },
-                            },
-                        });
-                        child.tree = Kind.Trees(target).Count - 1;
-                    }
-                    child.weight = "";
-                }
             }
         }
 
@@ -403,20 +392,20 @@ namespace VAP.Editor {
             list.Insert(to, item);
         }
 
-        int NewTree(VAPEyeLook target, VAPEyeLook.BlinkTreeType type, float blink, VAPEyeLook.BlinkChild from = null) {
+        int NewTree(VAPEyeLook target, VAPEyeLook.BlinkTreeType type, float blink) {
             var tree = new VAPEyeLook.BlinkTree { type = type };
             switch (type) {
                 case VAPEyeLook.BlinkTreeType.Direct:
                     tree.children.Add(new VAPEyeLook.BlinkChild { blink = blink });
                     break;
                 case VAPEyeLook.BlinkTreeType.Cartesian2D:
-                    tree.children.Add(new VAPEyeLook.BlinkChild { position = new Vector2(0f, 0f), blink = blink, blinkRight = from != null ? from.blinkRight : blink, unlinked = from != null && from.unlinked });
-                    tree.children.Add(new VAPEyeLook.BlinkChild { position = new Vector2(1f, 0f), blink = blink, blinkRight = from != null ? from.blinkRight : blink, unlinked = from != null && from.unlinked });
-                    tree.children.Add(new VAPEyeLook.BlinkChild { position = new Vector2(0f, 1f), blink = blink, blinkRight = from != null ? from.blinkRight : blink, unlinked = from != null && from.unlinked });
+                    tree.children.Add(new VAPEyeLook.BlinkChild { position = new Vector2(0f, 0f), blink = blink });
+                    tree.children.Add(new VAPEyeLook.BlinkChild { position = new Vector2(1f, 0f), blink = blink });
+                    tree.children.Add(new VAPEyeLook.BlinkChild { position = new Vector2(0f, 1f), blink = blink });
                     break;
                 default:
-                    tree.children.Add(new VAPEyeLook.BlinkChild { threshold = 0f, blink = blink, blinkRight = from != null ? from.blinkRight : blink, unlinked = from != null && from.unlinked });
-                    tree.children.Add(new VAPEyeLook.BlinkChild { threshold = 1f, blink = blink, blinkRight = from != null ? from.blinkRight : blink, unlinked = from != null && from.unlinked });
+                    tree.children.Add(new VAPEyeLook.BlinkChild { threshold = 0f, blink = blink });
+                    tree.children.Add(new VAPEyeLook.BlinkChild { threshold = 1f, blink = blink });
                     break;
             }
             Kind.Trees(target).Add(tree);
@@ -464,15 +453,15 @@ namespace VAP.Editor {
             var item = Kind.Trees(target)[tree].children[child];
             int root = item.tree;
             if (root < 0) {
-                root = NewTree(target, VAPEyeLook.BlinkTreeType.Direct, item.blink, item);
+                root = NewTree(target, VAPEyeLook.BlinkTreeType.Direct, item.blink);
             }
             Kind.Trees(target)[tree].children.RemoveAt(child);
             SetRootIndex(target, side, root);
         }
 
         void SetRootIndex(VAPEyeLook target, int side, int root) {
-            if (side == 0) {
-                Kind.SetEntry(target, root);
+            if (BlinkTrees.Slot(side) == 0) {
+                Kind.SetEntryOf(target, !BlinkTrees.IsRight(side), root);
                 return;
             }
             var (list, index) = Entries(target, side);
@@ -481,16 +470,28 @@ namespace VAP.Editor {
             }
         }
 
-        (List<int> list, int index) Entries(VAPEyeLook target, int side) =>
-            side >= BlinkTrees.DirectSide ? (Kind.Directs(target), side - BlinkTrees.DirectSide) : (Kind.Eases(target), side - 1);
+        (List<int> list, int index) Entries(VAPEyeLook target, int side) {
+            bool left = !BlinkTrees.IsRight(side);
+            int slot = BlinkTrees.Slot(side);
+            return slot >= BlinkTrees.DirectSide ? (Kind.DirectsOf(target, left), slot - BlinkTrees.DirectSide) : (Kind.EasesOf(target, left), slot - 1);
+        }
 
         void SetRoot(int side, VAPEyeLook.BlinkTreeType? type) => Edit(type.HasValue ? "Create Blink Tree" : "Remove Blink Tree", target => SetRootIndex(target, side, type.HasValue ? NewTree(target, type.Value, 0f) : -1));
 
-        void AddEase() => Edit("Add Ease", target => Kind.Eases(target).Add(-1));
+        void AddEase(bool left) => Edit("Add Ease", target => Kind.EasesOf(target, left).Add(-1));
 
-        void AddDirect() => Edit("Add Direct", target => Kind.Directs(target).Add(-1));
+        void AddDirect(bool left) => Edit("Add Direct", target => Kind.DirectsOf(target, left).Add(-1));
 
-        void RemoveEntry(int side) => Edit(side >= BlinkTrees.DirectSide ? "Remove Direct" : "Remove Ease", target => {
+        void AppendAdds(DropdownMenu menu, DropdownMenuAction.Status status, IEnumerable<bool> eyes) {
+            foreach (bool left in eyes) {
+                menu.AppendAction("Add Ease" + Kind.Eye(left), _ => AddEase(left), status);
+            }
+            foreach (bool left in eyes) {
+                menu.AppendAction("Add Direct" + Kind.Eye(left), _ => AddDirect(left), status);
+            }
+        }
+
+        void RemoveEntry(int side) => Edit(BlinkTrees.Slot(side) >= BlinkTrees.DirectSide ? "Remove Direct" : "Remove Ease", target => {
             var (list, index) = Entries(target, side);
             if (index < list.Count) {
                 list.RemoveAt(index);
@@ -506,8 +507,7 @@ namespace VAP.Editor {
         void PopulateMenu(BlinkTreeGraph.GraphBox box, DropdownMenu menu) {
             var status = Locked || eyeLook == null ? DropdownMenuAction.Status.Disabled : DropdownMenuAction.Status.Normal;
             if (box == null) {
-                menu.AppendAction("Add Ease", _ => AddEase(), status);
-                menu.AppendAction("Add Direct", _ => AddDirect(), status);
+                AppendAdds(menu, status, Eyes);
                 menu.AppendAction("Frame All", _ => graph.Frame());
                 return;
             }
@@ -518,10 +518,11 @@ namespace VAP.Editor {
                 }
                 menu.AppendAction("Remove Tree", _ => SetRoot(box.Side, null), root >= 0 ? status : DropdownMenuAction.Status.Disabled);
                 menu.AppendSeparator();
-                menu.AppendAction("Add Ease", _ => AddEase(), status);
-                menu.AppendAction("Add Direct", _ => AddDirect(), status);
-                if (box.Side > 0) {
-                    menu.AppendAction(box.Side >= BlinkTrees.DirectSide ? "Remove Direct" : "Remove Ease", _ => RemoveEntry(box.Side), status);
+                AppendAdds(menu, status, new[] { !BlinkTrees.IsRight(box.Side) });
+                int slot = BlinkTrees.Slot(box.Side);
+                if (slot > 0) {
+                    string eye = Kind.Eye(!BlinkTrees.IsRight(box.Side));
+                    menu.AppendAction(slot >= BlinkTrees.DirectSide ? "Remove Direct" + eye : "Remove Ease" + eye, _ => RemoveEntry(box.Side), status);
                 }
                 return;
             }
@@ -539,13 +540,14 @@ namespace VAP.Editor {
                 if (box.ParentTree >= 0) {
                     int parent = box.ParentTree, child = box.ParentChild;
                     menu.AppendAction("Change To/Value", _ => Edit("Replace With Blink", target => Kind.Trees(target)[parent].children[child].tree = -1), status);
+                    menu.AppendAction("Set as Parent", _ => ConfirmSetAsParent(parent, index), status);
                 }
             } else if (box.ParentTree >= 0) {
                 int parent = box.ParentTree, child = box.ParentChild;
                 foreach (var (label, type) in Types) {
                     menu.AppendAction("Change To/" + label, _ => Edit("Expand Into Blink Tree", target => {
                         var item = Kind.Trees(target)[parent].children[child];
-                        item.tree = NewTree(target, type, item.blink, item);
+                        item.tree = NewTree(target, type, item.blink);
                     }), status);
                 }
                 menu.AppendAction("Change To/Value", null, DropdownMenuAction.Status.Checked | DropdownMenuAction.Status.Disabled);
@@ -557,11 +559,30 @@ namespace VAP.Editor {
             menu.AppendAction("Remove", _ => Remove(box), status);
         }
 
+        void ConfirmSetAsParent(int parent, int index) {
+            int others = Data.Tree(parent).children.Count - 1;
+            string message = others > 0
+                ? "This tree replaces its parent tree. The parent and its " + VAPUI.Count(others, "other child", "other children") + " will be deleted."
+                : "This tree replaces its parent tree. The parent will be deleted.";
+            if (EditorUtility.DisplayDialog("Set as Parent", message, "Set as Parent", "Cancel")) {
+                Edit("Set as Parent", target => SetAsParent(target, parent, index));
+            }
+        }
+
+        void SetAsParent(VAPEyeLook target, int parent, int index) {
+            foreach (var tree in Kind.Trees(target).Where((tree, position) => position != parent)) {
+                foreach (var child in tree.children.Where(child => child.tree == parent)) {
+                    child.tree = index;
+                }
+            }
+            Kind.Remap(target, root => root == parent ? index : root);
+        }
+
         void Insert(VAPEyeLook target, BlinkTreeGraph.GraphBox box, VAPEyeLook.BlinkTreeType type) {
             var wrapper = new VAPEyeLook.BlinkTree { type = type };
             if (box.ParentTree >= 0) {
                 var item = Kind.Trees(target)[box.ParentTree].children[box.ParentChild];
-                wrapper.children.Add(new VAPEyeLook.BlinkChild { blink = item.blink, blinkRight = item.blinkRight, unlinked = item.unlinked, tree = item.tree });
+                wrapper.children.Add(new VAPEyeLook.BlinkChild { blink = item.blink, tree = item.tree });
                 Kind.Trees(target).Add(wrapper);
                 item.tree = Kind.Trees(target).Count - 1;
                 return;
@@ -608,10 +629,10 @@ namespace VAP.Editor {
             if (box == null || Locked) {
                 return;
             }
-            if (box.Side > 0) {
+            if (box.Side >= 0 && BlinkTrees.Slot(box.Side) > 0) {
                 RemoveEntry(box.Side);
-            } else if (box.Side == 0 && Kind.HasEntry) {
-                SetRoot(0, null);
+            } else if (box.Side >= 0) {
+                SetRoot(box.Side, null);
             } else if (box.ParentTree >= 0) {
                 int parent = box.ParentTree, child = box.ParentChild;
                 Edit(box.Tree >= 0 ? "Remove Blink Tree" : "Remove Blink", target => Kind.Trees(target)[parent].children.RemoveAt(child));
@@ -677,39 +698,17 @@ namespace VAP.Editor {
             return label;
         }
 
-        VisualElement[] ValueFields(int index, int child, VAPEyeLook.BlinkChild item) {
-            bool linked = !item.unlinked;
-            var left = new Slider(-1f, 1f) { value = item.blink, showInputField = true, tooltip = Kind.LeftTip };
-            var right = new Slider(-1f, 1f) { value = BlinkTrees.Value(item, false), showInputField = true, tooltip = Kind.RightTip };
-            Button link = null;
-            link = VAPUI.LinkButton(() => Edit(linked ? "Unlink " + Kind.ValueName : "Link " + Kind.ValueName, target => {
-                var entry = Kind.Trees(target)[index].children[child];
-                entry.unlinked = linked;
-                entry.blinkRight = entry.blink;
-            }));
-            link.style.height = 16f;
-            VAPUI.SetLink(link, linked, linked ? "Left and Right are linked. Click to set them apart." : "Left and Right are set apart. Click to link them.");
-            void Set(bool isLeft, float value) {
-                value = Mathf.Clamp(value, -1f, 1f);
-                if (linked) {
-                    (isLeft ? right : left).SetValueWithoutNotify(value);
-                }
+        VisualElement ValueField(int index, int child, VAPEyeLook.BlinkChild item) {
+            var slider = new Slider(-1f, 1f) { value = item.blink, showInputField = true, tooltip = Kind.ValueTip };
+            slider.RegisterValueChangedCallback(change => {
+                float value = Mathf.Clamp(change.newValue, -1f, 1f);
                 Edit("Set " + Kind.ValueName, target => {
-                    var entry = Kind.Trees(target)[index].children[child];
-                    if (linked || isLeft) {
-                        entry.blink = value;
-                    }
-                    if (linked || !isLeft) {
-                        entry.blinkRight = value;
-                    }
+                    Kind.Trees(target)[index].children[child].blink = value;
                 }, false);
-            }
-            left.RegisterValueChangedCallback(change => Set(true, change.newValue));
-            right.RegisterValueChangedCallback(change => Set(false, change.newValue));
-            foreach (var slider in new[] { left, right }) {
-                slider.RegisterCallback<FocusOutEvent>(_ => rootVisualElement.schedule.Execute(Rebuild));
-            }
-            return new[] { link, VAPUI.Row(FieldLabel("Left", 34f), VAPUI.Grow(left)), VAPUI.Row(FieldLabel("Right", 34f), VAPUI.Grow(right)) };
+            });
+            slider.RegisterCallback<FocusOutEvent>(_ => rootVisualElement.schedule.Execute(Rebuild));
+            return VAPUI.Grow(slider);
         }
+
     }
 }

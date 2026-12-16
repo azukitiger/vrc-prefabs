@@ -190,7 +190,8 @@ namespace VAP.Editor {
             return element;
         }
 
-        SerializedProperty[] BlinkProperties() => new[] { Prop(BlinksName), Prop(nameof(VAPEyeLook.blinkTrees)), Prop(nameof(VAPEyeLook.blinkTree)), Prop(nameof(VAPEyeLook.blinkRight)), Prop(nameof(VAPEyeLook.blinkEases)), Prop(nameof(VAPEyeLook.blinkDirects)) };
+        SerializedProperty[] BlinkProperties() => new[] { Prop(BlinksName), Prop(nameof(VAPEyeLook.blinkTrees)),
+            Prop(nameof(VAPEyeLook.blinkEntryLeft)), Prop(nameof(VAPEyeLook.blinkEntryRight)), Prop(nameof(VAPEyeLook.blinkEasesLeft)), Prop(nameof(VAPEyeLook.blinkEasesRight)), Prop(nameof(VAPEyeLook.blinkDirectsLeft)), Prop(nameof(VAPEyeLook.blinkDirectsRight)) };
 
         SerializedProperty Prop(string path) {
             serializedObject.Update();

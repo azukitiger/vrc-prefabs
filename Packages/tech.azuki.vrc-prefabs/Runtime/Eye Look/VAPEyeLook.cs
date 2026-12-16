@@ -136,18 +136,8 @@ namespace VAP {
             public Vector2 position;
 
             [NotKeyable]
-            public string weight = "";
-
-            [NotKeyable]
             [Range(-1f, 1f)]
             public float blink;
-
-            [NotKeyable]
-            [Range(-1f, 1f)]
-            public float blinkRight;
-
-            [NotKeyable]
-            public bool unlinked;
 
             [NotKeyable]
             public int tree = -1;
@@ -175,18 +165,22 @@ namespace VAP {
         public List<BlinkTree> blinkTrees = new List<BlinkTree>();
 
         [NotKeyable]
-        [FormerlySerializedAs("blinkLeft")]
-        public int blinkTree = -1;
+        public int blinkEntryLeft = -1;
 
         [NotKeyable]
-        [HideInInspector]
-        public int blinkRight = -1;
+        public int blinkEntryRight = -1;
 
         [NotKeyable]
-        public List<int> blinkEases = new List<int>();
+        public List<int> blinkEasesLeft = new List<int>();
 
         [NotKeyable]
-        public List<int> blinkDirects = new List<int>();
+        public List<int> blinkEasesRight = new List<int>();
+
+        [NotKeyable]
+        public List<int> blinkDirectsLeft = new List<int>();
+
+        [NotKeyable]
+        public List<int> blinkDirectsRight = new List<int>();
 
         [NotKeyable] public string lookUpLeft = "";
         [NotKeyable] public string lookDownLeft = "";
@@ -298,10 +292,22 @@ namespace VAP {
         public List<BlinkTree> pupilTrees = new List<BlinkTree>();
 
         [NotKeyable]
-        public List<int> pupilEases = new List<int>();
+        public int pupilEntryLeft = -1;
 
         [NotKeyable]
-        public List<int> pupilDirects = new List<int>();
+        public int pupilEntryRight = -1;
+
+        [NotKeyable]
+        public List<int> pupilEasesLeft = new List<int>();
+
+        [NotKeyable]
+        public List<int> pupilEasesRight = new List<int>();
+
+        [NotKeyable]
+        public List<int> pupilDirectsLeft = new List<int>();
+
+        [NotKeyable]
+        public List<int> pupilDirectsRight = new List<int>();
 
         [Serializable]
         public class DilationRange {

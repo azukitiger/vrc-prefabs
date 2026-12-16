@@ -99,8 +99,8 @@ namespace VAP.Editor {
             var expressions = Owner;
             var controllers = EyeLookBuild.Controllers(expressions).Where(controller => controller != null).ToList();
             var parameters = expressions != null ? expressions.ParameterAssets().Where(asset => asset != null && asset.parameters != null).SelectMany(asset => asset.parameters).ToArray() : null;
-            string next = string.Join(",", controllers.Select(controller => controller.GetInstanceID() + ":" + controller.parameters.Length)) + "|" +
-                          (parameters != null ? string.Join(",", parameters.Where(parameter => parameter != null).Select(parameter => parameter.name)) : "");
+            string next = string.Join(",", controllers.Select(controller => controller.GetInstanceID() + ":" + string.Join(";", controller.parameters.Select(parameter => parameter.name + "/" + parameter.type)))) + "|" +
+                          (parameters != null ? string.Join(",", parameters.Where(parameter => parameter != null).Select(parameter => parameter.name + "/" + parameter.valueType)) : "");
             if (next != availableKey) {
                 availableKey = next;
                 availableCache = ((parameters ?? new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters.Parameter[0]).Where(parameter => parameter != null && !string.IsNullOrEmpty(parameter.name))

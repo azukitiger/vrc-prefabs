@@ -136,7 +136,8 @@ namespace VAP.Editor {
             pupilRangeBox.SetHeader("Dilation Range", null, rangeChanged || VRCFuryWrap.Changed(Prop(PupilDilationName)));
         }
 
-        SerializedProperty[] PupilBehaviorProperties() => new[] { Prop(PupilBehaviorsName), Prop(nameof(VAPEyeLook.pupilTrees)), Prop(nameof(VAPEyeLook.pupilEases)), Prop(nameof(VAPEyeLook.pupilDirects)) };
+        SerializedProperty[] PupilBehaviorProperties() => new[] { Prop(PupilBehaviorsName), Prop(nameof(VAPEyeLook.pupilTrees)),
+            Prop(nameof(VAPEyeLook.pupilEntryLeft)), Prop(nameof(VAPEyeLook.pupilEntryRight)), Prop(nameof(VAPEyeLook.pupilEasesLeft)), Prop(nameof(VAPEyeLook.pupilEasesRight)), Prop(nameof(VAPEyeLook.pupilDirectsLeft)), Prop(nameof(VAPEyeLook.pupilDirectsRight)) };
 
         class PupilRow : VAPListRow {
             internal VisualElement First;
