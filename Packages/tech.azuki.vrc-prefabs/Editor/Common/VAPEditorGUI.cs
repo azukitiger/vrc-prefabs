@@ -7,6 +7,16 @@ using VRC.SDK3.Avatars.Components;
 
 namespace VAP.Editor {
     internal static class VAPEditorGUI {
+        internal static SerializedProperty Fresh(SerializedObject serializedObject, string path) {
+            serializedObject.Update();
+            return serializedObject.FindProperty(path);
+        }
+
+        internal static void Store(SerializedObject serializedObject, string path, Action<SerializedProperty> write) {
+            write(Fresh(serializedObject, path));
+            serializedObject.ApplyModifiedProperties();
+        }
+
         internal static string MenuName(string name) => name.Replace("/", "\u2215");
 
         internal const string NotInAvatar = "This VAP component is not inside an avatar, so it won't do anything.";
@@ -40,8 +50,7 @@ namespace VAP.Editor {
                 string name = System.IO.Path.GetFileNameWithoutExtension(path);
                 items.Add(((index == paths.Count - 1 ? "Apply to Prefab '" : "Apply as Override in Prefab '") + name + "'", () => {
                     foreach (var property in changed) {
-                        property.serializedObject.Update();
-                        var current = property.serializedObject.FindProperty(property.propertyPath);
+                        var current = Fresh(property.serializedObject, property.propertyPath);
                         if (current != null && current.prefabOverride) {
                             GrowSourceArrays(current, path);
                             PrefabUtility.ApplyPropertyOverride(current, path, InteractionMode.UserAction);
@@ -124,9 +133,7 @@ namespace VAP.Editor {
             var serializedObject = property.serializedObject;
             string path = property.propertyPath;
             return value => {
-                serializedObject.Update();
-                serializedObject.FindProperty(path).stringValue = value;
-                serializedObject.ApplyModifiedProperties();
+                Store(serializedObject, path, property => property.stringValue = value);
             };
         }
 

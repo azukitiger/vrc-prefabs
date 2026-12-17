@@ -52,8 +52,7 @@ namespace VAP.Editor {
         internal static bool IsKey(string key) => Fields.Any(field => field.key == key);
 
         internal static string NameProblem(VAPExpressions expressions, string key) {
-            var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry.key == key);
-            string name = entry?.name;
+            string name = EyeLookBuild.EyeLookName(expressions, key);
             if (string.IsNullOrEmpty(name)) {
                 return null;
             }
@@ -92,11 +91,9 @@ namespace VAP.Editor {
 
         static Dictionary<string, string> Names(GameObject avatarRoot, List<(Component vrcFury, string name)> globals, HashSet<string> done) {
             var names = Fields.ToDictionary(field => field.key, field => field.name);
-            var owners = avatarRoot.GetComponentsInChildren<VAPExpressions>(true).Where(expressions => expressions.eyeLookParameters && !(expressions is VAPDescriptorExpressions de && de.Other() != null));
-            foreach (var expressions in VAPAvatar.RootFirst(owners)) {
+            foreach (var expressions in VAPAvatar.RootFirst(EyeLookBuild.NameOwners(avatarRoot))) {
                 foreach (var field in Fields) {
-                    var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry.key == field.key);
-                    if (entry == null || string.IsNullOrEmpty(entry.name) || entry.name == field.name) {
+                    if (!(EyeLookBuild.Renamed(expressions, field.key, field.name) is string renamed)) {
                         continue;
                     }
                     if (NameProblem(expressions, field.key) is string problem) {
@@ -107,9 +104,9 @@ namespace VAP.Editor {
                         Debug.LogWarning(Log + $"{expressions.name}: \"{Labels[field.key]}\" is already set on another component; skipped.", expressions);
                         continue;
                     }
-                    names[field.key] = entry.name;
+                    names[field.key] = renamed;
                     if (globals != null && expressions is VAPFullController full && full.wrapped != null) {
-                        globals.Add((full.wrapped, entry.name));
+                        globals.Add((full.wrapped, renamed));
                     }
                 }
             }

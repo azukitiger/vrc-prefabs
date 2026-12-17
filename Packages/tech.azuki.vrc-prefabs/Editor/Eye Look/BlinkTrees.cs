@@ -102,27 +102,30 @@ namespace VAP.Editor {
 
         internal (float shut, float open) Range(int root) {
             float shut = 0f, open = 0f;
-            var seen = new HashSet<int>();
-            void Visit(int index) {
-                var tree = Tree(index);
-                if (tree == null || !seen.Add(index)) {
-                    return;
-                }
-                foreach (var child in tree.children) {
-                    if (child.tree >= 0) {
-                        Visit(child.tree);
-                    } else {
-                        float value = Mathf.Clamp(child.blink, -1f, 1f);
-                        shut = Mathf.Max(shut, value);
-                        open = Mathf.Max(open, -value);
-                    }
-                }
+            foreach (var child in Reachable(Trees, root).SelectMany(index => Trees[index].children).Where(child => child.tree < 0)) {
+                float value = Mathf.Clamp(child.blink, -1f, 1f);
+                shut = Mathf.Max(shut, value);
+                open = Mathf.Max(open, -value);
             }
-            Visit(root);
             return (shut, open);
         }
 
         internal static BlinkTrees Empty => new BlinkTrees(new List<VAPEyeLook.BlinkTree>(), false);
+
+        internal static List<int> Reachable(List<VAPEyeLook.BlinkTree> trees, int root) {
+            var result = new List<int>();
+            void Visit(int index) {
+                if (Valid(trees, index) < 0 || result.Contains(index)) {
+                    return;
+                }
+                result.Add(index);
+                foreach (var child in trees[index].children) {
+                    Visit(child.tree);
+                }
+            }
+            Visit(root);
+            return result;
+        }
 
         static int Valid(List<VAPEyeLook.BlinkTree> trees, int index) => index >= 0 && index < trees.Count ? index : -1;
 
@@ -178,25 +181,12 @@ namespace VAP.Editor {
         }
 
         internal IEnumerable<string> Parameters() {
-            var seen = new HashSet<int>();
             var result = new List<string>();
-            void Visit(int index) {
-                var tree = Tree(index);
-                if (tree == null || !seen.Add(index)) {
-                    return;
+            foreach (var tree in AllRoots.SelectMany(root => Reachable(Trees, root)).Select(index => Trees[index]).Where(tree => tree.type != VAPEyeLook.BlinkTreeType.Direct)) {
+                result.Add(tree.parameter);
+                if (tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D) {
+                    result.Add(tree.parameterY);
                 }
-                if (tree.type != VAPEyeLook.BlinkTreeType.Direct) {
-                    result.Add(tree.parameter);
-                    if (tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D) {
-                        result.Add(tree.parameterY);
-                    }
-                }
-                foreach (var child in tree.children) {
-                    Visit(child.tree);
-                }
-            }
-            foreach (int root in AllRoots) {
-                Visit(root);
             }
             return result.Where(name => !string.IsNullOrEmpty(name)).Distinct();
         }

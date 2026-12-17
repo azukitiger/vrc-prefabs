@@ -93,9 +93,7 @@ namespace VAP.Editor {
                     Sync(true);
                     return;
                 }
-                serializedObject.Update();
-                serializedObject.FindProperty(array).MoveArrayElement(from, to);
-                serializedObject.ApplyModifiedProperties();
+                VAPEditorGUI.Store(serializedObject, array, property => property.MoveArrayElement(from, to));
                 Moved?.Invoke();
                 Sync(true);
                 changed?.Invoke();
@@ -115,8 +113,7 @@ namespace VAP.Editor {
                     Picker(add);
                     return;
                 }
-                serializedObject.Update();
-                var list = serializedObject.FindProperty(array);
+                var list = VAPEditorGUI.Fresh(serializedObject, array);
                 list.arraySize++;
                 fill?.Invoke(list.GetArrayElementAtIndex(list.arraySize - 1));
                 serializedObject.ApplyModifiedProperties();
@@ -131,8 +128,7 @@ namespace VAP.Editor {
         }
 
         internal void Append<T>(IEnumerable<T> values, Action<SerializedProperty, T> set) {
-            serializedObject.Update();
-            var list = serializedObject.FindProperty(array);
+            var list = VAPEditorGUI.Fresh(serializedObject, array);
             foreach (var value in values) {
                 list.arraySize++;
                 var element = list.GetArrayElementAtIndex(list.arraySize - 1);
@@ -154,8 +150,7 @@ namespace VAP.Editor {
         }
 
         internal void Delete(int index) {
-            serializedObject.Update();
-            var list = serializedObject.FindProperty(array);
+            var list = VAPEditorGUI.Fresh(serializedObject, array);
             if (index < 0 || index >= list.arraySize) {
                 return;
             }
@@ -173,8 +168,7 @@ namespace VAP.Editor {
             row.Root.userData = row;
             rows.Add(row);
             VAPUI.ContextMenu(row.Root, menu => {
-                serializedObject.Update();
-                var list = serializedObject.FindProperty(array);
+                var list = VAPEditorGUI.Fresh(serializedObject, array);
                 if (row.Index < 0 || row.Index >= list.arraySize) {
                     return;
                 }

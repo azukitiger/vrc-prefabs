@@ -29,9 +29,7 @@ namespace VAP.Editor {
             string key = "VAP.Expressions." + editor.target.GetInstanceID();
             var frame = new VAPBox(key + ".FrameTime", "Frame Time", false) { Description = "Adds the Frame Time parameters, for smoothing and counting time in animators." };
             var enabled = frame.AddEnabled(() => Owner != null && Owner.frameTime, on => {
-                Serialized.Update();
-                Serialized.FindProperty(nameof(VAPExpressions.frameTime)).boolValue = on;
-                Serialized.ApplyModifiedProperties();
+                VAPEditorGUI.Store(Serialized, nameof(VAPExpressions.frameTime), property => property.boolValue = on);
             }, () => Locked, null, "Adds the Frame Time parameters to the avatar.");
             var factors = new FrameTimeFactorsGUI(Serialized, nameof(VAPExpressions.frameTimeFactors));
             frame.Body.Add(factors.Build());
@@ -48,8 +46,7 @@ namespace VAP.Editor {
                 if (!show) {
                     return;
                 }
-                Serialized.Update();
-                var frameTime = Serialized.FindProperty(nameof(VAPExpressions.frameTime));
+                var frameTime = VAPEditorGUI.Fresh(Serialized, nameof(VAPExpressions.frameTime));
                 frame.SetAllowed(Owner.frameTime);
                 enabled();
                 frame.SetHeader("Frame Time", null, VRCFuryWrap.Changed(frameTime) || VRCFuryWrap.Changed(Serialized.FindProperty(nameof(VAPExpressions.frameTimeFactors))));

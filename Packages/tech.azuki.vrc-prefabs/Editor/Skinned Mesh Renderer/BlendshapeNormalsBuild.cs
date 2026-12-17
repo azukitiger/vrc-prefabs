@@ -66,34 +66,32 @@ namespace VAP.Editor {
             var mesh = ControllerCopy.CopyKeepingName(source);
             mesh.ClearBlendShapes();
 
-            var deltaVertices = new Vector3[count];
-            var deltaNormals = new Vector3[count];
-            var deltaTangents = new Vector3[count];
+            var delta = new BlendShapeFrame(count);
             var shaped = new Vector3[count];
             for (int step = 0; step < source.blendShapeCount; step++) {
                 string name = source.GetBlendShapeName(step);
                 bool redo = names.Contains(name);
                 for (int frame = 0; frame < source.GetBlendShapeFrameCount(step); frame++) {
-                    source.GetBlendShapeFrameVertices(step, frame, deltaVertices, deltaNormals, deltaTangents);
+                    delta.Read(source, step, frame);
                     if (redo) {
                         for (int index = 0; index < count; index++) {
-                            shaped[index] = positions[index] + deltaVertices[index];
+                            shaped[index] = positions[index] + delta.Vertices[index];
                         }
 
                         var vectors = Shade(shaped, triangles, group, groupCount);
                         for (int index = 0; index < count; index++) {
-                            deltaNormals[index] = vectors[index] - baseNormals[index];
-                            finalNormals[index] = (normals[index] + deltaNormals[index]).normalized;
+                            delta.Normals[index] = vectors[index] - baseNormals[index];
+                            finalNormals[index] = (normals[index] + delta.Normals[index]).normalized;
                         }
                         scratchMesh.vertices = shaped;
                         scratchMesh.normals = finalNormals;
                         scratchMesh.RecalculateTangents();
                         var tangentValues = scratchMesh.tangents;
                         for (int index = 0; index < count; index++) {
-                            deltaTangents[index] = (Vector3)(tangentValues[index] - baseTangents[index]);
+                            delta.Tangents[index] = (Vector3)(tangentValues[index] - baseTangents[index]);
                         }
                     }
-                    mesh.AddBlendShapeFrame(name, source.GetBlendShapeFrameWeight(step, frame), deltaVertices, deltaNormals, deltaTangents);
+                    delta.Write(mesh, name, source.GetBlendShapeFrameWeight(step, frame));
                 }
             }
             Object.DestroyImmediate(scratchMesh);

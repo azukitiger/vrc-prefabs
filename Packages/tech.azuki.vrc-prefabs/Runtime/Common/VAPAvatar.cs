@@ -10,6 +10,19 @@ namespace VAP {
         public static VRCAvatarDescriptor Descriptor(Component component) =>
             component == null ? null : component.GetComponentInParent<VRCAvatarDescriptor>(true);
 
+        public static VRCAvatarDescriptor RootDescriptor(GameObject avatarRoot, string log) {
+            var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
+            if (descriptor == null) {
+                Debug.LogWarning(log + "No VRC Avatar Descriptor on the avatar root; skipped.", avatarRoot);
+            }
+            return descriptor;
+        }
+
+        public static Animator Humanoid(GameObject avatarRoot) {
+            var animator = avatarRoot.GetComponent<Animator>();
+            return animator != null && animator.avatar != null && animator.avatar.isHuman ? animator : null;
+        }
+
         public static int Depth(Transform transform) {
             int depth = 0;
             for (; transform.parent != null; transform = transform.parent) {

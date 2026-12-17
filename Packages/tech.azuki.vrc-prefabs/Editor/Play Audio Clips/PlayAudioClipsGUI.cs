@@ -128,8 +128,7 @@ namespace VAP.Editor {
                 field.style.marginTop = field.style.marginBottom = 1f;
                 var warning = VAPUI.StatusIcon();
                 field.RegisterValueChangedCallback(change => {
-                    serializedObject.Update();
-                    var array = serializedObject.FindProperty(arrayPath);
+                    var array = VAPEditorGUI.Fresh(serializedObject, arrayPath);
                     if (array != null && row.Index < array.arraySize) {
                         array.GetArrayElementAtIndex(row.Index).objectReferenceValue = change.newValue;
                         serializedObject.ApplyModifiedProperties();

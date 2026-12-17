@@ -89,8 +89,7 @@ namespace VAP.Editor {
         }
 
         void Write(int index, Action<SerializedProperty> set) {
-            serializedObject.Update();
-            var items = serializedObject.FindProperty(property);
+            var items = VAPEditorGUI.Fresh(serializedObject, property);
             if (index < 0 || index >= items.arraySize) {
                 return;
             }

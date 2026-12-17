@@ -190,7 +190,9 @@ namespace VAP.Editor {
                 }).ToArray();
             }
         }
-        internal static IEnumerable<AnimatorController> FullControllers(Component vrcFury) {
+        internal static IEnumerable<AnimatorController> FullControllers(Component vrcFury) => FullControllerReferences(vrcFury).OfType<AnimatorController>();
+
+        internal static IEnumerable<Object> FullControllerReferences(Component vrcFury) {
             if (vrcFury == null) {
                 yield break;
             }
@@ -198,9 +200,7 @@ namespace VAP.Editor {
             using var serializedObject = new SerializedObject(vrcFury);
             var controllers = serializedObject.FindProperty("content.controllers");
             for (int index = 0; index < (controllers?.arraySize ?? 0); index++) {
-                if (controllers.GetArrayElementAtIndex(index).FindPropertyRelative("controller.objRef")?.objectReferenceValue is AnimatorController controller) {
-                    yield return controller;
-                }
+                yield return controllers.GetArrayElementAtIndex(index).FindPropertyRelative("controller.objRef")?.objectReferenceValue;
             }
         }
 

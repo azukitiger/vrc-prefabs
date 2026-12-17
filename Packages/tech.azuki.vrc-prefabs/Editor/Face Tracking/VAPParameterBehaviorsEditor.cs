@@ -174,11 +174,7 @@ namespace VAP.Editor {
             }
             shown.Clear();
             if (Tab != TabTrackingKey) {
-                for (int index = 0; index < list.arraySize; index++) {
-                    if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(index))) == Tab) {
-                        shown.Add(index);
-                    }
-                }
+                ShowTab(list);
             }
             VAPUI.SetVisible(note, Tab != TabTrackingKey && HasProblem(list));
             VAPUI.SetVisible(blendshapeExtras, Tab == TabBlendshape);
@@ -189,23 +185,26 @@ namespace VAP.Editor {
             }
         }
 
+        void ShowTab(SerializedProperty list) {
+            for (int index = 0; index < list.arraySize; index++) {
+                if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(index))) == Tab) {
+                    shown.Add(index);
+                }
+            }
+        }
+
         void DrawLists() {
             if (target == null || targets.Length != 1) {
                 return;
             }
-            serializedObject.Update();
-            var list = serializedObject.FindProperty("parameterBehaviors");
+            var list = VAPEditorGUI.Fresh(serializedObject, "parameterBehaviors");
             var keyList = serializedObject.FindProperty("trackingKeyBehaviors");
             using (new EditorGUI.DisabledScope(Locked)) {
                 if (Tab == TabTrackingKey) {
                     GetTrackingList(keyList).DoLayoutList();
                 } else {
                     shown.Clear();
-                    for (int index = 0; index < list.arraySize; index++) {
-                        if (TabOfMode(ModeOf(list.GetArrayElementAtIndex(index))) == Tab) {
-                            shown.Add(index);
-                        }
-                    }
+                    ShowTab(list);
                     shownSnapshot = shown.ToArray();
                     GetList(list).DoLayoutList();
                 }
@@ -403,8 +402,7 @@ namespace VAP.Editor {
                     FaceTrackingClipboard.SerializeParameterBehaviors(copies));
             }
             menu.AddItem(DeleteContent, false, () => {
-                arrayObject.Update();
-                var property = arrayObject.FindProperty(path);
+                var property = VAPEditorGUI.Fresh(arrayObject, path);
                 if (arrayIndex < property.arraySize) {
                     property.DeleteArrayElementAtIndex(arrayIndex);
                 }
