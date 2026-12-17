@@ -44,9 +44,6 @@ namespace VAP {
         public int repeatCount = 1;
 
         [NotKeyable]
-        public float repeatDelay = 0.2f;
-
-        [NotKeyable]
         public string activeParameter = "";
 
         [NotKeyable]
