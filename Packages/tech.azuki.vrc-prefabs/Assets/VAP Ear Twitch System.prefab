@@ -52,8 +52,7 @@ MonoBehaviour:
   intervalMin: 6
   intervalMax: 12
   duration: 0.15
-  repeatChance: 0.25
+  repeatChance: 0.3
   repeatCount: 1
-  repeatDelay: 0.2
   activeParameter: EarTwitchActive
   sync: 1
