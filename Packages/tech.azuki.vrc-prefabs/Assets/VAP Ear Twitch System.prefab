@@ -46,11 +46,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   outputs:
   - parameter: VAP/Ear/Left_Twitch
-    value: 3
+    value: 5
   - parameter: VAP/Ear/Right_Twitch
-    value: 3
-  intervalMin: 5
-  intervalMax: 10
+    value: 5
+  intervalMin: 6
+  intervalMax: 12
   duration: 0.15
   repeatChance: 0.25
   repeatCount: 1

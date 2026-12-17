@@ -183,7 +183,7 @@ namespace VAP.Editor {
                     Parameter(controller, output.parameter, AnimatorControllerParameterType.Float, 0f);
                 }
                 Parameter(controller, Wait(trigger), AnimatorControllerParameterType.Float, 1f / Longest);
-                Parameter(controller, Pick(trigger), AnimatorControllerParameterType.Float, 0f);
+                Parameter(controller, Pick(trigger), AnimatorControllerParameterType.Int, 0f);
                 Parameter(controller, Repeat(trigger), AnimatorControllerParameterType.Bool, 0f);
                 if (trigger.repeatChance > 0f) {
                     Parameter(controller, Count(trigger), AnimatorControllerParameterType.Int, 0f);
@@ -211,7 +211,7 @@ namespace VAP.Editor {
                 wait.speedParameterActive = true;
                 var drives = new List<VRC_AvatarParameterDriver.Parameter> {
                     Random(Wait(trigger), 1f / Longest, 1f / Shortest),
-                    Random(Pick(trigger), 0f, 1f),
+                    Random(Pick(trigger), 0f, outputs.Count),
                     new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = Repeat(trigger), chance = Mathf.Clamp01(trigger.repeatChance) },
                 };
                 if (trigger.repeatChance > 0f) {
@@ -243,14 +243,15 @@ namespace VAP.Editor {
                     Transition(off, wait, null, (AnimatorConditionMode.If, 0f, active));
                 }
 
+                if (outputs.Count > 1) {
+                    Transition(wait, wait, 1f, (AnimatorConditionMode.Greater, outputs.Count - 1, Pick(trigger)));
+                }
+
                 for (int index = 0; index < outputs.Count; index++) {
                     var play = State("Trigger " + outputs[index].parameter, TriggerClip(index), ControllerCopy.Grid(column + 1, index));
                     var conditions = new List<(AnimatorConditionMode, float, string)>();
-                    if (index > 0) {
-                        conditions.Add((AnimatorConditionMode.Greater, (float)index / outputs.Count, Pick(trigger)));
-                    }
-                    if (index < outputs.Count - 1) {
-                        conditions.Add((AnimatorConditionMode.Less, (float)(index + 1) / outputs.Count, Pick(trigger)));
+                    if (outputs.Count > 1) {
+                        conditions.Add((AnimatorConditionMode.Equals, index, Pick(trigger)));
                     }
                     Transition(wait, play, 1f, conditions.ToArray());
                     if (synced) {
