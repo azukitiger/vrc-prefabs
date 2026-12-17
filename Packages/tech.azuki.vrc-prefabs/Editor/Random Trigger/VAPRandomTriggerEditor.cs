@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace VAP.Editor {
+    [CustomEditor(typeof(VAPRandomTrigger))]
+    [CanEditMultipleObjects]
+    public class VAPRandomTriggerEditor : UnityEditor.Editor {
+        static readonly GUIContent ParameterLabel = new GUIContent("Parameter");
+        static readonly GUIContent ValueLabel = new GUIContent("Value");
+        static readonly GUIContent IntervalMinLabel = new GUIContent("Shortest Interval");
+        static readonly GUIContent IntervalMaxLabel = new GUIContent("Longest Interval");
+        static readonly GUIContent DurationLabel = new GUIContent("Duration");
+        static readonly GUIContent RepeatChanceLabel = new GUIContent("Repeat Chance");
+        static readonly GUIContent RepeatCountLabel = new GUIContent("Repeat Times");
+        static readonly GUIContent RepeatDelayLabel = new GUIContent("Repeat Delay");
+        static readonly GUIContent ActiveLabel = new GUIContent("Active Parameter");
+        static readonly GUIContent SyncLabel = new GUIContent("Sync");
+        const float ValueWidth = 50f;
+
+        bool Single => targets.Length == 1;
+
+        VisualElement content, messages;
+        VAPList outputs;
+        string messagesKey;
+
+        public override VisualElement CreateInspectorGUI() {
+            var root = new VisualElement();
+            content = new VisualElement();
+            root.Add(content);
+            outputs = new VAPList(serializedObject, nameof(VAPRandomTrigger.outputs), MakeOutput, BindOutput, element => {
+                element.FindPropertyRelative(nameof(VAPRandomTrigger.Output.parameter)).stringValue = "";
+                element.FindPropertyRelative(nameof(VAPRandomTrigger.Output.value)).floatValue = 1f;
+            }, Refresh);
+            foreach (var (title, description, paths) in Sections) {
+                var section = VAPUI.Section(content, title, description, true);
+                foreach (string path in paths) {
+                    section.Add(Field(path, Labels[path]));
+                }
+            }
+            VAPUI.Section(content, "Outputs", "Each trigger picks one parameter at random and sets it to its value. It is 0 otherwise.", true).Add(outputs.Root);
+            messages = new VisualElement();
+            root.Add(messages);
+            Refresh();
+            VAPUI.Every(root, 200, Refresh);
+            VAPInspectorHeader.Attach(root, "VRC Random Trigger", this);
+            return VAPPrefabLock.AddEditButton(root, this);
+        }
+
+        static readonly (string title, string description, string[] paths)[] Sections = {
+            ("Timing", "Waits a random time between the shortest and longest interval, then triggers and fades back over the duration.", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration) }),
+            ("Repeat", "By chance, triggers the same parameter again a set number of times.", new[] { nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.repeatCount), nameof(VAPRandomTrigger.repeatDelay) }),
+            ("Control", "An optional Bool that turns triggering on and off, and whether other players see the same triggers.", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.sync) }),
+        };
+
+        static readonly Dictionary<string, GUIContent> Labels = new Dictionary<string, GUIContent> {
+            [nameof(VAPRandomTrigger.intervalMin)] = IntervalMinLabel,
+            [nameof(VAPRandomTrigger.intervalMax)] = IntervalMaxLabel,
+            [nameof(VAPRandomTrigger.duration)] = DurationLabel,
+            [nameof(VAPRandomTrigger.repeatChance)] = RepeatChanceLabel,
+            [nameof(VAPRandomTrigger.repeatCount)] = RepeatCountLabel,
+            [nameof(VAPRandomTrigger.repeatDelay)] = RepeatDelayLabel,
+            [nameof(VAPRandomTrigger.activeParameter)] = ActiveLabel,
+            [nameof(VAPRandomTrigger.sync)] = SyncLabel,
+        };
+
+        static PropertyField Field(string path, GUIContent label) => new PropertyField { bindingPath = path, label = label.text };
+
+        VAPListRow MakeOutput() {
+            var row = new VAPListRow();
+            var parameter = new TextField(ParameterLabel.text);
+            var value = new FloatField(ValueLabel.text);
+            parameter.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPRandomTrigger.Output.parameter)).stringValue = change.newValue));
+            value.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPRandomTrigger.Output.value)).floatValue = change.newValue));
+            row.Root.Add(Line(parameter, value));
+            return row;
+        }
+
+        static VisualElement Line(TextField parameter, FloatField value) {
+            parameter.labelElement.style.minWidth = parameter.labelElement.style.width = StyleKeyword.Auto;
+            parameter.labelElement.style.marginRight = 4f;
+            value.labelElement.style.minWidth = value.labelElement.style.width = StyleKeyword.Auto;
+            value.labelElement.style.marginRight = 4f;
+            VAPUI.Grow(parameter);
+            parameter.style.marginLeft = 0f;
+            parameter.style.marginRight = 4f;
+            value.style.width = ValueWidth + 44f;
+            value.style.flexShrink = 0f;
+            value.style.marginLeft = value.style.marginRight = 0f;
+            var line = VAPUI.Row(parameter, value);
+            line.style.marginTop = line.style.marginBottom = 1f;
+            return line;
+        }
+
+        void BindOutput(VAPListRow row, SerializedProperty element, bool added) {
+            var parameter = row.Root.Q<TextField>();
+            var value = row.Root.Q<FloatField>();
+            var parameterProperty = element.FindPropertyRelative(nameof(VAPRandomTrigger.Output.parameter));
+            var valueProperty = element.FindPropertyRelative(nameof(VAPRandomTrigger.Output.value));
+            VAPUI.Set(parameter, parameterProperty.stringValue);
+            VAPUI.Set(value, valueProperty.floatValue);
+            VAPUI.SetOverride(parameter, !added && parameterProperty.prefabOverride);
+            VAPUI.SetOverride(value, !added && valueProperty.prefabOverride);
+        }
+
+        void Write(int index, Action<SerializedProperty> set) {
+            var items = VAPEditorGUI.Fresh(serializedObject, nameof(VAPRandomTrigger.outputs));
+            if (index < 0 || index >= items.arraySize) {
+                return;
+            }
+            set(items.GetArrayElementAtIndex(index));
+            serializedObject.ApplyModifiedProperties();
+        }
+
+        void Refresh() {
+            if (target == null || serializedObject == null) {
+                return;
+            }
+            serializedObject.Update();
+            bool locked = targets.Any(VAPPrefabLock.IsFromPrefab);
+            content.SetEnabled(!locked);
+            VAPUI.SetVisible(outputs.Root, Single);
+            outputs.Refresh(!locked && Single, !locked && Single);
+            RefreshMessages((VAPRandomTrigger)target);
+        }
+
+        void RefreshMessages(VAPRandomTrigger trigger) {
+            var list = new List<(string text, HelpBoxMessageType type)>();
+            if (Single) {
+                if (RandomTriggerBuild.Problem(trigger) is string problem) {
+                    list.Add((problem, HelpBoxMessageType.Warning));
+                }
+                foreach (var (name, by) in RandomTriggerBuild.Repeats(trigger)) {
+                    list.Add((RandomTriggerBuild.RepeatMessage(name, by), HelpBoxMessageType.Error));
+                }
+                var synced = RandomTriggerBuild.SyncedParameters(trigger).ToList();
+                if (synced.Count > 0) {
+                    list.Add(($"Uses {synced.Count} synced bit{(synced.Count == 1 ? "" : "s")}: " + string.Join(", ", synced) + ".", HelpBoxMessageType.Info));
+                }
+            }
+            string key = string.Join("|", list.Select(item => item.type + item.text));
+            if (key == messagesKey) {
+                return;
+            }
+            messagesKey = key;
+            messages.Clear();
+            foreach (var (text, type) in list) {
+                messages.Add(new HelpBox(text, type));
+            }
+        }
+    }
+}

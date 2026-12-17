@@ -321,6 +321,10 @@ namespace VAP {
         }
 
         [NotKeyable]
+        [Range(0.01f, 0.99f)]
+        public float pupilNeutral = 0.5f;
+
+        [NotKeyable]
         public DilationRange pupilRangeLow = new DilationRange { min = 0f, max = 0.75f };
 
         [NotKeyable]

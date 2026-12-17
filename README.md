@@ -24,6 +24,7 @@
   - [🧩 VRC Face Tracking BlendShape Set](#-vrc-face-tracking-blendshape-set)
   - [🧩 VRC Face Tracking BlendShape Set Hook](#-vrc-face-tracking-blendshape-set-hook)
   - [🧩 VRC Face Tracking Parameter Behaviors](#-vrc-face-tracking-parameter-behaviors)
+  - [🧩 VRC Random Trigger](#-vrc-random-trigger)
   - [🧩 VRC Remove Empty SubMenus](#-vrc-remove-empty-submenus)
   - [🧩 VRCFury Full Controller](#-vrcfury-full-controller)
   - [🧩 VRCFury Toggle](#-vrcfury-toggle)
@@ -480,8 +481,9 @@ Fully constricted lands on **Min Constrict Value**, fully dilated on **Max Dilat
 |-|-|
 | Enabled | Turns pupil dilation on. Off on newly added components. While off, the table, **Blink Dilation** and **Pupil Behavior** are greyed out and nothing is added for the pupils |
 | Set Constricted | The values when the setting is at `0`. Defaults to `0` and `0.75` |
-| Set Neutral | The values when the setting is at `0.5`. Defaults to `0` and `1`, which changes nothing |
+| Set Neutral | The values when the setting is at the **Neutral Value**. Defaults to `0` and `1`, which changes nothing |
 | Set Dilated | The values when the setting is at `1`. Defaults to `0.25` and `1` |
+| Neutral Value | The neutral point everywhere: the setting where **Set Neutral** applies and its default, the **Entry** value that changes nothing, and the output at rest. Defaults to `0.5` |
 
 Settings in between blend between the rows.
 
@@ -500,7 +502,7 @@ Moves the pupils from parameters with the same graph as **Blink Behavior**, edit
 
 | Entry | Description |
 |-|-|
-| Entry (green) | Sets the dilation from its tree, on the same scale as the parameters: `0` constricts fully, `0.5` is neutral and `1` dilates fully. Without a tree it stays at `0.5` |
+| Entry (green) | Sets the dilation from its tree, on the same scale as the parameters: `0` constricts fully, the **Neutral Value** changes nothing and `1` dilates fully. Without a tree it stays at the **Neutral Value** |
 | Ease (pink) | Fades out within its own largest value of fully constricted or fully dilated. For example, a `-0.25` value takes `0.5` to `0.25` and `0.25` to `0`. Halfway along its parameter it takes `0.125` from `0.5` but only `0.0625` from `0.125`. The range comes from the tree's lowest and highest values |
 | Direct (yellow) | Added on top after every **Ease** entry of its eye and **Blink Dilation**, kept within **Dilation Range** |
 
@@ -514,7 +516,7 @@ Old lists convert on their own. **Eased Additive** entries become **Ease** entri
 | UserEyeTrackingSensitivity | Float | 0 to 1 | 0 moves the eyes as far as the tracking says, 1 doubles how far they move. Only used while the user's own eye tracking is on. |
 | EyeLook/Derp | Float | 0 to 1 | 0 is normal, 1 makes the eyes point apart, the left eye out to the left and the right eye out to the right. |
 | EyeLook/Blinking | Bool | Off or On | On blinks whenever VRChat's simulated eye tracking blinks, Off keeps the eyelids open. On by default. Not used while the user's own eye tracking is on. |
-| EyeLook/LeftDilation | Float | 0 to 1 | The user's dilation of the left eye: where neutral lands, with `0` and `1` staying in place. Defaults to `0.5`, which changes nothing. Saved and synced. Added at build time when it doesn't exist. |
+| EyeLook/LeftDilation | Float | 0 to 1 | The user's dilation of the left eye: where neutral lands, with `0` and `1` staying in place. Defaults to the **Neutral Value** (`0.5`), which changes nothing. Saved and synced. Added at build time when it doesn't exist. |
 | EyeLook/RightDilation | Float | 0 to 1 | Same for the right eye. When it is `None`, the right eye uses the left one. |
 
 The dilation parameters are only used when the pupil dilation is built. Existing ones can be picked in the **Eye Look Parameters** section of a [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements) or [VRCFury Full Controller](#-vrcfury-full-controller).
@@ -626,6 +628,24 @@ Adds **Parameter Behaviors** to the avatar descriptor's **Face Tracking** at bui
 | Tracking Key | Tab that limits, by Max or Min, every blendshape a Blendshapes Set uses for a tracking key or a group of keys (ex. `LipFunnel`) |
 | Generate Correctives Based on Tracking Keys | Under the **Blendshape** tab, on by default. Adds behaviors for blendshapes on the face tracking meshes named after two of the set's blendshapes followed by `Corrective` or `Morph` (ex. `MouthClosedLipPuckerCorrective`), driven by both. Uncheck any to leave it out |
 | Copy All and Paste | Copy behaviors between components |
+
+## 🧩 VRC Random Trigger
+
+Sets one of its output parameters at random intervals and fades it back, for things like ear twitches. Built into its own FX layer at build time.
+
+### Configuration
+| Setting | Description |
+|-|-|
+| Outputs | Animator parameters set during a trigger, each with its value (`1` by default). They are `0` otherwise. Each trigger picks one at random, with equal chance |
+| Shortest Interval & Longest Interval | Seconds between triggers, picked at random in between. Default `5` and `10` |
+| Duration | Seconds the output takes to fade from its value back to `0`. Default `0.15` |
+| Repeat Chance | Chance a trigger repeats. Default `0.25` |
+| Repeat Times | How many more times a repeating trigger sets the same output. Default `1` |
+| Repeat Delay | Seconds the output takes to fade back in to its value for each repeat. Default `0.2` |
+| Active Parameter | Optional Bool parameter; nothing triggers while it is off. Empty is always on |
+| Sync | `Animator Only` lets every player's client pick its own triggers and uses no synced bits. `Synced` lets the wearer pick them and adds one synced Bool per output, named after the output followed by `/Sync`, so everyone sees the same triggers. Remote players only play what they receive |
+
+The outputs, the **Active Parameter** and the `/Sync` parameters are made global. Helper parameters are named after the first output, followed by `/Wait`, `/Pick`, `/Repeat` and `/Count`. An output used by two Random Trigger components stops the build.
 
 ## 🧩 VRC Remove Empty SubMenus
 

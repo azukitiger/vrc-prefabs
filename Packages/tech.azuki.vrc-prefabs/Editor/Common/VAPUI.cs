@@ -82,6 +82,21 @@ namespace VAP.Editor {
             return body;
         }
 
+        internal static VisualElement Section(VisualElement root, string text, string description, bool divider) {
+            root.Add(new Label(text) { style = { unityFontStyleAndWeight = FontStyle.Bold, marginTop = root.childCount > 0 ? 12f : 0f } });
+            if (!string.IsNullOrEmpty(description)) {
+                var label = new Label(description) { style = { whiteSpace = WhiteSpace.Normal, fontSize = 11f, marginTop = 2f } };
+                label.style.color = SkinColor(new Color(0.7f, 0.7f, 0.7f), new Color(0.35f, 0.35f, 0.35f));
+                root.Add(label);
+            }
+            if (divider) {
+                root.Add(new VisualElement { style = { height = 1f, flexShrink = 0f, backgroundColor = Separator, marginTop = 2f, marginBottom = 4f } });
+            }
+            var body = new VisualElement();
+            root.Add(body);
+            return body;
+        }
+
         internal static readonly Color ErrorBorder = new Color32(200, 40, 40, 255);
 
         internal static VisualElement ErrorBox(string text) {
@@ -612,6 +627,29 @@ namespace VAP.Editor {
             if (!collapsible) {
                 box.SetExpanded(true);
             }
+            return box;
+        }
+
+        internal static VAPBox Flat(string key, string text) {
+            var box = new VAPBox(key, text, false, true, false);
+            box.SetExpanded(true);
+            box.SetBackground(Color.clear);
+            var style = box.Root.style;
+            style.marginTop = 12f;
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 0f;
+            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 0f;
+            var toggle = box.foldout.Q<Toggle>();
+            toggle.style.paddingLeft = 0f;
+            toggle.style.height = 20f;
+            var title = toggle.Q<Label>(className: Toggle.textUssClassName);
+            if (title != null) {
+                title.style.marginLeft = 0f;
+                title.style.unityFontStyleAndWeight = FontStyle.Bold;
+            }
+            box.rightBox.style.marginRight = 0f;
+            box.Body.style.marginLeft = 0f;
+            box.Body.style.paddingLeft = 0f;
+            box.Body.style.paddingRight = 0f;
             return box;
         }
 

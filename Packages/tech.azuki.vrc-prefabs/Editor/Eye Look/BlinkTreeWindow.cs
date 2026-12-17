@@ -413,7 +413,7 @@ namespace VAP.Editor {
         }
 
         void AddChild(VAPEyeLook target, int index, VAPEyeLook.BlinkTreeType? type) {
-            var child = new VAPEyeLook.BlinkChild { blink = Default(Absolute(target, index)) };
+            var child = new VAPEyeLook.BlinkChild { blink = Default(target, Absolute(target, index)) };
             if (type.HasValue) {
                 child.tree = NewTree(target, type.Value, child.blink);
             }
@@ -437,13 +437,18 @@ namespace VAP.Editor {
 
         bool AbsoluteInData(int index) => Kind.AbsoluteEntry && Eyes.Any(left => Reaches(Data.Trees, Data.EntryOf(left), index));
 
-        float Default(bool absolute) => absolute ? 0.5f : 0f;
+        float Default(VAPEyeLook target, bool absolute) => absolute ? Kind.EntryNeutral(target) : 0f;
+
+        static float ToEntry(float offset, float neutral) => offset < 0f ? neutral * (1f + offset) : neutral + (1f - neutral) * offset;
+
+        static float ToOffset(float entry, float neutral) => entry < neutral ? entry / neutral - 1f : (entry - neutral) / (1f - neutral);
 
         void Rescale(VAPEyeLook target, VAPEyeLook.BlinkChild item, bool absolute) {
             var trees = Kind.Trees(target);
+            float neutral = Kind.EntryNeutral(target);
             var leaves = item.tree < 0 || item.tree >= trees.Count ? new[] { item } : BlinkTrees.Reachable(trees, item.tree).SelectMany(index => trees[index].children).Where(child => child.tree < 0 || child.tree >= trees.Count);
             foreach (var leaf in leaves) {
-                leaf.blink = absolute ? Mathf.Clamp01(leaf.blink * 0.5f + 0.5f) : Mathf.Clamp(leaf.blink * 2f - 1f, -1f, 1f);
+                leaf.blink = absolute ? Mathf.Clamp01(ToEntry(Mathf.Clamp(leaf.blink, -1f, 1f), neutral)) : Mathf.Clamp(ToOffset(Mathf.Clamp01(leaf.blink), neutral), -1f, 1f);
             }
         }
 
@@ -491,7 +496,7 @@ namespace VAP.Editor {
             return slot >= BlinkTrees.DirectSide ? (Kind.DirectsOf(target, left), slot - BlinkTrees.DirectSide) : (Kind.EasesOf(target, left), slot - 1);
         }
 
-        void SetRoot(int side, VAPEyeLook.BlinkTreeType? type) => Edit(type.HasValue ? "Create Blink Tree" : "Remove Blink Tree", target => SetRootIndex(target, side, type.HasValue ? NewTree(target, type.Value, Default(Kind.AbsoluteEntry && BlinkTrees.Slot(side) == 0)) : -1));
+        void SetRoot(int side, VAPEyeLook.BlinkTreeType? type) => Edit(type.HasValue ? "Create Blink Tree" : "Remove Blink Tree", target => SetRootIndex(target, side, type.HasValue ? NewTree(target, type.Value, Default(target, Kind.AbsoluteEntry && BlinkTrees.Slot(side) == 0)) : -1));
 
         void AddEase(bool left) => Edit("Add Ease", target => Kind.EasesOf(target, left).Add(-1));
 

@@ -493,7 +493,7 @@ namespace VAP.Editor {
             VAPUI.Toggled(previewButton, Previewing);
             previewButton.AddToClassList(PreviewClass);
             previewButton.SetEnabled(human && !EditorApplication.isPlayingOrWillChangePlaymode);
-            var box = VAPBox.Section("VAP.EyeLook.Rotations." + target.GetInstanceID(), "Eye Rotations", false, eyeLook);
+            var box = VAPBox.Flat("VAP.EyeLook.Rotations." + target.GetInstanceID(), "Eye Rotations");
             box.Description = "How far the eyes turn, in degrees. Defaults come from the rig's Muscles & Settings.";
             box.AddRight(previewButton);
             middle.Add(box.Root);
@@ -830,6 +830,7 @@ namespace VAP.Editor {
             foreach (var group in new[] {
                 ("Contact Smoothing", Outputs<VAPContactSmoothing>()), ("PhysBone Smoothing", Outputs<VAPPhysBoneSmoothing>()),
                 ("Contacts", Sources(ContactSmoothingBuild.ReceiverType)), ("PhysBones", Sources(ContactSmoothingBuild.PhysBoneType)),
+                ("Random Trigger", descriptor.GetComponentsInChildren<VAPRandomTrigger>(true).SelectMany(RandomTriggerBuild.Outputs).Select(output => output.parameter).Distinct().OrderBy(parameter => parameter).ToArray()),
             }) {
                 if (group.Item2.Length > 0) {
                     groups.Add(group);

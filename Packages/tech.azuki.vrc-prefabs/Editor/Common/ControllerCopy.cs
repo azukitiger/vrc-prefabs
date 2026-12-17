@@ -11,6 +11,8 @@ namespace VAP.Editor {
     internal static class ControllerCopy {
         internal const string DirectWeight = "VAP/DirectWeight";
 
+        internal static Vector3 Grid(int column, int row) => new Vector3(column * 250f, row * 80f, 0f);
+
         internal static GameObject LastChild(GameObject avatarRoot, string name) {
             var owner = new GameObject(name);
             owner.transform.SetParent(avatarRoot.transform, false);

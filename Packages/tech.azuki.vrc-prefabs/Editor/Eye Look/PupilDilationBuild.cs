@@ -178,7 +178,7 @@ namespace VAP.Editor {
             }
             var added = new List<VRCExpressionParameters.Parameter>();
             foreach (string parameter in new[] { map["pupilSetL"], map["pupilSetR"] }.Distinct().Where(parameterName => !existing.Contains(parameterName))) {
-                added.Add(new VRCExpressionParameters.Parameter { name = parameter, valueType = VRCExpressionParameters.ValueType.Float, defaultValue = Neutral, saved = true, networkSynced = true });
+                added.Add(new VRCExpressionParameters.Parameter { name = parameter, valueType = VRCExpressionParameters.ValueType.Float, defaultValue = SetNeutral(eyeLook), saved = true, networkSynced = true });
             }
             VRCExpressionParameters parameters = null;
             if (added.Count > 0) {
@@ -314,11 +314,14 @@ namespace VAP.Editor {
 
         static (float min, float max) Range(VAPEyeLook eyeLook, float set) {
             var rows = new[] { eyeLook.pupilRangeLow, eyeLook.pupilRangeNeutral, eyeLook.pupilRangeHigh };
-            float fraction = Mathf.Clamp01(set) / Neutral;
-            int index = Mathf.Min(1, (int)fraction);
-            float blend = fraction - index;
+            float neutral = SetNeutral(eyeLook);
+            set = Mathf.Clamp01(set);
+            int index = set < neutral ? 0 : 1;
+            float blend = index == 0 ? set / neutral : (set - neutral) / (1f - neutral);
             return (Mathf.Lerp(Mathf.Clamp01(rows[index].min), Mathf.Clamp01(rows[index + 1].min), blend), Mathf.Lerp(Mathf.Clamp01(rows[index].max), Mathf.Clamp01(rows[index + 1].max), blend));
         }
+
+        internal static float SetNeutral(VAPEyeLook eyeLook) => eyeLook == null ? Neutral : Mathf.Clamp(eyeLook.pupilNeutral, 0.01f, 0.99f);
 
         internal static float Map(VAPEyeLook eyeLook, float dilation, float set) {
             if (eyeLook == null) {
@@ -327,14 +330,16 @@ namespace VAP.Editor {
             var (min, max) = Range(eyeLook, set);
             float mid = Mathf.Clamp(set, Mathf.Min(min, max), Mathf.Max(min, max));
             dilation = Mathf.Clamp01(dilation);
-            return dilation <= Neutral ? Mathf.Lerp(min, mid, dilation / Neutral) : Mathf.Lerp(mid, max, (dilation - Neutral) / (1f - Neutral));
+            float neutral = SetNeutral(eyeLook);
+            return dilation <= neutral ? Mathf.Lerp(min, mid, dilation / neutral) : Mathf.Lerp(mid, max, (dilation - neutral) / (1f - neutral));
         }
 
         static float[] SetKnots(VAPEyeLook eyeLook) {
-            var knots = new List<float> { 0f, Neutral, 1f };
+            float neutral = SetNeutral(eyeLook);
+            var knots = new List<float> { 0f, neutral, 1f };
             var gaps = new Func<float, float>[] { set => set - Range(eyeLook, set).min, set => set - Range(eyeLook, set).max, set => Range(eyeLook, set).min - Range(eyeLook, set).max };
             for (int index = 0; index < 2; index++) {
-                float start = index * Neutral, end = start + Neutral;
+                float start = index == 0 ? 0f : neutral, end = index == 0 ? neutral : 1f;
                 foreach (var gap in gaps) {
                     float startGap = gap(start), endGap = gap(end);
                     if (startGap * endGap < 0f) {
@@ -367,6 +372,7 @@ namespace VAP.Editor {
             readonly Dictionary<string, string> names;
             readonly bool[] blinks;
             readonly List<Object> made;
+            readonly float neutral;
             readonly string speed;
             readonly List<(string name, AnimatorControllerParameterType type, float value)> parameters = new List<(string, AnimatorControllerParameterType, float)>();
             internal readonly List<string> Globals = new List<string> { Weight };
@@ -379,6 +385,7 @@ namespace VAP.Editor {
                 this.names = names;
                 this.blinks = blinks;
                 this.made = made;
+                neutral = SetNeutral(eyeLook);
                 speed = SpeedParameter();
             }
 
@@ -475,7 +482,7 @@ namespace VAP.Editor {
                 if (amount == 0f) {
                     return Aap(name + " None", Write(side), 0f);
                 }
-                var knots = Knots(amount, range).Concat(new[] { Neutral, Reaching(Neutral, amount, range) }).Select(knot => Mathf.Round(Mathf.Clamp01(knot) * 10000f) / 10000f).Distinct().OrderBy(knot => knot);
+                var knots = Knots(amount, range).Concat(new[] { neutral, Reaching(neutral, amount, range) }).Select(knot => Mathf.Round(Mathf.Clamp01(knot) * 10000f) / 10000f).Distinct().OrderBy(knot => knot);
                 return Points(name + " " + amount, Source(side), side, knots, knot => Map(eyeLook, Settled(knot, amount, range), set) - Map(eyeLook, knot, set), (knot, value) => "at " + knot);
             }
 
@@ -508,11 +515,11 @@ namespace VAP.Editor {
                 var knots = SetKnots(eyeLook).ToList();
                 for (int index = knots.Count - 2; index >= 1; index--) {
                     float start = knots[index - 1], end = knots[index + 1], fraction = (knots[index] - start) / (end - start);
-                    if (new[] { 0f, Neutral, 1f }.All(dilation => Mathf.Abs(Mathf.Lerp(Map(eyeLook, dilation, start), Map(eyeLook, dilation, end), fraction) - Map(eyeLook, dilation, knots[index])) < 0.0001f)) {
+                    if (new[] { 0f, neutral, 1f }.All(dilation => Mathf.Abs(Mathf.Lerp(Map(eyeLook, dilation, start), Map(eyeLook, dilation, end), fraction) - Map(eyeLook, dilation, knots[index])) < 0.0001f)) {
                         knots.RemoveAt(index);
                     }
                 }
-                bool Same(float first, float second) => new[] { 0f, Neutral, 1f }.All(dilation => Mathf.Abs(Map(eyeLook, dilation, first) - Map(eyeLook, dilation, second)) < 0.0001f);
+                bool Same(float first, float second) => new[] { 0f, neutral, 1f }.All(dilation => Mathf.Abs(Map(eyeLook, dilation, first) - Map(eyeLook, dilation, second)) < 0.0001f);
                 while (knots.Count > 1 && Same(knots[0], knots[1])) {
                     knots.RemoveAt(0);
                 }
@@ -521,7 +528,7 @@ namespace VAP.Editor {
                 }
                 Motion At(float set) {
                     string name = "VAP " + side + " " + SetLabel(set);
-                    var line = Points("VAP " + side + " Range", Source(sideIndex), sideIndex, new[] { 0f, Neutral, 1f }, dilation => Map(eyeLook, dilation, set), (dilation, value) => RangeLabel(set, value));
+                    var line = Points("VAP " + side + " Range", Source(sideIndex), sideIndex, new[] { 0f, neutral, 1f }, dilation => Map(eyeLook, dilation, set), (dilation, value) => RangeLabel(set, value));
                     return eased[sideIndex].Count == 0 ? line : Direct(name, new[] { Child(line) }.Concat(eased[sideIndex].Select(factory => Child(factory(set)))).ToArray());
                 }
                 string RangeLabel(float set, float value) {
@@ -536,7 +543,7 @@ namespace VAP.Editor {
                 string SetLabel(float set) {
                     if (Mathf.Abs(set) < 0.0001f) {
                         return "Set Constricted";
-                    } else if (Mathf.Abs(set - Neutral) < 0.0001f) {
+                    } else if (Mathf.Abs(set - SetNeutral(eyeLook)) < 0.0001f) {
                         return "Set Neutral";
                     } else if (Mathf.Abs(set - 1f) < 0.0001f) {
                         return "Set Dilated";
@@ -571,11 +578,11 @@ namespace VAP.Editor {
                 foreach (int side in Both) {
                     direct[side] = behaviors.DirectsOf(side == Left).Any(behaviors.Uses);
                     if (direct[side]) {
-                        Parameter(Total(side), Neutral, false);
+                        Parameter(Total(side), neutral, false);
                         reset.Add((Total(side), 0f));
                     }
-                    Parameter(Input(side), Neutral, false);
-                    Parameter(Output(side), Neutral);
+                    Parameter(Input(side), neutral, false);
+                    Parameter(Output(side), neutral);
                     reset.Add((Output(side), 0f));
                 }
                 trees.Add(Child(Aap("VAP Reset Pupils", reset)));
@@ -584,7 +591,7 @@ namespace VAP.Editor {
                     trees.Add(Child(Node(name, behaviors.EntryOf(side == Left), child => Aap(name + " " + Mathf.Clamp01(child.blink), Input(side), Mathf.Clamp01(child.blink)), new HashSet<int>())));
                 }
                 foreach (string set in Both.Select(Set).Distinct()) {
-                    Parameter(set, Neutral);
+                    Parameter(set, SetNeutral(eyeLook));
                 }
                 foreach (string parameter in behaviors.Parameters()) {
                     Parameter(parameter, 0f);

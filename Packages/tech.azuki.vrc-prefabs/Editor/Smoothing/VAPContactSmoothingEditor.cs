@@ -60,15 +60,16 @@ namespace VAP.Editor {
             root.Add(content);
             input = new Pick(this, PhysBone ? PhysBoneLabel : ContactLabel, PhysBone ? nameof(VAPPhysBoneSmoothing.physBoneParameter) : nameof(VAPContactSmoothing.contactParameter),
                 PhysBone ? "No PhysBone parameters found" : "No contacts found");
-            content.Add(input.Root);
+            VAPUI.Section(content, PhysBone ? "PhysBone" : "Contact", PhysBone ? "The PhysBone parameter to smooth, from a component on this object." : "The contact parameter to smooth, from a component on this object.", true).Add(input.Root);
+            var smoothingSection = VAPUI.Section(content, "Smoothing", "How fast the output follows the input. Higher follows faster.", true);
             rise = new Factor(this, nameof(VAPSmoothing.smoothing), nameof(VAPSmoothing.customSpeed), nameof(VAPSmoothing.splitSmoothing));
             drop = new Factor(this, nameof(VAPSmoothing.decreaseSmoothing), nameof(VAPSmoothing.decreaseCustomSpeed), null);
-            content.Add(rise.Root);
-            content.Add(drop.Root);
-            content.Add(Field(nameof(VAPSmoothing.passes), PassesLabel));
+            smoothingSection.Add(rise.Root);
+            smoothingSection.Add(drop.Root);
+            smoothingSection.Add(Field(nameof(VAPSmoothing.passes), PassesLabel));
             output = Text(nameof(VAPSmoothing.outputParameter), OutputLabel);
             outputPlaceholder = VAPUI.Placeholder(output, () => Single ? ContactSmoothingBuild.Output((VAPSmoothing)target, ContactSmoothingBuild.Input((VAPSmoothing)target)) : null);
-            content.Add(output);
+            VAPUI.Section(content, "Output", "The parameter that receives the smoothed value.", true).Add(output);
 
             timerBody = new VisualElement();
             timerParameter = Text(nameof(VAPSmoothing.timerParameter), TimerParameterLabel);

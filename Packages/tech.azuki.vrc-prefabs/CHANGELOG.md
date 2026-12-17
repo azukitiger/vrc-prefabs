@@ -1,3 +1,6 @@
+# Version 3.8.1
+- Allow configuring what the Neutral value is for pupils.
+
 # Version 3.8.0
 - Fixed wrapping components reloading when making reverts.
 - Replaced lists with graphs for Blink & Pupil behaviors.
