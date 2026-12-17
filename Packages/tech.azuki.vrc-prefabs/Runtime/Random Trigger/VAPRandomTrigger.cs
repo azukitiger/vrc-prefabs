@@ -41,7 +41,8 @@ namespace VAP {
 
         [NotKeyable]
         [Min(1)]
-        public int repeatCount = 1;
+        [UnityEngine.Serialization.FormerlySerializedAs("repeatCount")]
+        public int maxRepeats = 1;
 
         [NotKeyable]
         public string activeParameter = "";

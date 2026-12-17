@@ -21,8 +21,10 @@ namespace VAP.Editor {
             PrefabUtility.prefabInstanceUpdated += root => SetAll(root, true);
             PrefabUtility.prefabInstanceReverting += Remember;
             PrefabUtility.prefabInstanceReverted += RestorePending;
+#if UNITY_6000_0_OR_NEWER
             PrefabUtility.prefabInstanceApplying += Remember;
             PrefabUtility.prefabInstanceApplied += RestorePending;
+#endif
             Selection.selectionChanged += () => {
                 rebuilt.Clear();
                 HideSelected();
