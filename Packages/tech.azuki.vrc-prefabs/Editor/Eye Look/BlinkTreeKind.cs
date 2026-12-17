@@ -13,6 +13,7 @@ namespace VAP.Editor {
         internal string EntryText;
         internal bool AbsoluteEntry;
         internal string EntryTip;
+        internal Func<VAPEyeLook, float> EntryNeutral = target => 0.5f;
         internal string EmptyEntryText;
         internal string TreesField;
         internal string EntryField;
@@ -131,7 +132,8 @@ namespace VAP.Editor {
             HeightKey = "VAP.EyeLook.PupilPreviewHeight",
             EntryText = "Dilation",
             AbsoluteEntry = true,
-            EntryTip = "How much the pupil dilates: 0 constricts fully, 0.5 is neutral and 1 dilates fully.",
+            EntryTip = "How much the pupil dilates: 0 constricts fully, the Neutral Value changes nothing and 1 dilates fully.",
+            EntryNeutral = PupilDilationBuild.SetNeutral,
             EmptyEntryText = "Neutral",
             TreesField = nameof(VAPEyeLook.pupilTrees),
             EntryField = nameof(VAPEyeLook.pupilEntryLeft),
