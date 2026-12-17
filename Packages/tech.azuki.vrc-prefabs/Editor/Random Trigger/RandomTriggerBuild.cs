@@ -209,7 +209,7 @@ namespace VAP.Editor {
                 var drives = new List<VRC_AvatarParameterDriver.Parameter> {
                     Random(Wait(trigger), 1f / Longest, 1f / Shortest),
                     Random(Pick(trigger), 0f, outputs.Count),
-                    new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = Repeat(trigger), chance = Mathf.Clamp01(trigger.repeatChance) },
+                    RepeatRoll(),
                 };
                 if (trigger.repeatChance > 0f) {
                     drives.Add(Set(Count(trigger), Times(trigger)));
@@ -258,6 +258,7 @@ namespace VAP.Editor {
                         var gap = State("Gap " + outputs[index].parameter, Clip("Gap", null, null), ControllerCopy.Grid(column + 2, index));
                         var reset = new List<VRC_AvatarParameterDriver.Parameter> {
                             new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = Count(trigger), value = -1f },
+                            RepeatRoll(),
                         };
                         if (synced) {
                             reset.Add(Set(Synced(outputs[index].parameter), 0f));
@@ -275,6 +276,9 @@ namespace VAP.Editor {
                 controller.layers = new[] { new AnimatorControllerLayer { name = "VAP Random Trigger " + Outputs(trigger)[0].parameter, defaultWeight = 1f, stateMachine = machine } };
                 return controller;
             }
+
+            VRC_AvatarParameterDriver.Parameter RepeatRoll() =>
+                new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = Repeat(trigger), chance = Mathf.Clamp01(trigger.repeatChance) };
 
             float Duration => Mathf.Max(MinimumTime, trigger.duration);
 
