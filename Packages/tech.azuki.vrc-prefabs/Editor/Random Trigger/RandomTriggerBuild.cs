@@ -75,9 +75,6 @@ namespace VAP.Editor {
             if (trigger.duration <= 0f) {
                 return "The duration must be above 0 seconds.";
             }
-            if (trigger.repeatChance > 0f && trigger.repeatDelay <= 0f) {
-                return "The repeat delay must be above 0 seconds.";
-            }
             if (outputs.Any(output => output.parameter == trigger.activeParameter)) {
                 return "The active parameter cannot also be an output.";
             }
@@ -267,7 +264,7 @@ namespace VAP.Editor {
                         }
                         Driver(gap, reset);
                         Fade(play, gap, Duration, (AnimatorConditionMode.If, 0f, Repeat(trigger)), (AnimatorConditionMode.Greater, 0f, Count(trigger)));
-                        Fade(gap, play, Mathf.Max(MinimumTime, trigger.repeatDelay));
+                        Fade(gap, play, Duration);
                         Fade(play, wait, Duration, (AnimatorConditionMode.IfNot, 0f, Repeat(trigger)));
                         Fade(play, wait, Duration, (AnimatorConditionMode.Less, 1f, Count(trigger)));
                     } else {

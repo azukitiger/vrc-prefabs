@@ -17,7 +17,6 @@ namespace VAP.Editor {
         static readonly GUIContent DurationLabel = new GUIContent("Duration");
         static readonly GUIContent RepeatChanceLabel = new GUIContent("Repeat Chance");
         static readonly GUIContent RepeatCountLabel = new GUIContent("Repeat Times");
-        static readonly GUIContent RepeatDelayLabel = new GUIContent("Repeat Delay");
         static readonly GUIContent ActiveLabel = new GUIContent("Active Parameter");
         static readonly GUIContent SyncLabel = new GUIContent("Sync");
         const float ValueWidth = 50f;
@@ -53,7 +52,7 @@ namespace VAP.Editor {
 
         static readonly (string title, string description, string[] paths)[] Sections = {
             ("Timing", "Waits a random time between the shortest and longest interval, then triggers and fades back over the duration.", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration) }),
-            ("Repeat", "By chance, triggers the same parameter again a set number of times.", new[] { nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.repeatCount), nameof(VAPRandomTrigger.repeatDelay) }),
+            ("Repeat", "By chance, triggers the same parameter again a set number of times.", new[] { nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.repeatCount) }),
             ("Control", "An optional Bool that turns triggering on and off, and whether other players see the same triggers.", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.sync) }),
         };
 
@@ -63,7 +62,6 @@ namespace VAP.Editor {
             [nameof(VAPRandomTrigger.duration)] = DurationLabel,
             [nameof(VAPRandomTrigger.repeatChance)] = RepeatChanceLabel,
             [nameof(VAPRandomTrigger.repeatCount)] = RepeatCountLabel,
-            [nameof(VAPRandomTrigger.repeatDelay)] = RepeatDelayLabel,
             [nameof(VAPRandomTrigger.activeParameter)] = ActiveLabel,
             [nameof(VAPRandomTrigger.sync)] = SyncLabel,
         };
