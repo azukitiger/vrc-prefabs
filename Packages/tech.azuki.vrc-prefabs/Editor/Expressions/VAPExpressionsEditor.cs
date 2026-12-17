@@ -29,13 +29,8 @@ namespace VAP.Editor {
             var root = new VisualElement();
             SubMenusSection section = null;
             VAPExpressions current = null;
-            bool collapsible = target is UnityEngine.Component owner && UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(owner.gameObject) != null;
-            var box = new VAPBox("VAP.Expressions.Menu." + target.GetInstanceID(), "Menu", false, true, collapsible);
+            var box = VAPBox.Section("VAP.Expressions.Menu." + target.GetInstanceID(), "Menu", false, target);
             box.Description = "Changes parameter defaults and removes menu items on a copy made at build time. The original assets are never changed.";
-            box.SetBackground(VAPMenuUI.BoxFill);
-            if (!collapsible) {
-                box.SetExpanded(true);
-            }
             var path = MenuPath();
             if (path != null) {
                 path.style.marginBottom = 2f;

@@ -95,8 +95,7 @@ namespace VAP.Editor {
         }
 
         void Write(int index, System.Action<SerializedProperty> set) {
-            serializedObject.Update();
-            var entries = serializedObject.FindProperty(nameof(VAPAnimationCombiner.entries));
+            var entries = VAPEditorGUI.Fresh(serializedObject, nameof(VAPAnimationCombiner.entries));
             if (index < 0 || index >= entries.arraySize) {
                 return;
             }

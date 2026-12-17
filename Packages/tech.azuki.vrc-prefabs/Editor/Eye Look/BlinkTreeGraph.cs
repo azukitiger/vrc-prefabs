@@ -448,9 +448,7 @@ namespace VAP.Editor {
                 return;
             }
             if (pointerEvent.button == 2 || (pointerEvent.button == 0 && pointerEvent.altKey)) {
-                panning = true;
-                panOrigin = local - pan;
-                this.CapturePointer(pointerEvent.pointerId);
+                StartPan(local, pointerEvent.pointerId);
                 pointerEvent.StopPropagation();
                 return;
             }
@@ -459,9 +457,7 @@ namespace VAP.Editor {
             }
             var box = BoxAt(local);
             if (box == null) {
-                panning = true;
-                panOrigin = local - pan;
-                this.CapturePointer(pointerEvent.pointerId);
+                StartPan(local, pointerEvent.pointerId);
                 return;
             }
             if (pointerEvent.clickCount == 2) {
@@ -547,12 +543,9 @@ namespace VAP.Editor {
             box.Element.style.opacity = 1f;
             wires.MarkDirtyRepaint();
             marker.style.display = DisplayStyle.None;
-            var target = dropTarget;
             int index = dropIndex;
-            dropTarget = null;
-            dropIndex = -1;
+            var target = TakeDrop();
             if (target != null) {
-                Outline(target);
                 if (target.Side >= 0) {
                     Rooted?.Invoke(box.ParentTree, box.ParentChild, target.Side);
                 } else {
@@ -566,18 +559,29 @@ namespace VAP.Editor {
             }
         }
 
-        void CancelDrag() {
-            if (pressed != null) {
-                pressed.Element.style.opacity = 1f;
-            }
+        void StartPan(Vector2 local, int pointerId) {
+            panning = true;
+            panOrigin = local - pan;
+            this.CapturePointer(pointerId);
+        }
+
+        GraphBox TakeDrop() {
             var target = dropTarget;
-            dragging = false;
-            pressed = null;
             dropTarget = null;
             dropIndex = -1;
             if (target != null) {
                 Outline(target);
             }
+            return target;
+        }
+
+        void CancelDrag() {
+            if (pressed != null) {
+                pressed.Element.style.opacity = 1f;
+            }
+            dragging = false;
+            pressed = null;
+            TakeDrop();
             marker.style.display = DisplayStyle.None;
             wires.MarkDirtyRepaint();
         }

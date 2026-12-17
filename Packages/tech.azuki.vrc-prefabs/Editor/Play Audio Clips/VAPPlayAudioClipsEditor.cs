@@ -26,8 +26,7 @@ namespace VAP.Editor {
                 if (change.previousValue == change.newValue || change.target != controller) {
                     return;
                 }
-                serializedObject.Update();
-                var entries = serializedObject.FindProperty(nameof(VAPPlayAudioClips.entries));
+                var entries = VAPEditorGUI.Fresh(serializedObject, nameof(VAPPlayAudioClips.entries));
                 if (entries.arraySize > 0) {
                     entries.ClearArray();
                     serializedObject.ApplyModifiedProperties();

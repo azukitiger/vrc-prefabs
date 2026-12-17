@@ -36,22 +36,7 @@ namespace VAP.Editor {
             Add(open);
         }
 
-        internal static int Count(BlinkTrees data) {
-            var seen = new HashSet<int>();
-            void Visit(int index) {
-                var tree = data.Tree(index);
-                if (tree == null || !seen.Add(index)) {
-                    return;
-                }
-                foreach (var child in tree.children) {
-                    Visit(child.tree);
-                }
-            }
-            foreach (int root in data.AllRoots) {
-                Visit(root);
-            }
-            return seen.Count;
-        }
+        internal static int Count(BlinkTrees data) => data.AllRoots.SelectMany(root => BlinkTrees.Reachable(data.Trees, root)).Distinct().Count();
 
         internal void Refresh(VAPEyeLook target) {
             eyeLook = target;

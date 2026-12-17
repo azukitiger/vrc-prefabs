@@ -121,9 +121,7 @@ namespace VAP.Editor {
             };
             box.Body.Add(body);
             enabled = box.AddEnabled(() => Owner != null && specification.Enabled(Owner), on => {
-                Serialized.Update();
-                Serialized.FindProperty(specification.EnabledField).boolValue = on;
-                Serialized.ApplyModifiedProperties();
+                VAPEditorGUI.Store(Serialized, specification.EnabledField, property => property.boolValue = on);
             }, () => Owner != null && VAPPrefabLock.IsFromPrefab(Owner), null, specification.EnabledTooltip);
             Refresh();
             VAPUI.Every(box.Root, 300, Refresh);
@@ -139,8 +137,7 @@ namespace VAP.Editor {
         }
 
         void SetName(string key, string value) {
-            Serialized.Update();
-            var list = Serialized.FindProperty(specification.ArrayField);
+            var list = VAPEditorGUI.Fresh(Serialized, specification.ArrayField);
             int index = Index(list, key);
             if (index < 0) {
                 if (string.IsNullOrEmpty(value)) {
@@ -185,8 +182,7 @@ namespace VAP.Editor {
                     var row = VAPUI.Row(label, field, type);
                     row.style.marginTop = row.style.marginBottom = 1f;
                     VAPUI.ContextMenu(row, menu => {
-                        Serialized.Update();
-                        var list = Serialized.FindProperty(specification.ArrayField);
+                        var list = VAPEditorGUI.Fresh(Serialized, specification.ArrayField);
                         int index = Index(list, key);
                         if (index >= 0) {
                             VAPUI.ApplyRevertItems(menu, new[] { list.GetArrayElementAtIndex(index) }, Refresh, index < VAPEditorGUI.SourceArraySize(list));
@@ -201,7 +197,7 @@ namespace VAP.Editor {
         internal void Refresh() {
             var expressions = Owner;
             var descriptor = expressions != null ? VAPAvatar.Descriptor(expressions) : null;
-            bool show = expressions != null && !(expressions is VAPDescriptorExpressions de && de.Other() != null);
+            bool show = expressions != null && !EyeLookBuild.Duplicate(expressions);
             VAPUI.SetVisible(box.Root, show);
             if (!show) {
                 return;
@@ -215,8 +211,7 @@ namespace VAP.Editor {
                 key = next;
                 Rebuild(shown);
             }
-            Serialized.Update();
-            var list = Serialized.FindProperty(specification.ArrayField);
+            var list = VAPEditorGUI.Fresh(Serialized, specification.ArrayField);
             int source = VAPEditorGUI.SourceArraySize(list);
             bool locked = VAPPrefabLock.IsFromPrefab(expressions);
             var available = Available();

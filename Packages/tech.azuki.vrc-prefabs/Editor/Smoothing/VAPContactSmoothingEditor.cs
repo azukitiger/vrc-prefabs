@@ -116,9 +116,7 @@ namespace VAP.Editor {
             box.Description = "Counts how many seconds the input stays above a value.";
             box.Body.Add(body);
             refresh = box.AddEnabled(() => Prop(path).boolValue, on => {
-                serializedObject.Update();
-                serializedObject.FindProperty(path).boolValue = on;
-                serializedObject.ApplyModifiedProperties();
+                VAPEditorGUI.Store(serializedObject, path, property => property.boolValue = on);
                 Refresh();
             }, () => false, () => Prop(path).hasMultipleDifferentValues, "Counts how many seconds the input stays above Start Above Value.");
             box.Overrides = () => paths.Select(parameter => serializedObject.FindProperty(parameter)).ToArray();
@@ -152,16 +150,14 @@ namespace VAP.Editor {
         }
 
         void Flip(string path) {
-            serializedObject.Update();
-            var link = serializedObject.FindProperty(path);
+            var link = VAPEditorGUI.Fresh(serializedObject, path);
             link.boolValue = !link.boolValue || link.hasMultipleDifferentValues;
             serializedObject.ApplyModifiedProperties();
             Refresh();
         }
 
         void ClampTimer(bool startChanged) {
-            serializedObject.Update();
-            var split = serializedObject.FindProperty(nameof(VAPSmoothing.splitTimer));
+            var split = VAPEditorGUI.Fresh(serializedObject, nameof(VAPSmoothing.splitTimer));
             var start = serializedObject.FindProperty(nameof(VAPSmoothing.timerStart));
             var reset = serializedObject.FindProperty(nameof(VAPSmoothing.timerReset));
             if (!split.boolValue || split.hasMultipleDifferentValues || start.hasMultipleDifferentValues || reset.hasMultipleDifferentValues || reset.floatValue <= start.floatValue) {
@@ -188,17 +184,8 @@ namespace VAP.Editor {
                 this.editor = editor;
                 this.path = path;
                 this.empty = empty;
-                popup = new PopupField<string>(label.text, new List<string> { "" }, 0) { tooltip = label.tooltip };
-                popup.AddToClassList(BaseField<string>.alignedFieldUssClassName);
-                popup.RegisterValueChangedCallback(change => {
-                    int index = popup.index;
-                    if (index < 0 || index >= found.Count) {
-                        return;
-                    }
-                    editor.serializedObject.Update();
-                    editor.serializedObject.FindProperty(path).stringValue = found[index];
-                    editor.serializedObject.ApplyModifiedProperties();
-                });
+                popup = NewPopup(label.text, index => WritePick(editor, path, found, index));
+                popup.tooltip = label.tooltip;
                 VAPUI.ContextMenu(popup, menu => VAPUI.ApplyRevertItems(menu, new[] { editor.Prop(path) }, null));
             }
 
@@ -215,15 +202,34 @@ namespace VAP.Editor {
                     options.Add(empty);
                     index = 0;
                 }
-                string next = string.Join("|", options) + "|" + index;
-                if (next != key) {
-                    key = next;
-                    popup.choices = options;
-                    popup.SetValueWithoutNotify(options[Mathf.Max(index, 0)]);
-                }
+                key = SetChoices(popup, options, index, key);
                 popup.SetEnabled(!none);
                 VAPUI.MarkOverride(popup, editor.Prop(path).prefabOverride);
             }
+        }
+
+        static PopupField<string> NewPopup(string label, System.Action<int> picked) {
+            var popup = new PopupField<string>(label, new List<string> { "" }, 0);
+            popup.AddToClassList(BaseField<string>.alignedFieldUssClassName);
+            popup.RegisterValueChangedCallback(change => picked(popup.index));
+            return popup;
+        }
+
+        static bool WritePick(VAPContactSmoothingEditor editor, string path, List<string> values, int index) {
+            if (index < 0 || index >= values.Count) {
+                return false;
+            }
+            VAPEditorGUI.Store(editor.serializedObject, path, property => property.stringValue = values[index]);
+            return true;
+        }
+
+        static string SetChoices(PopupField<string> popup, List<string> options, int index, string key) {
+            string next = string.Join("|", options) + "|" + index;
+            if (next != key) {
+                popup.choices = options;
+                popup.SetValueWithoutNotify(options[Mathf.Max(index, 0)]);
+            }
+            return next;
         }
 
         class Factor {
@@ -241,17 +247,10 @@ namespace VAP.Editor {
                 this.editor = editor;
                 this.path = path;
                 this.customPath = customPath;
-                popup = new PopupField<string>(SmoothingLabel.text, new List<string> { "" }, 0);
-                popup.AddToClassList(BaseField<string>.alignedFieldUssClassName);
-                popup.RegisterValueChangedCallback(change => {
-                    int index = popup.index;
-                    if (index < 0 || index >= values.Count) {
-                        return;
+                popup = NewPopup(SmoothingLabel.text, index => {
+                    if (WritePick(editor, path, values, index)) {
+                        editor.Refresh();
                     }
-                    editor.serializedObject.Update();
-                    editor.serializedObject.FindProperty(path).stringValue = values[index];
-                    editor.serializedObject.ApplyModifiedProperties();
-                    editor.Refresh();
                 });
                 speed = new FloatField { bindingPath = customPath, tooltip = SpeedLabel.tooltip };
                 VAPUI.Grow(speed);
@@ -278,12 +277,7 @@ namespace VAP.Editor {
                     index = options.Count;
                     options.Add(current + " (missing)");
                 }
-                string next = string.Join("|", options) + "|" + index;
-                if (next != key) {
-                    key = next;
-                    popup.choices = options;
-                    popup.SetValueWithoutNotify(options[index]);
-                }
+                key = SetChoices(popup, options, index, key);
                 popup.showMixedValue = smoothing.hasMultipleDifferentValues;
                 bool custom = !smoothing.hasMultipleDifferentValues && string.IsNullOrEmpty(smoothing.stringValue);
                 VAPUI.SetVisible(speed, custom);
@@ -299,10 +293,7 @@ namespace VAP.Editor {
             }
         }
 
-        SerializedProperty Prop(string path) {
-            serializedObject.Update();
-            return serializedObject.FindProperty(path);
-        }
+        SerializedProperty Prop(string path) => VAPEditorGUI.Fresh(serializedObject, path);
 
         void Refresh() {
             if (target == null || serializedObject == null) {

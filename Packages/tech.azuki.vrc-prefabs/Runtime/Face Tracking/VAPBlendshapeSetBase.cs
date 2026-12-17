@@ -21,5 +21,17 @@ namespace VAP {
                  "object and its children that has blendshapes used by this set or matching the auto-fill format.")]
         [NotKeyable]
         public SkinnedMeshRenderer[] meshes = new SkinnedMeshRenderer[0];
+
+        protected virtual string DefaultSetName => "";
+
+        protected VRCAvatarDescriptor.FaceTrackingBlendshapesSet NewSet() => new VRCAvatarDescriptor.FaceTrackingBlendshapesSet { setName = DefaultSetName, setWeight = 1f };
+
+#if UNITY_EDITOR
+        protected void OnValidate() {
+            if (blendshapesSet == null) {
+                blendshapesSet = NewSet();
+            }
+        }
+#endif
     }
 }

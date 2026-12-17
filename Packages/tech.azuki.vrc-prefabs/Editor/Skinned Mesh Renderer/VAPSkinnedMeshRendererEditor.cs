@@ -277,8 +277,7 @@ namespace VAP.Editor {
                 field.style.marginTop = 1f;
                 field.style.marginBottom = 1f;
                 field.RegisterValueChangedCallback(change => {
-                    rendererObject.Update();
-                    var element = rendererObject.FindProperty("m_Materials").GetArrayElementAtIndex(row.Index);
+                    var element = VAPEditorGUI.Fresh(rendererObject, "m_Materials").GetArrayElementAtIndex(row.Index);
                     element.objectReferenceValue = change.newValue;
                     rendererObject.ApplyModifiedProperties();
                 });
@@ -567,8 +566,7 @@ namespace VAP.Editor {
                 });
                 slider.RegisterValueChangedCallback(change => SetWeight(shape, change.newValue));
                 VAPUI.ContextMenu(row, menu => {
-                    rendererObject.Update();
-                    var weights = rendererObject.FindProperty("m_BlendShapeWeights");
+                    var weights = VAPEditorGUI.Fresh(rendererObject, "m_BlendShapeWeights");
                     if (shape < weights.arraySize) {
                         VAPUI.ApplyRevertItems(menu, new[] { weights.GetArrayElementAtIndex(shape) }, null);
                     }
@@ -584,8 +582,7 @@ namespace VAP.Editor {
                 return;
             }
             var skinnedMeshRenderer = Owner.wrapped;
-            rendererObject.Update();
-            var weights = rendererObject.FindProperty("m_BlendShapeWeights");
+            var weights = VAPEditorGUI.Fresh(rendererObject, "m_BlendShapeWeights");
             if (index >= weights.arraySize) {
                 int size = weights.arraySize;
                 weights.arraySize = index + 1;
@@ -640,15 +637,12 @@ namespace VAP.Editor {
         bool NormalsLocked => VAPPrefabLock.IsFromPrefab(Owner);
 
         void SetNormals(bool on) {
-            serializedObject.Update();
-            serializedObject.FindProperty(nameof(VAPSkinnedMeshRenderer.blendShapeNormals)).boolValue = on;
-            serializedObject.ApplyModifiedProperties();
+            VAPEditorGUI.Store(serializedObject, nameof(VAPSkinnedMeshRenderer.blendShapeNormals), property => property.boolValue = on);
             Refresh();
         }
 
         SerializedProperty NormalNames() {
-            serializedObject.Update();
-            return serializedObject.FindProperty(nameof(VAPSkinnedMeshRenderer.normalBlendShapes));
+            return VAPEditorGUI.Fresh(serializedObject, nameof(VAPSkinnedMeshRenderer.normalBlendShapes));
         }
 
         void BuildNormals(VisualElement body) {
@@ -765,9 +759,7 @@ namespace VAP.Editor {
             }
 
             var empty = new bool[mesh.blendShapeCount];
-            var vertices = new Vector3[mesh.vertexCount];
-            var normals = new Vector3[mesh.vertexCount];
-            var tangents = new Vector3[mesh.vertexCount];
+            var buffer = new BlendShapeFrame(mesh.vertexCount);
             for (int index = 0; index < empty.Length; index++) {
                 string name = mesh.GetBlendShapeName(index);
                 if (IsSilence(name) || !StartsWithSymbol(name)) {
@@ -777,8 +769,7 @@ namespace VAP.Editor {
                 int frames = mesh.GetBlendShapeFrameCount(index);
                 bool moves = false;
                 for (int frame = 0; frame < frames && !moves; frame++) {
-                    mesh.GetBlendShapeFrameVertices(index, frame, vertices, normals, tangents);
-                    moves = vertices.Any(vector => vector != Vector3.zero) || normals.Any(vector => vector != Vector3.zero) || tangents.Any(vector => vector != Vector3.zero);
+                    moves = buffer.Read(mesh, index, frame).Moves;
                 }
                 empty[index] = !moves;
             }

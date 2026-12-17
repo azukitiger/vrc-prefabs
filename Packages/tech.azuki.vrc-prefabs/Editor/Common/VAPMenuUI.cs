@@ -96,8 +96,7 @@ namespace VAP.Editor {
                 if (serialized == null || serialized.targetObject == null) {
                     return;
                 }
-                serialized.Update();
-                var property = serialized.FindProperty(path);
+                var property = VAPEditorGUI.Fresh(serialized, path);
                 if (property == null) {
                     return;
                 }

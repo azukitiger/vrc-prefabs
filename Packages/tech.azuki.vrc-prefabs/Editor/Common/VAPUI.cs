@@ -363,8 +363,7 @@ namespace VAP.Editor {
             menu.AppendAction("Revert", _ => KeepScroll(() => {
                 WrappedToggles.KeepHidden(changed, () => {
                     foreach (var property in changed) {
-                        property.serializedObject.Update();
-                        var current = property.serializedObject.FindProperty(property.propertyPath);
+                        var current = VAPEditorGUI.Fresh(property.serializedObject, property.propertyPath);
                         if (current != null && current.prefabOverride) {
                             PrefabUtility.RevertPropertyOverride(current, InteractionMode.UserAction);
                         }
@@ -447,9 +446,7 @@ namespace VAP.Editor {
                 return list.Length > 0 ? new List<(string, string[])> { ("Blendshapes Set", list) } : new List<(string, string[])>();
             }, value => {
                 var serialized = serializedObject();
-                serialized.Update();
-                serialized.FindProperty(path).stringValue = value;
-                serialized.ApplyModifiedProperties();
+                VAPEditorGUI.Store(serialized, path, property => property.stringValue = value);
             });
             var row = Row(field, pick);
             row.style.marginRight = 3f;
@@ -601,6 +598,23 @@ namespace VAP.Editor {
         internal bool Open => foldout.value;
         internal Action AfterRevert { get; set; }
 
+        internal static VisualElement GrowInput(Toggle toggle) {
+            var input = toggle.Q(className: Toggle.inputUssClassName) ?? toggle;
+            input.style.flexGrow = 1f;
+            input.style.minWidth = 0f;
+            return input;
+        }
+
+        internal static VAPBox Section(string key, string text, bool persistent, UnityEngine.Object owner) {
+            bool collapsible = owner is Component component && UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(component.gameObject) != null;
+            var box = new VAPBox(key, text, persistent, true, collapsible);
+            box.SetBackground(VAPMenuUI.BoxFill);
+            if (!collapsible) {
+                box.SetExpanded(true);
+            }
+            return box;
+        }
+
         internal VAPBox(string key, string text, bool persistent = true, bool openByDefault = false, bool collapsible = true) {
             this.key = key;
             this.persistent = persistent;
@@ -627,9 +641,7 @@ namespace VAP.Editor {
                 }
                 toggle.focusable = false;
             }
-            var input = toggle.Q(className: Toggle.inputUssClassName) ?? toggle;
-            input.style.flexGrow = 1f;
-            input.style.minWidth = 0f;
+            var input = GrowInput(toggle);
             var title = toggle.Q<Label>(className: Toggle.textUssClassName);
             if (title != null) {
                 title.style.flexShrink = 0f;

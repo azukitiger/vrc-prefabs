@@ -114,9 +114,19 @@ namespace VAP.Editor {
             }
         }
 
+        internal static string EyeLookName(VAPExpressions expressions, string key) => expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry.key == key)?.name;
+
+        internal static string Renamed(VAPExpressions expressions, string key, string name) {
+            string renamed = EyeLookName(expressions, key);
+            return string.IsNullOrEmpty(renamed) || renamed == name ? null : renamed;
+        }
+
+        internal static bool Duplicate(VAPExpressions expressions) => expressions is VAPDescriptorExpressions descriptorExpressions && descriptorExpressions.Other() != null;
+
+        internal static IEnumerable<VAPExpressions> NameOwners(GameObject avatarRoot) => avatarRoot.GetComponentsInChildren<VAPExpressions>(true).Where(owner => owner.eyeLookParameters && !Duplicate(owner));
+
         internal static string NameProblem(VAPExpressions expressions, string key, ICollection<OldPrefab> kinds) {
-            var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry.key == key);
-            string name = entry?.name;
+            string name = EyeLookName(expressions, key);
             if (string.IsNullOrEmpty(name)) {
                 return null;
             }
@@ -136,15 +146,14 @@ namespace VAP.Editor {
         internal static Dictionary<string, string> Renames(VAPExpressions expressions, ICollection<OldPrefab> kinds) {
             var names = new Dictionary<string, string>();
             foreach (var field in Shown(kinds)) {
-                var entry = expressions.eyeLookNames.FirstOrDefault(nameEntry => nameEntry.key == field.key);
-                if (entry == null || string.IsNullOrEmpty(entry.name) || entry.name == field.name) {
+                if (!(Renamed(expressions, field.key, field.name) is string renamed)) {
                     continue;
                 }
                 if (NameProblem(expressions, field.key, kinds) is string problem) {
                     Debug.LogWarning(Log + $"{expressions.name}: {problem} Skipped.", expressions);
                     continue;
                 }
-                names[entry.name] = field.name;
+                names[renamed] = field.name;
             }
             return names;
         }
@@ -160,7 +169,7 @@ namespace VAP.Editor {
         }
 
         static void RenameDescriptorParameters(GameObject avatarRoot, ICollection<OldPrefab> kinds, Action<Object> saveAsset) {
-            foreach (var expressions in avatarRoot.GetComponentsInChildren<VAPExpressions>(true).Where(owner => owner.eyeLookParameters && !(owner is VAPDescriptorExpressions descriptorExpressions && descriptorExpressions.Other() != null))) {
+            foreach (var expressions in NameOwners(avatarRoot)) {
                 var names = Renames(expressions, kinds);
                 if (names.Count == 0) {
                     continue;
@@ -426,8 +435,8 @@ namespace VAP.Editor {
 
         static void ApplyLimits(GameObject avatarRoot, (string muscle, float? min, float? max)[] limits, Action<Object> saveAsset, Component component) {
             var root = avatarRoot.transform;
-            var animator = avatarRoot.GetComponent<Animator>();
-            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) {
+            var animator = VAPAvatar.Humanoid(avatarRoot);
+            if (animator == null) {
                 Debug.LogWarning(Log + $"{component.name}: the avatar has no humanoid rig, so the eye limits weren't changed.", component);
                 return;
             }

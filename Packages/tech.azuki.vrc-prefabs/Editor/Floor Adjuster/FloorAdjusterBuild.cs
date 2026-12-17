@@ -41,8 +41,8 @@ namespace VAP.Editor {
 
         static void Apply(GameObject avatarRoot, VAPFloorAdjuster adjuster, Action<Object> saveAsset) {
             var root = avatarRoot.transform;
-            var animator = avatarRoot.GetComponent<Animator>();
-            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) {
+            var animator = VAPAvatar.Humanoid(avatarRoot);
+            if (animator == null) {
                 Debug.LogWarning(Log + "The avatar needs a humanoid Animator; skipped.", avatarRoot);
                 return;
             }

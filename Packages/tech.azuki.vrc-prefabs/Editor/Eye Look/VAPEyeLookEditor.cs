@@ -158,8 +158,7 @@ namespace VAP.Editor {
                 },
             };
             fades.Picker = button => {
-                serializedObject.Update();
-                var items = serializedObject.FindProperty(FadesName);
+                var items = VAPEditorGUI.Fresh(serializedObject, FadesName);
                 var existing = Enumerable.Range(0, items.arraySize).Select(index => items.GetArrayElementAtIndex(index).FindPropertyRelative(nameof(VAPEyeLook.Fade.blendshape)).stringValue).ToList();
                 MultiPick.Show(button, "Blendshapes", "No blendshapes on this avatar", VAPParameterBehaviorsEditor.AvatarBlendshapes(VAPAvatar.Descriptor(Target)), existing, picked => fades.Append(picked, (entry, name) => {
                     int side = MultiPick.Side(name);
@@ -193,10 +192,7 @@ namespace VAP.Editor {
         SerializedProperty[] BlinkProperties() => new[] { Prop(BlinksName), Prop(nameof(VAPEyeLook.blinkTrees)),
             Prop(nameof(VAPEyeLook.blinkEntryLeft)), Prop(nameof(VAPEyeLook.blinkEntryRight)), Prop(nameof(VAPEyeLook.blinkEasesLeft)), Prop(nameof(VAPEyeLook.blinkEasesRight)), Prop(nameof(VAPEyeLook.blinkDirectsLeft)), Prop(nameof(VAPEyeLook.blinkDirectsRight)) };
 
-        SerializedProperty Prop(string path) {
-            serializedObject.Update();
-            return serializedObject.FindProperty(path);
-        }
+        SerializedProperty Prop(string path) => VAPEditorGUI.Fresh(serializedObject, path);
 
         void Refresh() {
             if (target == null || serializedObject == null || VAPAvatar.Other(Target) != null) {
@@ -332,10 +328,12 @@ namespace VAP.Editor {
             }
         }
 
-        static int FadeSide(VAPEyeLook.Fade fade) {
-            if (fade.useLeft && !fade.useRight) {
+        static int FadeSide(VAPEyeLook.Fade fade) => SideIndex(fade.useLeft, fade.useRight);
+
+        static int SideIndex(bool left, bool right) {
+            if (left && !right) {
                 return 0;
-            } else if (fade.useRight && !fade.useLeft) {
+            } else if (right && !left) {
                 return 1;
             } else {
                 return 2;
@@ -420,9 +418,7 @@ namespace VAP.Editor {
                 updatePlaceholder = VAPUI.Placeholder(field, () => EyeLookBuild.BlendShapes[index]);
                 field.RegisterValueChangedCallback(change => {
                     var serializedObject = editor.serializedObject;
-                    serializedObject.Update();
-                    serializedObject.FindProperty(Path).stringValue = change.newValue;
-                    serializedObject.ApplyModifiedProperties();
+                    VAPEditorGUI.Store(serializedObject, Path, property => property.stringValue = change.newValue);
                 });
                 var search = VAPUI.SearchButton("Pick a blendshape from the avatar", "Blendshape", "No blendshapes on this avatar",
                     () => VAPParameterBehaviorsEditor.AvatarBlendshapes(VAPAvatar.Descriptor(editor.Target)), Set);
@@ -434,9 +430,7 @@ namespace VAP.Editor {
 
             void Set(string value) {
                 var serializedObject = editor.serializedObject;
-                serializedObject.Update();
-                serializedObject.FindProperty(Path).stringValue = value;
-                serializedObject.ApplyModifiedProperties();
+                VAPEditorGUI.Store(serializedObject, Path, property => property.stringValue = value);
                 field.SetValueWithoutNotify(value);
                 updatePlaceholder();
             }
@@ -499,13 +493,8 @@ namespace VAP.Editor {
             VAPUI.Toggled(previewButton, Previewing);
             previewButton.AddToClassList(PreviewClass);
             previewButton.SetEnabled(human && !EditorApplication.isPlayingOrWillChangePlaymode);
-            bool collapsible = UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(eyeLook.gameObject) != null;
-            var box = new VAPBox("VAP.EyeLook.Rotations." + target.GetInstanceID(), "Eye Rotations", false, true, collapsible);
+            var box = VAPBox.Section("VAP.EyeLook.Rotations." + target.GetInstanceID(), "Eye Rotations", false, eyeLook);
             box.Description = "How far the eyes turn, in degrees. Defaults come from the rig's Muscles & Settings.";
-            box.SetBackground(VAPMenuUI.BoxFill);
-            if (!collapsible) {
-                box.SetExpanded(true);
-            }
             box.AddRight(previewButton);
             middle.Add(box.Root);
             previewAngles = null;
@@ -636,8 +625,7 @@ namespace VAP.Editor {
         }
 
         void SetRange(string field, bool isMax, float value) {
-            serializedObject.Update();
-            var property = serializedObject.FindProperty(field);
+            var property = VAPEditorGUI.Fresh(serializedObject, field);
             var flag = property.FindPropertyRelative(isMax ? nameof(VAPEyeLook.EyeRange.maxOverridden) : nameof(VAPEyeLook.EyeRange.minOverridden));
             var stored = property.FindPropertyRelative(isMax ? nameof(VAPEyeLook.EyeRange.max) : nameof(VAPEyeLook.EyeRange.min));
             var limit = RigRange(field);
@@ -687,8 +675,7 @@ namespace VAP.Editor {
 
 
         void Write(string array, int index, Action<SerializedProperty> set) {
-            serializedObject.Update();
-            var list = serializedObject.FindProperty(array);
+            var list = VAPEditorGUI.Fresh(serializedObject, array);
             if (index < 0 || index >= list.arraySize) {
                 return;
             }
@@ -712,6 +699,22 @@ namespace VAP.Editor {
             internal Slider Amount;
             internal PopupField<string> Direction;
             internal Image Warning;
+        }
+
+        EntryRow BlendshapeRow(string array, string nameField) {
+            var row = new EntryRow();
+            var search = VAPUI.SearchButton("Pick a blendshape from the avatar", "Blendshape", "No blendshapes on this avatar",
+                () => VAPParameterBehaviorsEditor.AvatarBlendshapes(VAPAvatar.Descriptor(Target)),
+                value => Write(array, row.Index, property => property.FindPropertyRelative(nameField).stringValue = value));
+            return NewRow(array, nameField, search, row);
+        }
+
+        void BindBlendshape(EntryRow row, SerializedProperty entry, string nameField, bool plain) {
+            var shape = entry.FindPropertyRelative(nameField);
+            VAPUI.Set(row.Name, shape.stringValue);
+            VAPUI.SetOverride(row.Name, !plain && shape.prefabOverride);
+            VAPUI.SetStatus(row.Warning, BlendshapeProblem(shape.stringValue));
+            SetSides(row, entry, plain);
         }
 
         EntryRow NewRow(string array, string nameField, Button search, EntryRow row) {
@@ -740,14 +743,7 @@ namespace VAP.Editor {
         static void SetSides(EntryRow row, SerializedProperty entry, bool plain) {
             var property = entry.FindPropertyRelative("useLeft");
             var useRight = entry.FindPropertyRelative("useRight");
-            int side;
-            if (property.boolValue && !useRight.boolValue) {
-                side = 0;
-            } else if (useRight.boolValue && !property.boolValue) {
-                side = 1;
-            } else {
-                side = 2;
-            }
+            int side = SideIndex(property.boolValue, useRight.boolValue);
             if (row.Side.index != side) {
                 row.Side.SetValueWithoutNotify(SideNames[side]);
             }
@@ -755,12 +751,7 @@ namespace VAP.Editor {
         }
 
         EntryRow MakeFade() {
-            var row = new EntryRow();
-            Button search = null;
-            search = VAPUI.SearchButton("Pick a blendshape from the avatar", "Blendshape", "No blendshapes on this avatar",
-                () => VAPParameterBehaviorsEditor.AvatarBlendshapes(VAPAvatar.Descriptor(Target)),
-                value => Write(FadesName, row.Index, property => property.FindPropertyRelative(nameof(VAPEyeLook.Fade.blendshape)).stringValue = value));
-            NewRow(FadesName, nameof(VAPEyeLook.Fade.blendshape), search, row);
+            var row = BlendshapeRow(FadesName, nameof(VAPEyeLook.Fade.blendshape));
             row.Test = VAPUI.IconButton(VAPUI.EyeIcon, "Preview this blendshape", () => {
                 ClickTest(row.Index);
             });
@@ -788,17 +779,13 @@ namespace VAP.Editor {
         }
 
         void BindFade(EntryRow row, SerializedProperty entry, bool plain) {
-            var shape = entry.FindPropertyRelative(nameof(VAPEyeLook.Fade.blendshape));
             var amount = entry.FindPropertyRelative(nameof(VAPEyeLook.Fade.amount));
             var direction = entry.FindPropertyRelative(nameof(VAPEyeLook.Fade.direction));
             bool previewing = Previewing;
             VAPUI.SetVisible(row.Test, previewing);
             VAPUI.Toggled(row.Test, previewing && (testLeft == row.Index || testRight == row.Index));
             row.Second.style.paddingLeft = previewing ? 24f : 0f;
-            VAPUI.Set(row.Name, shape.stringValue);
-            VAPUI.SetOverride(row.Name, !plain && shape.prefabOverride);
-            VAPUI.SetStatus(row.Warning, BlendshapeProblem(shape.stringValue));
-            SetSides(row, entry, plain);
+            BindBlendshape(row, entry, nameof(VAPEyeLook.Fade.blendshape), plain);
             VAPUI.Set(row.Amount, amount.floatValue);
             VAPUI.SetOverride(row.Amount, !plain && amount.prefabOverride);
             int index = Mathf.Clamp(direction.enumValueIndex, 0, DirectionNames.Count - 1);

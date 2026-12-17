@@ -24,8 +24,7 @@ namespace VAP.Editor {
                 if (target == null) {
                     return;
                 }
-                serializedObject.Update();
-                var property = serializedObject.FindProperty(nameof(VAPFloorAdjuster.height));
+                var property = VAPEditorGUI.Fresh(serializedObject, nameof(VAPFloorAdjuster.height));
                 bool show = !property.hasMultipleDifferentValues && Mathf.Abs(property.floatValue) >= 0.0005f;
                 VAPUI.SetVisible(note, show);
                 if (show) {

@@ -431,16 +431,7 @@ namespace VAP.Editor {
 
         bool Contains(VAPEyeLook target, int root, int index) => Reaches(Kind.Trees(target), root, index);
 
-        static bool Reaches(List<VAPEyeLook.BlinkTree> trees, int root, int index) {
-            var seen = new HashSet<int>();
-            bool Visit(int current) {
-                if (current < 0 || current >= trees.Count || !seen.Add(current)) {
-                    return false;
-                }
-                return current == index || trees[current].children.Any(child => Visit(child.tree));
-            }
-            return Visit(root);
-        }
+        static bool Reaches(List<VAPEyeLook.BlinkTree> trees, int root, int index) => BlinkTrees.Reachable(trees, root).Contains(index);
 
         bool Absolute(VAPEyeLook target, int index) => Kind.AbsoluteEntry && Eyes.Any(left => Contains(target, Kind.EntryOf(target, left), index));
 
@@ -448,16 +439,11 @@ namespace VAP.Editor {
 
         float Default(bool absolute) => absolute ? 0.5f : 0f;
 
-        void Rescale(VAPEyeLook target, VAPEyeLook.BlinkChild item, bool absolute, HashSet<int> seen) {
-            if (item.tree < 0 || item.tree >= Kind.Trees(target).Count) {
-                item.blink = absolute ? Mathf.Clamp01(item.blink * 0.5f + 0.5f) : Mathf.Clamp(item.blink * 2f - 1f, -1f, 1f);
-                return;
-            }
-            if (!seen.Add(item.tree)) {
-                return;
-            }
-            foreach (var child in Kind.Trees(target)[item.tree].children) {
-                Rescale(target, child, absolute, seen);
+        void Rescale(VAPEyeLook target, VAPEyeLook.BlinkChild item, bool absolute) {
+            var trees = Kind.Trees(target);
+            var leaves = item.tree < 0 || item.tree >= trees.Count ? new[] { item } : BlinkTrees.Reachable(trees, item.tree).SelectMany(index => trees[index].children).Where(child => child.tree < 0 || child.tree >= trees.Count);
+            foreach (var leaf in leaves) {
+                leaf.blink = absolute ? Mathf.Clamp01(leaf.blink * 0.5f + 0.5f) : Mathf.Clamp(leaf.blink * 2f - 1f, -1f, 1f);
             }
         }
 
@@ -469,7 +455,7 @@ namespace VAP.Editor {
             bool from = Absolute(target, tree), to = Absolute(target, into);
             Kind.Trees(target)[tree].children.RemoveAt(child);
             if (from != to) {
-                Rescale(target, item, to, new HashSet<int>());
+                Rescale(target, item, to);
             }
             Append(Kind.Trees(target)[into], item);
         }
@@ -478,7 +464,7 @@ namespace VAP.Editor {
             var item = Kind.Trees(target)[tree].children[child];
             bool to = Kind.AbsoluteEntry && BlinkTrees.Slot(side) == 0;
             if (Absolute(target, tree) != to) {
-                Rescale(target, item, to, new HashSet<int>());
+                Rescale(target, item, to);
             }
             int root = item.tree;
             if (root < 0) {

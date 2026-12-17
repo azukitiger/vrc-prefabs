@@ -36,17 +36,7 @@ namespace VAP.Editor {
             return root;
         }
 
-        IEnumerable<Object> Controllers() {
-            if (Wrapped == null) {
-                yield break;
-            }
-
-            using var wrappedObject = new SerializedObject(Wrapped);
-            var controllers = wrappedObject.FindProperty("content.controllers");
-            for (int index = 0; index < (controllers?.arraySize ?? 0); index++) {
-                yield return controllers.GetArrayElementAtIndex(index).FindPropertyRelative("controller.objRef")?.objectReferenceValue;
-            }
-        }
+        IEnumerable<Object> Controllers() => ControllerCopy.FullControllerReferences(Wrapped);
 
         (string, string, bool) Info() => ("Full Controller", string.Join(", ", Controllers().Where(asset => asset != null).Select(asset => asset.name)), VRCFuryWrap.ContentChanged(Wrapped));
 

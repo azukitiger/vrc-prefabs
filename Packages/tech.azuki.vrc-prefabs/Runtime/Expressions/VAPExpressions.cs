@@ -108,12 +108,14 @@ namespace VAP {
             return result;
         }
 
-        public List<VRCExpressionsMenu> AllMenus() {
+        public List<VRCExpressionsMenu> AllMenus() => Menus(null);
+
+        List<VRCExpressionsMenu> Menus(Func<VRCExpressionsMenu, int, bool> skip) {
             var roots = RootMenus();
             var result = new List<VRCExpressionsMenu>(roots);
             var seen = new HashSet<VRCExpressionsMenu>(roots);
             foreach (var root in roots) {
-                Collect(root, seen, result, null);
+                Collect(root, seen, result, skip);
             }
 
             return result;
@@ -157,14 +159,7 @@ namespace VAP {
 
         HashSet<string> UsedParameters(Func<VRCExpressionsMenu, int, bool> skip) {
             var result = new HashSet<string>();
-            var roots = RootMenus();
-            var menus = new List<VRCExpressionsMenu>(roots);
-            var seen = new HashSet<VRCExpressionsMenu>(roots);
-            foreach (var root in roots) {
-                Collect(root, seen, menus, skip);
-            }
-
-            foreach (var menu in menus) {
+            foreach (var menu in Menus(skip)) {
                 if (menu.controls == null) {
                     continue;
                 }
@@ -175,17 +170,7 @@ namespace VAP {
                         continue;
                     }
 
-                    if (!string.IsNullOrEmpty(control.parameter?.name)) {
-                        result.Add(control.parameter.name);
-                    }
-
-                    if (control.subParameters != null) {
-                        foreach (var parameter in control.subParameters) {
-                            if (!string.IsNullOrEmpty(parameter?.name)) {
-                                result.Add(parameter.name);
-                            }
-                        }
-                    }
+                    result.UnionWith(ControlParameters(control));
                 }
             }
             return result;

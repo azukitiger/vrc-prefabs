@@ -22,10 +22,8 @@ namespace VAP.Editor {
                 return;
             }
 
-            var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
-            if (descriptor == null) {
-                Debug.LogWarning(Log + "No VRC Avatar Descriptor on the avatar root; skipped.", avatarRoot);
-            } else {
+            var descriptor = VAPAvatar.RootDescriptor(avatarRoot, Log);
+            if (descriptor != null) {
                 if (descriptor.faceTrackingParameterBehaviors == null) {
                     descriptor.faceTrackingParameterBehaviors = new List<VRCAvatarDescriptor.FaceTrackingParameterBehavior>();
                 }

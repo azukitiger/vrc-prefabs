@@ -29,10 +29,8 @@ namespace VAP.Editor {
                 return;
             }
 
-            var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
-            if (descriptor == null) {
-                Debug.LogWarning(Log + "No VRC Avatar Descriptor on the avatar root; skipped.", avatarRoot);
-            } else {
+            var descriptor = VAPAvatar.RootDescriptor(avatarRoot, Log);
+            if (descriptor != null) {
                 foreach (var hook in hooks) {
                     Apply(descriptor, hook, saveAsset);
                 }
@@ -223,9 +221,7 @@ namespace VAP.Editor {
             copy.name = mesh.name + " (Hooked)";
             copy.ClearBlendShapes();
             int vertexCount = mesh.vertexCount;
-            var deltaVertices = new Vector3[vertexCount];
-            var deltaNormals = new Vector3[vertexCount];
-            var deltaTangents = new Vector3[vertexCount];
+            var buffer = new BlendShapeFrame(vertexCount);
             var oldWeights = new float[shapeCount];
             for (int index = 0; index < shapeCount; index++) {
                 oldWeights[index] = skinnedMeshRenderer.GetBlendShapeWeight(index);
@@ -235,7 +231,7 @@ namespace VAP.Editor {
             int count = 0;
             for (int index = 0; index < shapeCount; index++) {
                 if (!groupOf.TryGetValue(index, out var targetShape)) {
-                    CopyFrames(mesh, index, copy, names[index], deltaVertices, deltaNormals, deltaTangents);
+                    CopyFrames(mesh, index, copy, names[index], buffer);
                     newWeights.Add(oldWeights[index]);
                     continue;
                 }
@@ -245,7 +241,7 @@ namespace VAP.Editor {
                 }
 
                 if (members.Count == 1) {
-                    CopyFrames(mesh, index, copy, targetShape, deltaVertices, deltaNormals, deltaTangents);
+                    CopyFrames(mesh, index, copy, targetShape, buffer);
                 } else {
                     MergeFrames(mesh, members, copy, targetShape);
                 }
@@ -262,39 +258,29 @@ namespace VAP.Editor {
             return count;
         }
 
-        static void CopyFrames(Mesh mesh, int shape, Mesh copy, string name, Vector3[] deltaVertices, Vector3[] deltaNormals, Vector3[] deltaTangents) {
+        static void CopyFrames(Mesh mesh, int shape, Mesh copy, string name, BlendShapeFrame buffer) {
             int frames = mesh.GetBlendShapeFrameCount(shape);
             for (int frame = 0; frame < frames; frame++) {
-                mesh.GetBlendShapeFrameVertices(shape, frame, deltaVertices, deltaNormals, deltaTangents);
-                copy.AddBlendShapeFrame(name, mesh.GetBlendShapeFrameWeight(shape, frame), deltaVertices, deltaNormals, deltaTangents);
+                buffer.Read(mesh, shape, frame).Write(copy, name, mesh.GetBlendShapeFrameWeight(shape, frame));
             }
         }
 
         static void MergeFrames(Mesh mesh, List<int> shapes, Mesh copy, string name) {
             int count = mesh.vertexCount;
-            var deltaVertices = new Vector3[count];
-            var deltaNormals = new Vector3[count];
-            var deltaTangents = new Vector3[count];
+            var delta = new BlendShapeFrame(count);
             int frames = mesh.GetBlendShapeFrameCount(shapes[0]);
             bool sameFrames = shapes.All(step => mesh.GetBlendShapeFrameCount(step) == frames) &&
                               Enumerable.Range(0, frames).All(frame => shapes.All(step =>
                                   Mathf.Approximately(mesh.GetBlendShapeFrameWeight(step, frame), mesh.GetBlendShapeFrameWeight(shapes[0], frame))));
             int outFrames = sameFrames ? frames : 1;
             for (int frameIndex = 0; frameIndex < outFrames; frameIndex++) {
-                var summedVertices = new Vector3[count];
-                var summedNormals = new Vector3[count];
-                var summedTangents = new Vector3[count];
+                var summed = new BlendShapeFrame(count);
                 foreach (int step in shapes) {
                     int frame = sameFrames ? frameIndex : mesh.GetBlendShapeFrameCount(step) - 1;
-                    mesh.GetBlendShapeFrameVertices(step, frame, deltaVertices, deltaNormals, deltaTangents);
-                    for (int value = 0; value < count; value++) {
-                        summedVertices[value] += deltaVertices[value];
-                        summedNormals[value] += deltaNormals[value];
-                        summedTangents[value] += deltaTangents[value];
-                    }
+                    summed.Add(delta.Read(mesh, step, frame));
                 }
                 float weight = sameFrames ? mesh.GetBlendShapeFrameWeight(shapes[0], frameIndex) : 100f;
-                copy.AddBlendShapeFrame(name, weight, summedVertices, summedNormals, summedTangents);
+                summed.Write(copy, name, weight);
             }
         }
 
