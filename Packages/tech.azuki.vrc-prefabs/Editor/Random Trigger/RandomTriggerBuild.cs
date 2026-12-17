@@ -41,7 +41,7 @@ namespace VAP.Editor {
 
         internal static string Count(VAPRandomTrigger trigger) => Helper(trigger, "Count");
 
-        internal static int Times(VAPRandomTrigger trigger) => Mathf.Max(1, trigger.repeatCount);
+        internal static int MaxRepeats(VAPRandomTrigger trigger) => Mathf.Max(1, trigger.maxRepeats);
 
         internal static bool IsSynced(VAPRandomTrigger trigger) => trigger.sync == VAPRandomTrigger.SyncMode.Synced;
 
@@ -212,7 +212,7 @@ namespace VAP.Editor {
                     RepeatRoll(),
                 };
                 if (trigger.repeatChance > 0f) {
-                    drives.Add(Set(Count(trigger), Times(trigger)));
+                    drives.Add(Set(Count(trigger), MaxRepeats(trigger)));
                 }
                 drives.AddRange(SyncedParameters(trigger).Select(name => Set(name, 0f)));
                 Driver(wait, drives);
@@ -228,7 +228,7 @@ namespace VAP.Editor {
                         var play = State("Remote " + outputs[index].parameter, TriggerClip(index), ControllerCopy.Grid(3, remoteRow + index));
                         var hold = State("Remote Hold " + outputs[index].parameter, rest, ControllerCopy.Grid(4, remoteRow + index));
                         Transition(remote, play, null, (AnimatorConditionMode.If, 0f, name));
-                        Fade(play, hold, Duration);
+                        Transition(play, hold, 1f);
                         Transition(hold, remote, null, (AnimatorConditionMode.IfNot, 0f, name));
                     }
                 }
@@ -264,12 +264,12 @@ namespace VAP.Editor {
                             reset.Add(Set(Synced(outputs[index].parameter), 0f));
                         }
                         Driver(gap, reset);
-                        Fade(play, gap, Duration, (AnimatorConditionMode.If, 0f, Repeat(trigger)), (AnimatorConditionMode.Greater, 0f, Count(trigger)));
-                        Fade(gap, play, Duration);
-                        Fade(play, wait, Duration, (AnimatorConditionMode.IfNot, 0f, Repeat(trigger)));
-                        Fade(play, wait, Duration, (AnimatorConditionMode.Less, 1f, Count(trigger)));
+                        Transition(play, gap, 1f, (AnimatorConditionMode.If, 0f, Repeat(trigger)), (AnimatorConditionMode.Greater, 0f, Count(trigger)));
+                        Transition(gap, play, 0f);
+                        Transition(play, wait, 1f, (AnimatorConditionMode.IfNot, 0f, Repeat(trigger)));
+                        Transition(play, wait, 1f, (AnimatorConditionMode.Less, 1f, Count(trigger)));
                     } else {
-                        Fade(play, wait, Duration);
+                        Transition(play, wait, 1f);
                     }
                 }
 
@@ -286,8 +286,20 @@ namespace VAP.Editor {
 
             float Longest => Mathf.Max(MinimumTime, Mathf.Max(trigger.intervalMin, trigger.intervalMax));
 
-            AnimationClip TriggerClip(int index) =>
-                Clip("Trigger " + outputs[index].parameter + " " + Number(outputs[index].value), null, outputs[index]);
+            AnimationClip TriggerClip(int index) {
+                var on = outputs[index];
+                var clip = new AnimationClip { name = "Trigger " + on.parameter + " " + Number(on.value) };
+                float half = Duration / 2f;
+                float slope = 3f * on.value / half;
+                foreach (var output in outputs) {
+                    var curve = output == on
+                        ? new AnimationCurve(new Keyframe(0f, 0f, slope, slope), new Keyframe(half, on.value, 0f, -slope), new Keyframe(Duration, 0f, 0f, 0f))
+                        : new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(Duration, 0f));
+                    AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), output.parameter), curve);
+                }
+                made.Add(clip);
+                return clip;
+            }
 
             AnimationClip Clip(string name, float? length, VAPRandomTrigger.Output on) {
                 var clip = new AnimationClip { name = name };
@@ -307,9 +319,6 @@ namespace VAP.Editor {
                 made.Add(state);
                 return state;
             }
-
-            void Fade(AnimatorState from, AnimatorState to, float duration, params (AnimatorConditionMode mode, float threshold, string parameter)[] conditions) =>
-                Transition(from, to, conditions.Length == 0 ? 0f : (float?)null, conditions).duration = duration;
 
             AnimatorStateTransition Transition(AnimatorState from, AnimatorState to, float? exitTime, params (AnimatorConditionMode mode, float threshold, string parameter)[] conditions) {
                 var transition = from.AddTransition(to);

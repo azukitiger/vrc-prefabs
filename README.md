@@ -638,9 +638,9 @@ Sets one of its output parameters at random intervals and fades it back, for thi
 |-|-|
 | Outputs | Animator parameters set during a trigger, each with its value (`1` by default). They are `0` otherwise. Each trigger picks one at random, with equal chance |
 | Shortest Interval & Longest Interval | Seconds between triggers, picked at random in between. Default `5` and `10` |
-| Duration | Seconds the output takes to fade back to `0`, and back in for a repeat. Default `0.15` |
+| Duration | Seconds a trigger takes to rise to its value and fall back to `0`, on a blink-like curve. Default `0.15` |
 | Repeat Chance | Chance a trigger repeats, rolled again after each repeat. Default `0.25` |
-| Repeat Times | Most times a trigger can repeat in a row. Default `1` |
+| Max Repeats | Most times a trigger can repeat in a row. Default `1` |
 | Active Parameter | Optional Bool parameter; nothing triggers while it is off. Empty is always on |
 | Sync | `Animator Only` lets every player's client pick its own triggers and uses no synced bits. `Synced` lets the wearer pick them and adds one synced Bool per output, named after the output followed by `/Sync`, so everyone sees the same triggers. Remote players only play what they receive |
 
