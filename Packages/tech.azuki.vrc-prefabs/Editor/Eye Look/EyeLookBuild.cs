@@ -200,6 +200,11 @@ namespace VAP.Editor {
             internal string faceTrackingLeftX, faceTrackingLeftY, faceTrackingRightX, faceTrackingRightY, faceTrackingLidLeft, faceTrackingLidRight;
         }
 
+        internal static string[] RawEyelids() {
+            var names = Resolve(new OldPrefab[0]);
+            return new[] { names.rawLidLeft, names.rawLidRight };
+        }
+
         internal static string[] Eyelids() {
             var names = Resolve(new OldPrefab[0]);
             return new[] { names.outputLidLeft, names.outputLidRight };
