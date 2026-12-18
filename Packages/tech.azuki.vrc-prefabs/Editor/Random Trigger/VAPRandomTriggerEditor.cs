@@ -16,6 +16,7 @@ namespace VAP.Editor {
 
         VisualElement content, messages;
         readonly List<Action> linkRefreshers = new List<Action>();
+        readonly List<VisualElement> repeatFields = new List<VisualElement>();
         VAPList outputs;
         string messagesKey;
 
@@ -28,18 +29,27 @@ namespace VAP.Editor {
                 element.FindPropertyRelative(nameof(VAPRandomTrigger.Output.value)).floatValue = 1f;
             }, Refresh);
             linkRefreshers.Clear();
+            repeatFields.Clear();
             foreach (var (title, description, paths) in Sections) {
                 var section = VAPUI.Section(content, title, description, true);
                 foreach (string path in paths) {
                     var pair = Pairs.FirstOrDefault(item => item.shortest == path || item.longest == path);
+                    VisualElement field = null;
                     if (pair.shortest != null && pair.split != null) {
                         if (path == pair.shortest) {
-                            section.Add(LinkedPair(pair.shortest, pair.longest, pair.split, pair.linkedLabel));
+                            field = LinkedPair(pair.shortest, pair.longest, pair.split, pair.linkedLabel);
                         }
                     } else if (pair.shortest != null) {
-                        section.Add(IntervalField(path, Labels[path], pair.shortest, pair.longest));
+                        field = IntervalField(path, Labels[path], pair.shortest, pair.longest);
                     } else {
-                        section.Add(Field(path, Labels[path]));
+                        field = Field(path, Labels[path]);
+                    }
+                    if (field == null) {
+                        continue;
+                    }
+                    section.Add(field);
+                    if (path == nameof(VAPRandomTrigger.repeatChance) || path == nameof(VAPRandomTrigger.repeatIntervalMin) || path == nameof(VAPRandomTrigger.repeatIntervalMax)) {
+                        repeatFields.Add(field);
                     }
                 }
             }
@@ -54,7 +64,7 @@ namespace VAP.Editor {
 
         static readonly (string title, string description, string[] paths)[] Sections = {
             ("Timing", "Waits a random time between the shortest and longest interval, then sets the parameter for a random time between the shortest and longest duration. Value Change sets how it rises and falls.", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration), nameof(VAPRandomTrigger.durationMax), nameof(VAPRandomTrigger.valueChange) }),
-            ("Repeat", "By chance, triggers the same parameter again after a random delay between the shortest and longest interval, up to a set number of times.", new[] { nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.maxRepeats), nameof(VAPRandomTrigger.repeatIntervalMin), nameof(VAPRandomTrigger.repeatIntervalMax) }),
+            ("Repeat", "By chance, triggers the same parameter again after a random delay between the shortest and longest interval, up to a set number of times.", new[] { nameof(VAPRandomTrigger.maxRepeats), nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.repeatIntervalMin), nameof(VAPRandomTrigger.repeatIntervalMax) }),
             ("Control", "An optional Bool that turns triggering on and off, and whether other players see the same triggers.", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.remoteSyncedTriggers) }),
         };
 
@@ -195,6 +205,11 @@ namespace VAP.Editor {
             content.SetEnabled(!locked);
             foreach (var refresh in linkRefreshers) {
                 refresh();
+            }
+            var maxRepeats = serializedObject.FindProperty(nameof(VAPRandomTrigger.maxRepeats));
+            bool repeats = maxRepeats.hasMultipleDifferentValues || maxRepeats.intValue > 0;
+            foreach (var field in repeatFields) {
+                field.SetEnabled(repeats);
             }
             VAPUI.SetVisible(outputs.Root, Single);
             outputs.Refresh(!locked && Single, !locked && Single);
