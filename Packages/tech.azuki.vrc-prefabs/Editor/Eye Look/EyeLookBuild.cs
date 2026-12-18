@@ -50,7 +50,7 @@ namespace VAP.Editor {
         internal const string Weight = ControllerCopy.DirectWeight;
         const string BlinkDouble = "VAP/EyeLook/BlinkRepeat";
         const string BlinkCount = "VAP/EyeLook/BlinkCount";
-        const string BlinkDelay = "VAP/EyeLook/BlinkRepeatDelay";
+        const string BlinkWait = "VAP/EyeLook/BlinkWait";
         const string BlinkWeight = "VAP/EyeLook/BlinkWeight";
         const string BlinkTotalLeft = "VAP/EyeLook/BlinkTotalLeft";
         const string BlinkTotalRight = "VAP/EyeLook/BlinkTotalRight";
@@ -852,7 +852,7 @@ namespace VAP.Editor {
                 float shortest = Mathf.Max(0.01f, Mathf.Min(settings.blinkRepeatIntervalMin, settings.blinkRepeatIntervalMax));
                 float longest = Mathf.Max(0.01f, Mathf.Max(settings.blinkRepeatIntervalMin, settings.blinkRepeatIntervalMax));
                 var twice = State(machine, "Double Blink", Direct("Double Blink", Control(), delay), new Vector3(300f, 200f));
-                twice.speedParameter = BlinkDelay;
+                twice.speedParameter = BlinkWait;
                 twice.speedParameterActive = true;
                 var blink = State(machine, "Start Blink", Direct("Blink", curve,
                     Line("Blink Weight", BlinkWeight, (0f, Control()), (1f, Lid(Closed, Closed)))), new Vector3(550f, 100f));
@@ -863,7 +863,7 @@ namespace VAP.Editor {
                 var roll = new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = BlinkDouble, chance = Mathf.Clamp01(settings.blinkRepeatChance) };
                 Driver(idle, roll, new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Set, name = BlinkCount, value = Mathf.Max(1, settings.blinkMaxRepeats) });
                 Driver(twice, roll, new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = BlinkCount, value = -1f });
-                Driver(blink, new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = BlinkDelay, valueMin = 1f / longest, valueMax = 1f / shortest });
+                Driver(blink, new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = BlinkWait, valueMin = 1f / longest, valueMax = 1f / shortest });
                 Transition(idle, blink, null, (AnimatorConditionMode.If, 0f, names.blink), (AnimatorConditionMode.Less, 0.5f, names.rawLidLeft), (AnimatorConditionMode.Less, 0.5f, names.rawLidRight));
                 Transition(idle, tracked, null, (AnimatorConditionMode.Greater, 0.5f, names.tracking));
                 Transition(twice, blink, 1f, (AnimatorConditionMode.Greater, 0f, Weight));
@@ -932,7 +932,7 @@ namespace VAP.Editor {
                     list.AddRange(new[] {
                         F(names.rawLidLeft), F(names.rawLidRight), F(names.shutLidLeft), F(names.shutLidRight), F(names.fadeLeft), F(names.fadeRight), F(names.verticalFadeLeft), F(names.verticalFadeRight),
                         F(names.outputLidLeft, Open), F(names.outputLidRight, Open), F(BlinkWeight),
-                        (names.blink, AnimatorControllerParameterType.Bool, 1f), (BlinkDouble, AnimatorControllerParameterType.Bool, 0f), (BlinkCount, AnimatorControllerParameterType.Int, 0f), F(BlinkDelay, 100f),
+                        (names.blink, AnimatorControllerParameterType.Bool, 1f), (BlinkDouble, AnimatorControllerParameterType.Bool, 0f), (BlinkCount, AnimatorControllerParameterType.Int, 0f), F(BlinkWait, 100f),
                     });
                 }
                 if (fx) {
