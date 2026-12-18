@@ -10,17 +10,6 @@ namespace VAP.Editor {
     [CustomEditor(typeof(VAPRandomTrigger))]
     [CanEditMultipleObjects]
     public class VAPRandomTriggerEditor : UnityEditor.Editor {
-        static readonly GUIContent ParameterLabel = new GUIContent("Parameter");
-        static readonly GUIContent ValueLabel = new GUIContent("Value");
-        static readonly GUIContent IntervalMinLabel = new GUIContent("Shortest Interval");
-        static readonly GUIContent IntervalMaxLabel = new GUIContent("Longest Interval");
-        static readonly GUIContent DurationMinLabel = new GUIContent("Shortest Duration");
-        static readonly GUIContent DurationMaxLabel = new GUIContent("Longest Duration");
-        static readonly GUIContent ValueChangeLabel = new GUIContent("Value Change");
-        static readonly GUIContent RepeatChanceLabel = new GUIContent("Repeat Chance");
-        static readonly GUIContent MaxRepeatsLabel = new GUIContent("Max Repeats");
-        static readonly GUIContent ActiveLabel = new GUIContent("Active Parameter");
-        static readonly GUIContent RemoteSyncedTriggersLabel = new GUIContent("Remote Synced Triggers");
         const float ValueWidth = 50f;
 
         bool Single => targets.Length == 1;
@@ -69,18 +58,18 @@ namespace VAP.Editor {
             ("Control", "An optional Bool that turns triggering on and off, and whether other players see the same triggers.", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.remoteSyncedTriggers) }),
         };
 
-        static readonly Dictionary<string, GUIContent> Labels = new Dictionary<string, GUIContent> {
-            [nameof(VAPRandomTrigger.intervalMin)] = IntervalMinLabel,
-            [nameof(VAPRandomTrigger.intervalMax)] = IntervalMaxLabel,
-            [nameof(VAPRandomTrigger.duration)] = DurationMinLabel,
-            [nameof(VAPRandomTrigger.durationMax)] = DurationMaxLabel,
-            [nameof(VAPRandomTrigger.valueChange)] = ValueChangeLabel,
-            [nameof(VAPRandomTrigger.repeatChance)] = RepeatChanceLabel,
-            [nameof(VAPRandomTrigger.maxRepeats)] = MaxRepeatsLabel,
-            [nameof(VAPRandomTrigger.repeatIntervalMin)] = IntervalMinLabel,
-            [nameof(VAPRandomTrigger.repeatIntervalMax)] = IntervalMaxLabel,
-            [nameof(VAPRandomTrigger.activeParameter)] = ActiveLabel,
-            [nameof(VAPRandomTrigger.remoteSyncedTriggers)] = RemoteSyncedTriggersLabel,
+        static readonly Dictionary<string, string> Labels = new Dictionary<string, string> {
+            [nameof(VAPRandomTrigger.intervalMin)] = "Shortest Interval",
+            [nameof(VAPRandomTrigger.intervalMax)] = "Longest Interval",
+            [nameof(VAPRandomTrigger.duration)] = "Shortest Duration",
+            [nameof(VAPRandomTrigger.durationMax)] = "Longest Duration",
+            [nameof(VAPRandomTrigger.valueChange)] = "Value Change",
+            [nameof(VAPRandomTrigger.repeatChance)] = "Repeat Chance",
+            [nameof(VAPRandomTrigger.maxRepeats)] = "Max Repeats",
+            [nameof(VAPRandomTrigger.repeatIntervalMin)] = "Shortest Interval",
+            [nameof(VAPRandomTrigger.repeatIntervalMax)] = "Longest Interval",
+            [nameof(VAPRandomTrigger.activeParameter)] = "Active Parameter",
+            [nameof(VAPRandomTrigger.remoteSyncedTriggers)] = "Remote Synced Triggers",
         };
 
         void KeepIntervalOrder(string shortestPath, string longestPath, bool shortestChanged) {
@@ -124,7 +113,7 @@ namespace VAP.Editor {
                 var split = serializedObject.FindProperty(splitPath);
                 bool separate = split.boolValue && !split.hasMultipleDifferentValues;
                 VAPUI.SetLink(link, !separate);
-                shortest.label = separate ? Labels[shortestPath].text : linkedLabel;
+                shortest.label = separate ? Labels[shortestPath] : linkedLabel;
                 VAPUI.SetVisible(longest, separate);
             });
             return container;
@@ -142,19 +131,19 @@ namespace VAP.Editor {
             serializedObject.ApplyModifiedProperties();
         }
 
-        FloatField IntervalField(string path, GUIContent label, string shortestPath, string longestPath) {
-            var field = new FloatField(label.text) { bindingPath = path, isDelayed = true };
+        FloatField IntervalField(string path, string label, string shortestPath, string longestPath) {
+            var field = new FloatField(label) { bindingPath = path, isDelayed = true };
             field.AddToClassList(BaseField<float>.alignedFieldUssClassName);
             field.RegisterValueChangedCallback(_ => KeepIntervalOrder(shortestPath, longestPath, path == shortestPath));
             return field;
         }
 
-        static PropertyField Field(string path, GUIContent label) => new PropertyField { bindingPath = path, label = label.text };
+        static PropertyField Field(string path, string label) => new PropertyField { bindingPath = path, label = label };
 
         VAPListRow MakeOutput() {
             var row = new VAPListRow();
-            var parameter = new TextField(ParameterLabel.text);
-            var value = new FloatField(ValueLabel.text);
+            var parameter = new TextField("Parameter");
+            var value = new FloatField("Value");
             parameter.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPRandomTrigger.Output.parameter)).stringValue = change.newValue));
             value.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPRandomTrigger.Output.value)).floatValue = change.newValue));
             row.Root.Add(Line(parameter, value));
@@ -162,10 +151,10 @@ namespace VAP.Editor {
         }
 
         static VisualElement Line(TextField parameter, FloatField value) {
-            parameter.labelElement.style.minWidth = parameter.labelElement.style.width = StyleKeyword.Auto;
-            parameter.labelElement.style.marginRight = 4f;
-            value.labelElement.style.minWidth = value.labelElement.style.width = StyleKeyword.Auto;
-            value.labelElement.style.marginRight = 4f;
+            foreach (var label in new[] { parameter.labelElement, value.labelElement }) {
+                label.style.minWidth = label.style.width = StyleKeyword.Auto;
+                label.style.marginRight = 4f;
+            }
             VAPUI.Grow(parameter);
             parameter.style.marginLeft = 0f;
             parameter.style.marginRight = 4f;

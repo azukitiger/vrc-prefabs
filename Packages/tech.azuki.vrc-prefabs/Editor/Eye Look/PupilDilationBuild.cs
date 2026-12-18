@@ -542,7 +542,7 @@ namespace VAP.Editor {
                 string SetLabel(float set) {
                     if (Mathf.Abs(set) < 0.0001f) {
                         return "Set Constricted";
-                    } else if (Mathf.Abs(set - SetNeutral(eyeLook)) < 0.0001f) {
+                    } else if (Mathf.Abs(set - neutral) < 0.0001f) {
                         return "Set Neutral";
                     } else if (Mathf.Abs(set - 1f) < 0.0001f) {
                         return "Set Dilated";
@@ -590,7 +590,7 @@ namespace VAP.Editor {
                     trees.Add(Child(Node(name, behaviors.EntryOf(side == Left), child => Aap(name + " " + Mathf.Clamp01(child.blink), Input(side), Mathf.Clamp01(child.blink)), new HashSet<int>())));
                 }
                 foreach (string set in Both.Select(Set).Distinct()) {
-                    Parameter(set, SetNeutral(eyeLook));
+                    Parameter(set, neutral);
                 }
                 foreach (string parameter in behaviors.Parameters()) {
                     Parameter(parameter, 0f);

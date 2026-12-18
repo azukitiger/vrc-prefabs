@@ -605,6 +605,7 @@ namespace VAP.Editor {
         readonly bool persistent;
         readonly bool openByDefault;
         readonly bool collapsible;
+        bool flat;
         readonly Foldout foldout;
         readonly Label right;
         readonly VisualElement rightBox;
@@ -643,6 +644,7 @@ namespace VAP.Editor {
 
         internal static VAPBox Flat(string key, string text) {
             var box = new VAPBox(key, text, false, true, false);
+            box.flat = true;
             box.SetExpanded(true);
             box.SetBackground(Color.clear);
             var style = box.Root.style;
@@ -853,7 +855,7 @@ namespace VAP.Editor {
             }
             var title = foldout.Q<Toggle>().Q<Label>(className: Toggle.textUssClassName);
             if (title != null) {
-                VAPUI.SetOverride(title, changed);
+                VAPUI.SetOverride(title, changed || flat);
             }
             right.text = rightText ?? "";
             VAPUI.SetBar(Root, changed);

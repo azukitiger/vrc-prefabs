@@ -68,16 +68,8 @@ namespace VAP.Editor {
                 table.Add(row);
             }
             pupilRangeBox.Body.Add(table);
-            pupilNeutral = new Slider("Neutral Value", 0.01f, 0.99f) { showInputField = true, tooltip = "The neutral point for the Dilation Set, Pupil Behavior Entry values and the output. The Set Neutral row applies at this Dilation Set." };
-            pupilNeutral.AddToClassList(Slider.alignedFieldUssClassName);
-            pupilNeutral.style.marginLeft = pupilNeutral.style.marginRight = 0f;
-            pupilNeutral.style.marginTop = 4f;
-            pupilNeutral.RegisterValueChangedCallback(change => {
-                VAPEditorGUI.Store(serializedObject, PupilNeutralName, property => property.floatValue = Mathf.Clamp(change.newValue, 0.01f, 0.99f));
-                Refresh();
-                ApplyPreview();
-            });
-            VAPUI.ContextMenu(pupilNeutral, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(PupilNeutralName) }, Rehide));
+            pupilNeutral = PupilSlider("Neutral Value", PupilNeutralName, 0.01f, 0.99f, ApplyPreview);
+            pupilNeutral.tooltip = "The neutral point for the Dilation Set, Pupil Behavior Entry values and the output. The Set Neutral row applies at this Dilation Set.";
             pupilRangeBox.Body.Add(pupilNeutral);
             root.Add(pupilRangeBox.Root);
 
@@ -86,15 +78,7 @@ namespace VAP.Editor {
                 Overrides = () => new[] { Prop(PupilBlinksName), Prop(DilationBlinkAmountName), Prop(PupilLidName) },
                 AfterRevert = Rehide,
             };
-            dilationBlinkAmount = new Slider("Amount", 0f, 1f) { showInputField = true };
-            dilationBlinkAmount.AddToClassList(Slider.alignedFieldUssClassName);
-            dilationBlinkAmount.style.marginLeft = dilationBlinkAmount.style.marginRight = 0f;
-            dilationBlinkAmount.style.marginTop = 4f;
-            dilationBlinkAmount.RegisterValueChangedCallback(change => {
-                VAPEditorGUI.Store(serializedObject, DilationBlinkAmountName, property => property.floatValue = Mathf.Clamp01(change.newValue));
-                Refresh();
-            });
-            VAPUI.ContextMenu(dilationBlinkAmount, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(DilationBlinkAmountName) }, Rehide));
+            dilationBlinkAmount = PupilSlider("Amount", DilationBlinkAmountName, 0f, 1f, null);
             pupilBlinkBox.Body.Add(dilationBlinkAmount);
             pupilLid = new Toggle("Use Eyelid Tracking") { tooltip = "Also dilates the pupils when the tracked eyelids are nearly shut." };
             pupilLid.style.marginLeft = pupilLid.style.marginRight = 0f;
@@ -118,6 +102,18 @@ namespace VAP.Editor {
             pupilPreview = new BlinkTreePreview(BlinkTreeKind.Pupil);
             pupilBehaviorBox.Body.Add(UIDefaults(pupilPreview));
             root.Add(pupilBehaviorBox.Root);
+        }
+
+        Slider PupilSlider(string label, string path, float lowest, float highest, System.Action changed) {
+            var slider = Aligned(new Slider(label, lowest, highest) { showInputField = true });
+            slider.style.marginTop = 4f;
+            slider.RegisterValueChangedCallback(change => {
+                VAPEditorGUI.Store(serializedObject, path, property => property.floatValue = Mathf.Clamp(change.newValue, lowest, highest));
+                Refresh();
+                changed?.Invoke();
+            });
+            VAPUI.ContextMenu(slider, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(path) }, Rehide));
+            return slider;
         }
 
         void RefreshPupil(VAPEyeLook eyeLook) {

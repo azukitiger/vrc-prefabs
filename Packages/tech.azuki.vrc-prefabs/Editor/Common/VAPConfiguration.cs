@@ -63,42 +63,13 @@ namespace VAP.Editor {
         }
 
         static string Section(string text, string name) {
-            if (string.IsNullOrEmpty(text)) {
+            var match = string.IsNullOrEmpty(text) ? Match.Empty : Regex.Match(text, "\"" + Regex.Escape(name) + "\"\\s*:\\s*\\{");
+            if (!match.Success) {
                 return null;
             }
-            int depth = 0;
-            bool inString = false;
-            int keyStart = -1;
-            string lastKey = null;
-            for (int index = 0; index < text.Length; index++) {
-                char character = text[index];
-                if (inString) {
-                    if (character == '\\') {
-                        index++;
-                    } else if (character == '"') {
-                        inString = false;
-                        if (depth == 1) {
-                            lastKey = text.Substring(keyStart, index - keyStart);
-                        }
-                    }
-                    continue;
-                }
-                if (character == '"') {
-                    inString = true;
-                    keyStart = index + 1;
-                } else if (character == '{' || character == '[') {
-                    if (depth == 1 && character == '{' && lastKey == name) {
-                        int end = Close(text, index);
-                        return end < 0 ? null : text.Substring(index, end - index + 1);
-                    }
-                    depth++;
-                } else if (character == '}' || character == ']') {
-                    depth--;
-                } else if (character == ',' && depth == 1) {
-                    lastKey = null;
-                }
-            }
-            return null;
+            int start = match.Index + match.Length - 1;
+            int end = Close(text, start);
+            return end < 0 ? null : text.Substring(start, end - start + 1);
         }
 
         static int Close(string text, int start) {
