@@ -22,6 +22,9 @@ namespace VAP.Editor {
             public int blinkMaxRepeats = 1;
             public float blinkRepeatIntervalMin;
             public float blinkRepeatIntervalMax;
+            public float simulatedBlinkIntervalMin = 4f;
+            public float simulatedBlinkIntervalMax = 8f;
+            public float simulatedBlinkDuration = 0.1f;
         }
 
         [Serializable]
