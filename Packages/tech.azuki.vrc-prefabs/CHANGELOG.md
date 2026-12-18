@@ -1,3 +1,6 @@
+# Version 3.8.7
+- Updated default values of Eye Look component.
+
 # Version 3.8.6
 - Improved Random Trigger & Blink features.
 - Add support for repeat delay.
