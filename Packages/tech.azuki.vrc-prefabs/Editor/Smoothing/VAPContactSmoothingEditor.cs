@@ -134,16 +134,7 @@ namespace VAP.Editor {
             box.SetHeader(label.text, null, paths.Any(parameter => VRCFuryWrap.Changed(serializedObject.FindProperty(parameter))));
         }
 
-        static Button LinkButton(VisualElement label, System.Action click) {
-            var button = VAPUI.LinkButton(click);
-            button.style.position = Position.Absolute;
-            label.RegisterCallback<GeometryChangedEvent>(_ => {
-                button.style.left = Mathf.Round(label.layout.xMax - 20f);
-                button.style.top = Mathf.Round(label.layout.center.y - VAPUI.Line / 2f);
-            });
-            label.parent.Add(button);
-            return button;
-        }
+        static Button LinkButton(VisualElement label, System.Action click) => VAPUI.LabelLinkButton(label, click);
 
         static void SetLink(Button button, SerializedProperty link, string linkedTip, string unlinkedTip) {
             bool linked = !link.boolValue || link.hasMultipleDifferentValues;

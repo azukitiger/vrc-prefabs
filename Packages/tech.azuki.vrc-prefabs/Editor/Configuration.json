@@ -4,10 +4,11 @@
         { "name": "Gesture", "parameter": "VAP/Smooth/Gesture", "speed": 20 }
     ],
     "eyeLook": {
-        "blinkDuration": 0.1,
+        "blinkDurationMin": 0.1,
+        "blinkDurationMax": 0.3,
         "blinkRepeatChance": 0.3,
         "blinkMaxRepeats": 1,
-        "blinkRepeatIntervalMin": 0,
+        "blinkRepeatIntervalMin": 0.1,
         "blinkRepeatIntervalMax": 0.6,
         "simulatedBlinkIntervalMin": 4,
         "simulatedBlinkIntervalMax": 8,
@@ -19,8 +20,11 @@
     },
     "randomTrigger": {
         "intervalMin": 5,
-        "intervalMax": 10,
+        "intervalMax": 5,
+        "splitInterval": false,
         "duration": 0.15,
+        "durationMax": 0.15,
+        "splitDuration": false,
         "valueChange": "Static",
         "repeatChance": 0.25,
         "maxRepeats": 1,

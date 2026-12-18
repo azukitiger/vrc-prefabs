@@ -17,11 +17,6 @@ namespace VAP.Editor {
 
         [Serializable]
         internal class EyeLook {
-            public float blinkDuration = 0.1f;
-            public float blinkRepeatChance = 0.3f;
-            public int blinkMaxRepeats = 1;
-            public float blinkRepeatIntervalMin;
-            public float blinkRepeatIntervalMax;
             public float simulatedBlinkIntervalMin = 4f;
             public float simulatedBlinkIntervalMax = 8f;
             public float simulatedBlinkDuration = 0.1f;
@@ -56,7 +51,7 @@ namespace VAP.Editor {
                 });
             }
             try {
-                EditorJsonUtility.FromJsonOverwrite(section, component);
+                EditorJsonUtility.FromJsonOverwrite("{\"MonoBehaviour\":" + section + "}", component);
             } catch (Exception exception) {
                 Debug.LogWarning($"[VAP] {Path} defaults for {component.GetType().Name} couldn't be read: {exception.Message}");
             }

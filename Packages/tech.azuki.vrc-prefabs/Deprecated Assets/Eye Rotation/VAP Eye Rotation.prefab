@@ -45,6 +45,82 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a21bb732bdf61c44a99dc0c7348ece3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  verticalEaseOuts: []
+  forceBlinks: []
+  blinkTrees: []
+  blinkEntryLeft: -1
+  blinkEntryRight: -1
+  blinkEasesLeft: 
+  blinkEasesRight: 
+  blinkDirectsLeft: 
+  blinkDirectsRight: 
+  lookUpLeft: 
+  lookDownLeft: 
+  lookInLeft: 
+  lookOutLeft: 
+  lookUpRight: 
+  lookDownRight: 
+  lookInRight: 
+  lookOutRight: 
+  rotateUpLeft: 
+  rotateDownLeft: 
+  rotateInLeft: 
+  rotateOutLeft: 
+  rotateUpRight: 
+  rotateDownRight: 
+  rotateInRight: 
+  rotateOutRight: 
+  leftInOut:
+    overridden: 0
+    minOverridden: 0
+    maxOverridden: 0
+    min: 0
+    max: 0
+  leftDownUp:
+    overridden: 0
+    minOverridden: 0
+    maxOverridden: 0
+    min: 0
+    max: 0
+  rightInOut:
+    overridden: 0
+    minOverridden: 0
+    maxOverridden: 0
+    min: 0
+    max: 0
+  rightDownUp:
+    overridden: 0
+    minOverridden: 0
+    maxOverridden: 0
+    min: 0
+    max: 0
+  pupilDilation: 0
+  pupilBlinks: []
+  pupilEyelidTracking: 0
+  pupilBehaviors: []
+  pupilTrees: []
+  pupilEntryLeft: -1
+  pupilEntryRight: -1
+  pupilEasesLeft: 
+  pupilEasesRight: 
+  pupilDirectsLeft: 
+  pupilDirectsRight: 
+  blinkDurationMin: 0.1
+  blinkDurationMax: 0.3
+  blinkRepeatChance: 0.3
+  blinkMaxRepeats: 1
+  blinkRepeatIntervalMin: 0.1
+  blinkRepeatIntervalMax: 0.6
+  pupilNeutral: 0.5
+  pupilRangeLow:
+    min: 0
+    max: 0.75
+  pupilRangeNeutral:
+    min: 0
+    max: 1
+  pupilRangeHigh:
+    min: 0.25
+    max: 1
 --- !u!114 &2136194310227700095
 MonoBehaviour:
   m_ObjectHideFlags: 0

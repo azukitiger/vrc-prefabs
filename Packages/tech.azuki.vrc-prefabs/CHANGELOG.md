@@ -1,4 +1,5 @@
-# Version 3.8.4
+# Version 3.8.5
+- Improved Random Trigger & Blink features.
 - Add support for repeat delay.
 
 # Version 3.8.3
