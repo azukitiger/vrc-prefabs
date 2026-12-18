@@ -7,6 +7,8 @@ namespace VAP {
         public const string None = "None";
         public const string IconPath = "Packages/tech.azuki.vrc-prefabs/Editor/Icons/VAP Smoothing Icon.png";
 
+        void Reset() => VAPComponentDefaults.Apply?.Invoke(this);
+
         public enum PassMode {
             Double,
             Single,

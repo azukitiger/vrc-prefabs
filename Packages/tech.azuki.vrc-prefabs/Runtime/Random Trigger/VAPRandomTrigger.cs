@@ -28,12 +28,15 @@ namespace VAP {
         public List<Output> outputs = new List<Output>();
 
         [NotKeyable]
+        [Min(0f)]
         public float intervalMin = 5f;
 
         [NotKeyable]
+        [Min(0f)]
         public float intervalMax = 10f;
 
         [NotKeyable]
+        [Min(0f)]
         public float duration = 0.15f;
 
         [NotKeyable]
@@ -49,10 +52,20 @@ namespace VAP {
         public int maxRepeats = 1;
 
         [NotKeyable]
+        [Min(0f)]
+        public float repeatIntervalMin = 0f;
+
+        [NotKeyable]
+        [Min(0f)]
+        public float repeatIntervalMax = 0f;
+
+        [NotKeyable]
         public string activeParameter = "";
 
         [NotKeyable]
         [UnityEngine.Serialization.FormerlySerializedAs("sync")]
         public bool remoteSyncedTriggers;
+
+        void Reset() => VAPComponentDefaults.Apply?.Invoke(this);
     }
 }

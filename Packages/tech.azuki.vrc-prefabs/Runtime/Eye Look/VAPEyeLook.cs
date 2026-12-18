@@ -332,5 +332,7 @@ namespace VAP {
 
         [NotKeyable]
         public DilationRange pupilRangeHigh = new DilationRange { min = 0.25f, max = 1f };
+
+        void Reset() => VAPComponentDefaults.Apply?.Invoke(this);
     }
 }

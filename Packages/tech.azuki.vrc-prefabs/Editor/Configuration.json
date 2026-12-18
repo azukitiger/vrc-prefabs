@@ -6,6 +6,51 @@
     "eyeLook": {
         "blinkDuration": 0.1,
         "blinkRepeatChance": 0.3,
-        "blinkMaxRepeats": 1
+        "blinkMaxRepeats": 1,
+        "blinkRepeatIntervalMin": 0,
+        "blinkRepeatIntervalMax": 1,
+        "pupilNeutral": 0.5,
+        "pupilRangeLow": { "min": 0, "max": 0.75 },
+        "pupilRangeNeutral": { "min": 0, "max": 1 },
+        "pupilRangeHigh": { "min": 0.25, "max": 1 }
+    },
+    "randomTrigger": {
+        "intervalMin": 5,
+        "intervalMax": 10,
+        "duration": 0.15,
+        "valueChange": "Static",
+        "repeatChance": 0.25,
+        "maxRepeats": 1,
+        "repeatIntervalMin": 0,
+        "repeatIntervalMax": 1,
+        "remoteSyncedTriggers": false
+    },
+    "contactSmoothing": {
+        "smoothing": "Touch",
+        "customSpeed": 12,
+        "splitSmoothing": false,
+        "decreaseSmoothing": "Touch",
+        "decreaseCustomSpeed": 12,
+        "passes": "Double",
+        "timer": false,
+        "timerStart": 0,
+        "splitTimer": false,
+        "timerReset": 0
+    },
+    "physBoneSmoothing": {
+        "smoothing": "Touch",
+        "customSpeed": 12,
+        "splitSmoothing": false,
+        "decreaseSmoothing": "Touch",
+        "decreaseCustomSpeed": 12,
+        "passes": "Double",
+        "timer": false,
+        "timerStart": 0,
+        "splitTimer": false,
+        "timerReset": 0
+    },
+    "parameterBehaviors": {
+        "perBehaviorSet": false,
+        "generateCorrectives": true
     }
 }

@@ -1,3 +1,6 @@
+# Version 3.8.4
+- Add support for repeat delay.
+
 # Version 3.8.3
 - Improve Random Trigger component.
 - Allow configuring what the Neutral value is for pupils.

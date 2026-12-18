@@ -73,11 +73,11 @@ namespace VAP.Editor {
             if (repeated != null) {
                 return $"\"{repeated.Key}\" is listed more than once.";
             }
-            if (trigger.intervalMin <= 0f || trigger.intervalMax <= 0f) {
-                return "The interval must be above 0 seconds.";
+            if (trigger.intervalMin < 0f || trigger.intervalMax < 0f || trigger.repeatIntervalMin < 0f || trigger.repeatIntervalMax < 0f) {
+                return "The interval can't be below 0 seconds.";
             }
-            if (trigger.duration <= 0f) {
-                return "The duration must be above 0 seconds.";
+            if (trigger.duration < 0f) {
+                return "The duration can't be below 0 seconds.";
             }
             if (outputs.Any(output => output.parameter == trigger.activeParameter)) {
                 return "The active parameter cannot also be an output.";
@@ -264,6 +264,7 @@ namespace VAP.Editor {
                     var fire = new List<VRC_AvatarParameterDriver.Parameter>();
                     if (trigger.repeatChance > 0f) {
                         fire.Add(RepeatRoll());
+                        fire.Add(Random(Wait(trigger), 1f / (RepeatLongest + Blend), 1f / (RepeatShortest + Blend)));
                     }
                     if (synced) {
                         fire.Add(Copy(Synced(outputs[index].parameter), Synced(outputs[index].parameter), true));
@@ -272,17 +273,15 @@ namespace VAP.Editor {
                         Driver(play, fire);
                     }
                     if (trigger.repeatChance > 0f) {
-                        var gap = State("Gap " + outputs[index].parameter, Clip("Gap", Static ? Duration : (float?)null, null), ControllerCopy.Grid(column + 2, index));
+                        var gap = State("Gap " + outputs[index].parameter, rest, ControllerCopy.Grid(column + 2, index));
+                        gap.speedParameter = Wait(trigger);
+                        gap.speedParameterActive = true;
                         var reset = new List<VRC_AvatarParameterDriver.Parameter> {
                             new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = Count(trigger), value = -1f },
                         };
                         Driver(gap, reset);
                         Transition(play, gap, 1f, (AnimatorConditionMode.If, 0f, Repeat(trigger)), (AnimatorConditionMode.Greater, 0f, Count(trigger))).duration = Blend;
-                        if (Static) {
-                            Transition(gap, play, 1f);
-                        } else {
-                            Now(gap, play).duration = Blend;
-                        }
+                        Transition(gap, play, 1f).duration = Blend;
                         Transition(play, wait, 1f, (AnimatorConditionMode.IfNot, 0f, Repeat(trigger))).duration = Blend;
                         Transition(play, wait, 1f, (AnimatorConditionMode.Less, 1f, Count(trigger))).duration = Blend;
                     } else {
@@ -306,6 +305,10 @@ namespace VAP.Editor {
             float Shortest => Mathf.Max(MinimumTime, Mathf.Min(trigger.intervalMin, trigger.intervalMax));
 
             float Longest => Mathf.Max(MinimumTime, Mathf.Max(trigger.intervalMin, trigger.intervalMax));
+
+            float RepeatShortest => Mathf.Max(MinimumTime, Mathf.Min(trigger.repeatIntervalMin, trigger.repeatIntervalMax));
+
+            float RepeatLongest => Mathf.Max(MinimumTime, Mathf.Max(trigger.repeatIntervalMin, trigger.repeatIntervalMax));
 
             Motion TriggerMotion(int index) {
                 var on = outputs[index];

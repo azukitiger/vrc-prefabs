@@ -19,6 +19,8 @@ namespace VAP {
         [NotKeyable]
         public bool perBehaviorSet = false;
 
+        void Reset() => VAPComponentDefaults.Apply?.Invoke(this);
+
         public string SetFor(string own) =>
             !perBehaviorSet && !string.IsNullOrEmpty(blendshapesSet) ? blendshapesSet : own;
 
