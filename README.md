@@ -643,7 +643,7 @@ Sets one of its output parameters at random intervals. Built into its own FX lay
 | Repeat Chance | Chance a trigger repeats, rolled again after each repeat. Default `0.25` |
 | Max Repeats | Most times a trigger can repeat in a row. Default `1` |
 | Active Parameter | Optional Bool parameter; nothing triggers while it is off. Empty is always on |
-| Remote Synced Triggers | Off lets every player's client pick its own triggers. On lets the wearer pick them and adds one synced Bool per output, named after the output followed by `/Sync` |
+| Remote Synced Triggers | Remote players see the same triggers as the wearer. Adds one synced Bool per output, named after the output followed by `/Sync`. Off by default |
 
 The outputs, the **Active Parameter** and the `/Sync` parameters are made global. Helper parameters are named after the first output, followed by `/Wait`, `/Pick`, `/Repeat`, `/Count` and, for Logarithmic, `/Curve`. Synced also adds an unsynced `/Seen` Bool per output, named after the output. An output used by two Random Trigger components stops the build.
 
