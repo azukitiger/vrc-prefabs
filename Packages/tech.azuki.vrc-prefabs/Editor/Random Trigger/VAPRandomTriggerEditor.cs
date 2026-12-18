@@ -14,7 +14,8 @@ namespace VAP.Editor {
         static readonly GUIContent ValueLabel = new GUIContent("Value");
         static readonly GUIContent IntervalMinLabel = new GUIContent("Shortest Interval");
         static readonly GUIContent IntervalMaxLabel = new GUIContent("Longest Interval");
-        static readonly GUIContent DurationLabel = new GUIContent("Duration");
+        static readonly GUIContent DurationMinLabel = new GUIContent("Shortest Duration");
+        static readonly GUIContent DurationMaxLabel = new GUIContent("Longest Duration");
         static readonly GUIContent ValueChangeLabel = new GUIContent("Value Change");
         static readonly GUIContent RepeatChanceLabel = new GUIContent("Repeat Chance");
         static readonly GUIContent MaxRepeatsLabel = new GUIContent("Max Repeats");
@@ -25,6 +26,7 @@ namespace VAP.Editor {
         bool Single => targets.Length == 1;
 
         VisualElement content, messages;
+        readonly List<Action> linkRefreshers = new List<Action>();
         VAPList outputs;
         string messagesKey;
 
@@ -36,13 +38,17 @@ namespace VAP.Editor {
                 element.FindPropertyRelative(nameof(VAPRandomTrigger.Output.parameter)).stringValue = "";
                 element.FindPropertyRelative(nameof(VAPRandomTrigger.Output.value)).floatValue = 1f;
             }, Refresh);
+            linkRefreshers.Clear();
             foreach (var (title, description, paths) in Sections) {
                 var section = VAPUI.Section(content, title, description, true);
                 foreach (string path in paths) {
-                    if (path == nameof(VAPRandomTrigger.intervalMin) || path == nameof(VAPRandomTrigger.repeatIntervalMin)) {
-                        section.Add(IntervalField(path, Labels[path], true));
-                    } else if (path == nameof(VAPRandomTrigger.intervalMax) || path == nameof(VAPRandomTrigger.repeatIntervalMax)) {
-                        section.Add(IntervalField(path, Labels[path], false));
+                    var pair = Pairs.FirstOrDefault(item => item.shortest == path || item.longest == path);
+                    if (pair.shortest != null && pair.split != null) {
+                        if (path == pair.shortest) {
+                            section.Add(LinkedPair(pair.shortest, pair.longest, pair.split, pair.linkedLabel));
+                        }
+                    } else if (pair.shortest != null) {
+                        section.Add(IntervalField(path, Labels[path], pair.shortest, pair.longest));
                     } else {
                         section.Add(Field(path, Labels[path]));
                     }
@@ -58,7 +64,7 @@ namespace VAP.Editor {
         }
 
         static readonly (string title, string description, string[] paths)[] Sections = {
-            ("Timing", "Waits a random time between the shortest and longest interval, then sets the parameter for the duration. Value Change sets how it rises and falls.", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration), nameof(VAPRandomTrigger.valueChange) }),
+            ("Timing", "Waits a random time between the shortest and longest interval, then sets the parameter for a random time between the shortest and longest duration. Value Change sets how it rises and falls.", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration), nameof(VAPRandomTrigger.durationMax), nameof(VAPRandomTrigger.valueChange) }),
             ("Repeat", "By chance, triggers the same parameter again after a random delay between the shortest and longest interval, up to a set number of times.", new[] { nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.maxRepeats), nameof(VAPRandomTrigger.repeatIntervalMin), nameof(VAPRandomTrigger.repeatIntervalMax) }),
             ("Control", "An optional Bool that turns triggering on and off, and whether other players see the same triggers.", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.remoteSyncedTriggers) }),
         };
@@ -66,7 +72,8 @@ namespace VAP.Editor {
         static readonly Dictionary<string, GUIContent> Labels = new Dictionary<string, GUIContent> {
             [nameof(VAPRandomTrigger.intervalMin)] = IntervalMinLabel,
             [nameof(VAPRandomTrigger.intervalMax)] = IntervalMaxLabel,
-            [nameof(VAPRandomTrigger.duration)] = DurationLabel,
+            [nameof(VAPRandomTrigger.duration)] = DurationMinLabel,
+            [nameof(VAPRandomTrigger.durationMax)] = DurationMaxLabel,
             [nameof(VAPRandomTrigger.valueChange)] = ValueChangeLabel,
             [nameof(VAPRandomTrigger.repeatChance)] = RepeatChanceLabel,
             [nameof(VAPRandomTrigger.maxRepeats)] = MaxRepeatsLabel,
@@ -93,13 +100,52 @@ namespace VAP.Editor {
             serializedObject.ApplyModifiedProperties();
         }
 
-        FloatField IntervalField(string path, GUIContent label, bool shortest) {
+        static readonly (string shortest, string longest, string split, string linkedLabel)[] Pairs = {
+            (nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.splitInterval), "Interval"),
+            (nameof(VAPRandomTrigger.duration), nameof(VAPRandomTrigger.durationMax), nameof(VAPRandomTrigger.splitDuration), "Duration"),
+            (nameof(VAPRandomTrigger.repeatIntervalMin), nameof(VAPRandomTrigger.repeatIntervalMax), null, null),
+        };
+
+        VisualElement LinkedPair(string shortestPath, string longestPath, string splitPath, string linkedLabel) {
+            var container = new VisualElement();
+            var shortest = IntervalField(shortestPath, Labels[shortestPath], shortestPath, longestPath);
+            var longest = IntervalField(longestPath, Labels[longestPath], shortestPath, longestPath);
+            shortest.RegisterValueChangedCallback(_ => MatchWhenLinked(shortestPath, longestPath, splitPath));
+            var link = VAPUI.LabelLinkButton(shortest.labelElement, () => {
+                var split = VAPEditorGUI.Fresh(serializedObject, splitPath);
+                split.boolValue = !split.boolValue || split.hasMultipleDifferentValues;
+                serializedObject.ApplyModifiedProperties();
+                MatchWhenLinked(shortestPath, longestPath, splitPath);
+                Refresh();
+            });
+            container.Add(shortest);
+            container.Add(longest);
+            linkRefreshers.Add(() => {
+                var split = serializedObject.FindProperty(splitPath);
+                bool separate = split.boolValue && !split.hasMultipleDifferentValues;
+                VAPUI.SetLink(link, !separate);
+                shortest.label = separate ? Labels[shortestPath].text : linkedLabel;
+                VAPUI.SetVisible(longest, separate);
+            });
+            return container;
+        }
+
+        void MatchWhenLinked(string shortestPath, string longestPath, string splitPath) {
+            serializedObject.Update();
+            var split = serializedObject.FindProperty(splitPath);
+            var shortest = serializedObject.FindProperty(shortestPath);
+            var longest = serializedObject.FindProperty(longestPath);
+            if (split.boolValue || split.hasMultipleDifferentValues || shortest.hasMultipleDifferentValues || Mathf.Approximately(shortest.floatValue, longest.floatValue)) {
+                return;
+            }
+            longest.floatValue = shortest.floatValue;
+            serializedObject.ApplyModifiedProperties();
+        }
+
+        FloatField IntervalField(string path, GUIContent label, string shortestPath, string longestPath) {
             var field = new FloatField(label.text) { bindingPath = path, isDelayed = true };
             field.AddToClassList(BaseField<float>.alignedFieldUssClassName);
-            bool repeat = path == nameof(VAPRandomTrigger.repeatIntervalMin) || path == nameof(VAPRandomTrigger.repeatIntervalMax);
-            string shortestPath = repeat ? nameof(VAPRandomTrigger.repeatIntervalMin) : nameof(VAPRandomTrigger.intervalMin);
-            string longestPath = repeat ? nameof(VAPRandomTrigger.repeatIntervalMax) : nameof(VAPRandomTrigger.intervalMax);
-            field.RegisterValueChangedCallback(_ => KeepIntervalOrder(shortestPath, longestPath, shortest));
+            field.RegisterValueChangedCallback(_ => KeepIntervalOrder(shortestPath, longestPath, path == shortestPath));
             return field;
         }
 
@@ -158,6 +204,9 @@ namespace VAP.Editor {
             serializedObject.Update();
             bool locked = targets.Any(VAPPrefabLock.IsFromPrefab);
             content.SetEnabled(!locked);
+            foreach (var refresh in linkRefreshers) {
+                refresh();
+            }
             VAPUI.SetVisible(outputs.Root, Single);
             outputs.Refresh(!locked && Single, !locked && Single);
             RefreshMessages((VAPRandomTrigger)target);

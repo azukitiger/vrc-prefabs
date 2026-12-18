@@ -185,6 +185,17 @@ namespace VAP.Editor {
             return button;
         }
 
+        internal static Button LabelLinkButton(VisualElement label, Action click) {
+            var button = LinkButton(click);
+            button.style.position = Position.Absolute;
+            label.RegisterCallback<GeometryChangedEvent>(_ => {
+                button.style.left = Mathf.Round(label.layout.xMax - 20f);
+                button.style.top = Mathf.Round(label.layout.center.y - Line / 2f);
+            });
+            label.parent.Add(button);
+            return button;
+        }
+
         static void DrawLink(MeshGenerationContext context) {
             var icon = context.visualElement;
             bool linked = !(icon.userData is bool value) || value;

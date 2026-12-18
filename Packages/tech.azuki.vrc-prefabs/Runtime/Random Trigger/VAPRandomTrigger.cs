@@ -36,8 +36,19 @@ namespace VAP {
         public float intervalMax = 10f;
 
         [NotKeyable]
+        public bool splitInterval = true;
+
+        [NotKeyable]
         [Min(0f)]
         public float duration = 0.15f;
+
+        [NotKeyable]
+        [Min(0f)]
+        [UnityEngine.Serialization.FormerlySerializedAs("duration")]
+        public float durationMax = 0.15f;
+
+        [NotKeyable]
+        public bool splitDuration;
 
         [NotKeyable]
         public ValueChange valueChange = ValueChange.Static;

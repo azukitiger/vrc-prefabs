@@ -170,6 +170,8 @@ namespace VAP.Editor {
             fadeBox.Body.Add(UIDefaults(fades.Root));
             root.Add(fadeBox.Root);
 
+            BuildBlinking(root);
+
             blinkBox = new VAPBox("VAP.EyeLook.ForceBlink", "Blink Behavior") {
                 Description = "Shuts the eyelids from parameters, like contacts or physbones, while the user's own eye tracking is off.",
                 Overrides = () => BlinkProperties(),
@@ -182,6 +184,53 @@ namespace VAP.Editor {
             BuildPupil(root);
 
             Refresh();
+        }
+
+        readonly List<Action> blinkingRefreshers = new List<Action>();
+
+        void BuildBlinking(VisualElement root) {
+            var box = VAPBox.Flat("VAP.EyeLook.Blinking", "Blinking");
+            box.Description = "Seconds a blink takes to close, and again to open, picked at random within the duration. By chance, blinks again after a random delay within the repeat interval, up to a set number of times.";
+            box.Overrides = () => new[] { Prop(nameof(VAPEyeLook.blinkDurationMin)), Prop(nameof(VAPEyeLook.blinkDurationMax)), Prop(nameof(VAPEyeLook.blinkRepeatChance)), Prop(nameof(VAPEyeLook.blinkMaxRepeats)), Prop(nameof(VAPEyeLook.blinkRepeatIntervalMin)), Prop(nameof(VAPEyeLook.blinkRepeatIntervalMax)) };
+            box.AfterRevert = Rehide;
+            blinkingRefreshers.Clear();
+            box.Body.Add(Range("Duration", nameof(VAPEyeLook.blinkDurationMin), nameof(VAPEyeLook.blinkDurationMax), 0.05f, 0.5f));
+            box.Body.Add(Aligned(new Slider("Repeat Chance", 0f, 1f) { bindingPath = nameof(VAPEyeLook.blinkRepeatChance), showInputField = true }));
+            box.Body.Add(Aligned(new SliderInt("Max Repeats", 0, 2) { bindingPath = nameof(VAPEyeLook.blinkMaxRepeats), showInputField = true }));
+            box.Body.Add(Range("Repeat Interval", nameof(VAPEyeLook.blinkRepeatIntervalMin), nameof(VAPEyeLook.blinkRepeatIntervalMax), 0f, 1f));
+            root.Add(box.Root);
+            RefreshBlinking();
+        }
+
+        VisualElement Range(string label, string shortestPath, string longestPath, float lowest, float highest) {
+            var slider = Aligned(new MinMaxSlider(label, lowest, highest, lowest, highest));
+            VAPUI.Grow(slider);
+            var values = new Label { style = { width = 80f, unityTextAlign = TextAnchor.MiddleRight } };
+            float Round(float value) => Mathf.Round(Mathf.Clamp(value, lowest, highest) * 100f) / 100f;
+            slider.RegisterValueChangedCallback(change => {
+                VAPEditorGUI.Store(serializedObject, shortestPath, property => property.floatValue = Round(change.newValue.x));
+                VAPEditorGUI.Store(serializedObject, longestPath, property => property.floatValue = Round(change.newValue.y));
+                RefreshBlinking();
+            });
+            blinkingRefreshers.Add(() => {
+                float shortest = Prop(shortestPath).floatValue;
+                float longest = Prop(longestPath).floatValue;
+                slider.SetValueWithoutNotify(new Vector2(shortest, longest));
+                values.text = shortest.ToString("0.00") + " - " + longest.ToString("0.00") + " s";
+            });
+            return VAPUI.Row(slider, values);
+        }
+
+        void RefreshBlinking() {
+            foreach (var refresh in blinkingRefreshers) {
+                refresh();
+            }
+        }
+
+        static T Aligned<T>(T field) where T : VisualElement {
+            field.AddToClassList(BaseField<float>.alignedFieldUssClassName);
+            field.style.marginLeft = field.style.marginRight = 0f;
+            return field;
         }
 
         static VisualElement UIDefaults(VisualElement element) {
@@ -236,6 +285,7 @@ namespace VAP.Editor {
             blinkBox.SetDependencyDisabled(kinds.Contains(OldPrefab.BetterBlink));
             blinkPreview.Refresh(eyeLook);
 
+            RefreshBlinking();
             RefreshPupil(eyeLook);
 
             ApplyLock();
@@ -268,7 +318,7 @@ namespace VAP.Editor {
         }
 
         static bool IsControl(VisualElement element) =>
-            element is Button || element is TextField || element is FloatField || element is Slider || element is PopupField<string> || element is Toggle && !(element.parent is Foldout);
+            element is Button || element is TextField || element is FloatField || element is Slider || element is SliderInt || element is MinMaxSlider || element is PopupField<string> || element is Toggle && !(element.parent is Foldout);
 
         static bool InControl(VisualElement element) {
             for (var current = element; current != null; current = current.parent) {

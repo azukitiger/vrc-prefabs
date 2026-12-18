@@ -321,6 +321,30 @@ namespace VAP {
         }
 
         [NotKeyable]
+        [Range(0.05f, 0.5f)]
+        public float blinkDurationMin = 0.1f;
+
+        [NotKeyable]
+        [Range(0.05f, 0.5f)]
+        public float blinkDurationMax = 0.4f;
+
+        [NotKeyable]
+        [Range(0f, 1f)]
+        public float blinkRepeatChance = 0.3f;
+
+        [NotKeyable]
+        [Range(0, 2)]
+        public int blinkMaxRepeats = 1;
+
+        [NotKeyable]
+        [Range(0f, 1f)]
+        public float blinkRepeatIntervalMin = 0.1f;
+
+        [NotKeyable]
+        [Range(0f, 1f)]
+        public float blinkRepeatIntervalMax = 0.6f;
+
+        [NotKeyable]
         [Range(0.01f, 0.99f)]
         public float pupilNeutral = 0.5f;
 

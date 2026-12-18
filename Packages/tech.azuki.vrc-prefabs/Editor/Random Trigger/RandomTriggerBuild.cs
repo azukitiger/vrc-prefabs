@@ -41,9 +41,22 @@ namespace VAP.Editor {
 
         internal static string Repeat(VAPRandomTrigger trigger) => Helper(trigger, "Repeat");
 
-        internal static string Count(VAPRandomTrigger trigger) => Helper(trigger, "Count");
+        internal static IEnumerable<(AnimatorConditionMode mode, float threshold, string parameter)[]> RepeatConditions(string parameter, float chance, int maxRepeats) {
+            float odds = 1f;
+            for (int repeat = 0; repeat < maxRepeats; repeat++) {
+                odds *= Mathf.Clamp01(chance);
+                var below = (AnimatorConditionMode.Less, repeat + odds, parameter);
+                if (repeat == 0) {
+                    yield return new[] { below };
+                } else {
+                    yield return new[] { (AnimatorConditionMode.Greater, repeat - 0.0001f, parameter), below };
+                }
+            }
+        }
 
         internal static string Curve(VAPRandomTrigger trigger) => Helper(trigger, "Curve");
+
+        internal static string Speed(VAPRandomTrigger trigger) => Helper(trigger, "Speed");
 
         internal static int MaxRepeats(VAPRandomTrigger trigger) => Mathf.Max(1, trigger.maxRepeats);
 
@@ -76,7 +89,7 @@ namespace VAP.Editor {
             if (trigger.intervalMin < 0f || trigger.intervalMax < 0f || trigger.repeatIntervalMin < 0f || trigger.repeatIntervalMax < 0f) {
                 return "The interval can't be below 0 seconds.";
             }
-            if (trigger.duration < 0f) {
+            if (trigger.duration < 0f || trigger.durationMax < 0f) {
                 return "The duration can't be below 0 seconds.";
             }
             if (outputs.Any(output => output.parameter == trigger.activeParameter)) {
@@ -183,15 +196,17 @@ namespace VAP.Editor {
                 foreach (var output in outputs) {
                     Parameter(controller, output.parameter, AnimatorControllerParameterType.Float, 0f);
                 }
-                Parameter(controller, Wait(trigger), AnimatorControllerParameterType.Float, 1f / Longest);
-                Parameter(controller, Pick(trigger), AnimatorControllerParameterType.Int, 0f);
+                Parameter(controller, Wait(trigger), AnimatorControllerParameterType.Float, 2f / (Shortest + Longest));
+                Parameter(controller, Pick(trigger), AnimatorControllerParameterType.Float, 0f);
                 Parameter(controller, ControllerCopy.DirectWeight, AnimatorControllerParameterType.Float, 1f);
-                Parameter(controller, Repeat(trigger), AnimatorControllerParameterType.Bool, 0f);
-                if (trigger.valueChange == VAPRandomTrigger.ValueChange.Logarithmic) {
+                if (trigger.repeatChance > 0f) {
+                    Parameter(controller, Repeat(trigger), AnimatorControllerParameterType.Float, 0f);
+                }
+                if (!Static) {
                     Parameter(controller, Curve(trigger), AnimatorControllerParameterType.Float, 0f);
                 }
-                if (trigger.repeatChance > 0f) {
-                    Parameter(controller, Count(trigger), AnimatorControllerParameterType.Int, 0f);
+                if (RandomDuration) {
+                    Parameter(controller, Speed(trigger), AnimatorControllerParameterType.Float, 2f / (ShortestDuration + LongestDuration));
                 }
                 if (active != null) {
                     Parameter(controller, active, AnimatorControllerParameterType.Bool, 1f);
@@ -217,12 +232,12 @@ namespace VAP.Editor {
                 var wait = State("Wait", rest, ControllerCopy.Grid(column, 0));
                 wait.speedParameter = Wait(trigger);
                 wait.speedParameterActive = true;
-                var drives = new List<VRC_AvatarParameterDriver.Parameter> {
-                    Random(Wait(trigger), 1f / Longest, 1f / Shortest),
-                    Random(Pick(trigger), 0f, outputs.Count),
-                };
+                var drives = new List<VRC_AvatarParameterDriver.Parameter> { Random(Pick(trigger), 0f, outputs.Count) };
                 if (trigger.repeatChance > 0f) {
-                    drives.Add(Set(Count(trigger), MaxRepeats(trigger)));
+                    drives.Add(Random(Repeat(trigger), 0f, 1f));
+                }
+                if (RandomDuration) {
+                    drives.Add(SpeedRoll());
                 }
                 Driver(wait, drives);
 
@@ -231,15 +246,21 @@ namespace VAP.Editor {
                     start = State("Start", rest, ControllerCopy.Grid(1, 0));
                     Transition(start, wait, null, (AnimatorConditionMode.If, 0f, IsLocal));
                     var remote = State("Remote", rest, ControllerCopy.Grid(2, remoteRow));
+                    if (RandomDuration) {
+                        Driver(remote, new List<VRC_AvatarParameterDriver.Parameter> { SpeedRoll() }, false);
+                    }
                     Transition(start, remote, null, (AnimatorConditionMode.IfNot, 0f, IsLocal));
                     for (int index = 0; index < outputs.Count; index++) {
                         string name = Synced(outputs[index].parameter);
                         string seen = Seen(outputs[index].parameter);
                         var play = State("Remote " + outputs[index].parameter, TriggerMotion(index), ControllerCopy.Grid(3, remoteRow + index));
+                        if (RandomDuration) {
+                            UseSpeed(play);
+                        }
                         Driver(play, new List<VRC_AvatarParameterDriver.Parameter> { Copy(name, seen, false) }, false);
-                        Transition(remote, play, null, (AnimatorConditionMode.If, 0f, name), (AnimatorConditionMode.IfNot, 0f, seen)).duration = Blend;
-                        Transition(remote, play, null, (AnimatorConditionMode.IfNot, 0f, name), (AnimatorConditionMode.If, 0f, seen)).duration = Blend;
-                        Transition(play, remote, 1f).duration = Blend;
+                        Transition(remote, play, null, (AnimatorConditionMode.If, 0f, name), (AnimatorConditionMode.IfNot, 0f, seen));
+                        Transition(remote, play, null, (AnimatorConditionMode.IfNot, 0f, name), (AnimatorConditionMode.If, 0f, seen));
+                        Transition(play, remote, 1f);
                     }
                 }
                 machine.defaultState = start;
@@ -250,42 +271,42 @@ namespace VAP.Editor {
                     Transition(off, wait, null, (AnimatorConditionMode.If, 0f, active));
                 }
 
-                if (outputs.Count > 1) {
-                    Transition(wait, wait, null, (AnimatorConditionMode.Greater, outputs.Count - 1, Pick(trigger)));
-                }
-
                 for (int index = 0; index < outputs.Count; index++) {
                     var play = State("Trigger " + outputs[index].parameter, TriggerMotion(index), ControllerCopy.Grid(column + 1, index));
-                    var conditions = new List<(AnimatorConditionMode, float, string)>();
-                    if (outputs.Count > 1) {
-                        conditions.Add((AnimatorConditionMode.Equals, index, Pick(trigger)));
+                    if (RandomDuration) {
+                        UseSpeed(play);
                     }
-                    Transition(wait, play, 1f, conditions.ToArray()).duration = Blend;
-                    var fire = new List<VRC_AvatarParameterDriver.Parameter>();
+                    var conditions = new List<(AnimatorConditionMode, float, string)>();
+                    if (index > 0) {
+                        conditions.Add((AnimatorConditionMode.Greater, index, Pick(trigger)));
+                    }
+                    if (index < outputs.Count - 1) {
+                        conditions.Add((AnimatorConditionMode.Less, index + 1, Pick(trigger)));
+                    }
+                    Transition(wait, play, 1f, conditions.ToArray());
+                    var fire = new List<VRC_AvatarParameterDriver.Parameter> { Random(Wait(trigger), 1f / Longest, 1f / Shortest) };
                     if (trigger.repeatChance > 0f) {
-                        fire.Add(RepeatRoll());
-                        fire.Add(Random(Wait(trigger), 1f / (RepeatLongest + Blend), 1f / (RepeatShortest + Blend)));
+                        fire.Add(Random(Pick(trigger), 1f / RepeatLongest, 1f / RepeatShortest));
                     }
                     if (synced) {
                         fire.Add(Copy(Synced(outputs[index].parameter), Synced(outputs[index].parameter), true));
                     }
-                    if (fire.Count > 0) {
-                        Driver(play, fire);
-                    }
+                    Driver(play, fire);
                     if (trigger.repeatChance > 0f) {
                         var gap = State("Gap " + outputs[index].parameter, rest, ControllerCopy.Grid(column + 2, index));
-                        gap.speedParameter = Wait(trigger);
+                        gap.speedParameter = Pick(trigger);
                         gap.speedParameterActive = true;
                         var reset = new List<VRC_AvatarParameterDriver.Parameter> {
-                            new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = Count(trigger), value = -1f },
+                            new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = Repeat(trigger), value = 1f },
                         };
                         Driver(gap, reset);
-                        Transition(play, gap, 1f, (AnimatorConditionMode.If, 0f, Repeat(trigger)), (AnimatorConditionMode.Greater, 0f, Count(trigger))).duration = Blend;
-                        Transition(gap, play, 1f).duration = Blend;
-                        Transition(play, wait, 1f, (AnimatorConditionMode.IfNot, 0f, Repeat(trigger))).duration = Blend;
-                        Transition(play, wait, 1f, (AnimatorConditionMode.Less, 1f, Count(trigger))).duration = Blend;
+                        foreach (var repeatConditions in RepeatConditions(Repeat(trigger), trigger.repeatChance, MaxRepeats(trigger))) {
+                            Transition(play, gap, 1f, repeatConditions);
+                        }
+                        Transition(gap, play, 1f);
+                        Transition(play, wait, 1f);
                     } else {
-                        Transition(play, wait, 1f).duration = Blend;
+                        Transition(play, wait, 1f);
                     }
                 }
 
@@ -293,18 +314,33 @@ namespace VAP.Editor {
                 return controller;
             }
 
-            VRC_AvatarParameterDriver.Parameter RepeatRoll() =>
-                new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = Repeat(trigger), chance = Mathf.Clamp01(trigger.repeatChance) };
 
-            float Duration => Mathf.Max(MinimumTime, trigger.duration);
+
+            float ShortestDuration => Mathf.Max(MinimumTime, Mathf.Min(trigger.duration, DurationMax));
+
+            float LongestDuration => Mathf.Max(MinimumTime, Mathf.Max(trigger.duration, DurationMax));
+
+            bool RandomDuration => LongestDuration - ShortestDuration > 0.0001f;
+
+            float Duration => RandomDuration ? 1f : ShortestDuration;
+
+            VRC_AvatarParameterDriver.Parameter SpeedRoll() => Random(Speed(trigger), 1f / LongestDuration, 1f / ShortestDuration);
+
+            void UseSpeed(AnimatorState state) {
+                state.speedParameter = Speed(trigger);
+                state.speedParameterActive = true;
+            }
 
             bool Static => trigger.valueChange == VAPRandomTrigger.ValueChange.Static;
 
-            float Blend => trigger.valueChange == VAPRandomTrigger.ValueChange.Linear ? Duration : 0f;
 
-            float Shortest => Mathf.Max(MinimumTime, Mathf.Min(trigger.intervalMin, trigger.intervalMax));
+            float Shortest => Mathf.Max(MinimumTime, Mathf.Min(trigger.intervalMin, IntervalMax));
 
-            float Longest => Mathf.Max(MinimumTime, Mathf.Max(trigger.intervalMin, trigger.intervalMax));
+            float Longest => Mathf.Max(MinimumTime, Mathf.Max(trigger.intervalMin, IntervalMax));
+
+            float IntervalMax => trigger.splitInterval ? trigger.intervalMax : trigger.intervalMin;
+
+            float DurationMax => trigger.splitDuration ? trigger.durationMax : trigger.duration;
 
             float RepeatShortest => Mathf.Max(MinimumTime, Mathf.Min(trigger.repeatIntervalMin, trigger.repeatIntervalMax));
 
@@ -316,13 +352,11 @@ namespace VAP.Editor {
                 if (trigger.valueChange == VAPRandomTrigger.ValueChange.Static) {
                     return Clip(name, Duration, on);
                 }
-                if (trigger.valueChange == VAPRandomTrigger.ValueChange.Linear) {
-                    return Clip(name, null, on);
-                }
-                float slope = 3f / Duration;
+                bool linear = trigger.valueChange == VAPRandomTrigger.ValueChange.Linear;
+                float slope = linear ? 1f / Duration : 3f / Duration;
                 var curve = new AnimationClip { name = name + " Curve" };
                 AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), Curve(trigger)),
-                    new AnimationCurve(new Keyframe(0f, 0f, slope, slope), new Keyframe(Duration, 1f, 0f, -slope), new Keyframe(Duration * 2f, 0f, 0f, 0f)));
+                    new AnimationCurve(new Keyframe(0f, 0f, slope, slope), new Keyframe(Duration, 1f, linear ? slope : 0f, -slope), new Keyframe(Duration * 2f, 0f, linear ? -slope : 0f, 0f)));
                 made.Add(curve);
                 var line = Tree(name + " Value", BlendTreeType.Simple1D, Curve(trigger),
                     new ChildMotion { threshold = 0f, motion = Clip(name + " Off", null, null), timeScale = 1f },

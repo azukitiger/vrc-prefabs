@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -13,11 +14,15 @@ namespace VAP.Editor {
         const float Open = 0.75f;
         const float Closed = 0f;
 
-        static double nextBlink;
-        static double blinkStart = double.MinValue;
+        static readonly Dictionary<GameObject, (double next, double start)> timers = new Dictionary<GameObject, (double, double)>();
 
         static SimulatedBlink() {
             EditorApplication.update += Update;
+            EditorApplication.playModeStateChanged += state => {
+                if (state == PlayModeStateChange.ExitingPlayMode) {
+                    timers.Clear();
+                }
+            };
         }
 
         static bool Enabled {
@@ -60,18 +65,22 @@ namespace VAP.Editor {
             }
             var settings = VAPConfiguration.Current.eyeLook;
             double now = EditorApplication.timeSinceStartup;
-            if (now >= nextBlink) {
-                float shortest = Mathf.Max(0.01f, Mathf.Min(settings.simulatedBlinkIntervalMin, settings.simulatedBlinkIntervalMax));
-                float longest = Mathf.Max(0.01f, Mathf.Max(settings.simulatedBlinkIntervalMin, settings.simulatedBlinkIntervalMax));
-                blinkStart = now;
-                nextBlink = now + Random.Range(shortest, longest);
-            }
             float duration = Mathf.Max(0.01f, settings.simulatedBlinkDuration);
-            float elapsed = (float)(now - blinkStart);
-            float closed = elapsed < duration ? elapsed / duration : 2f - elapsed / duration;
-            float value = Mathf.Lerp(Open, Closed, Mathf.Clamp01(closed));
-            foreach (var module in avatars.Values) {
-                Set(module, value);
+            foreach (DictionaryEntry entry in avatars) {
+                var avatar = entry.Key as GameObject;
+                if (avatar == null) {
+                    continue;
+                }
+                var timer = timers.TryGetValue(avatar, out var running) ? running : (next: 0d, start: double.MinValue);
+                if (now >= timer.next) {
+                    float shortest = Mathf.Max(0.01f, Mathf.Min(settings.simulatedBlinkIntervalMin, settings.simulatedBlinkIntervalMax));
+                    float longest = Mathf.Max(0.01f, Mathf.Max(settings.simulatedBlinkIntervalMin, settings.simulatedBlinkIntervalMax));
+                    timer = (now + Random.Range(shortest, longest), now);
+                    timers[avatar] = timer;
+                }
+                float elapsed = (float)(now - timer.start);
+                float closed = elapsed < duration ? elapsed / duration : 2f - elapsed / duration;
+                Set(entry.Value, Mathf.Lerp(Open, Closed, Mathf.Clamp01(closed)));
             }
         }
 
