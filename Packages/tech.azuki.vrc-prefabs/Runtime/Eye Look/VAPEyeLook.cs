@@ -257,6 +257,10 @@ namespace VAP {
         [NotKeyable]
         public bool pupilEyelidTracking;
 
+        [NotKeyable]
+        [Range(0f, 1f)]
+        public float pupilBlinkAmount = 0.3f;
+
         [Serializable]
         public class PupilThreshold {
             [NotKeyable]

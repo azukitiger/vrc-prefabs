@@ -498,10 +498,11 @@ Settings in between blend between the rows.
 
 #### Blink Dilation
 
-Blendshapes that close the eyes. At build time, every animation that moves one of them also dilates that eye's pupil. Past `0.9`, the pupil dilates `0.3` more. This builds as an **Ease** tree on top of **Pupil Behavior**, with a range of `0.3`. It is smoothed in two passes with the `Touch` [Frame Time](#frame-time) factor.
+Blendshapes that close the eyes. At build time, every animation that moves one of them also dilates that eye's pupil. Past `0.9`, the pupil dilates by **Amount**. This builds as an **Ease** tree on top of **Pupil Behavior**, with **Amount** as its range. It is smoothed in two passes with the `Touch` [Frame Time](#frame-time) factor.
 
 | Setting | Description |
 |-|-|
+| Amount | How much the pupils dilate, `0` to `1`. Default `0.5` |
 | Use Eyelid Tracking | Off by default. Also dilates when `VAP/EyeLidLeft` or `VAP/EyeLidRight` is shut past the same point, whichever of the two is more shut |
 | Left Eye, Right Eye or Both Eyes | Which pupils it dilates |
 

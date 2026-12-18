@@ -13,6 +13,7 @@
         "simulatedBlinkIntervalMin": 4,
         "simulatedBlinkIntervalMax": 8,
         "simulatedBlinkDuration": 0.1,
+        "pupilBlinkAmount": 0.5,
         "pupilNeutral": 0.5,
         "pupilRangeLow": { "min": 0, "max": 0.75 },
         "pupilRangeNeutral": { "min": 0, "max": 1 },

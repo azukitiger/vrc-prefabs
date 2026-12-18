@@ -19,7 +19,8 @@ namespace VAP.Editor {
             bool Matches(AnimationClip clip, int step) {
                 var bindings = AnimationUtility.GetCurveBindings(clip);
                 return !bindings.Any(binding => binding.type == typeof(Animator) && binding.propertyName == targets[step])
-                    && bindings.Any(binding => binding.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(binding.propertyName, out var values) && values[step] > 0f);
+                    && bindings.Any(binding => binding.type == typeof(SkinnedMeshRenderer) && amounts.TryGetValue(binding.propertyName, out var values) && values[step] > 0f
+                        && AnimationUtility.GetEditorCurve(clip, binding) is AnimationCurve curve && curve.keys.Any(key => key.value > 0f));
             }
 
             AnimationCurve FadeCurve(AnimationClip clip, int step) {
@@ -57,7 +58,7 @@ namespace VAP.Editor {
                 return copy;
             }
 
-            Motion SwapMotion(Motion motion, bool[] active, HashSet<Object> seen, HashSet<string> written) {
+            Motion SwapMotion(Motion motion, bool[] active, HashSet<Object> seen, HashSet<string> written, HashSet<AnimationClip> writers) {
                 if (motion is AnimationClip clip) {
                     var result = Patch(clip, active);
                     if (result != clip) {
@@ -65,6 +66,7 @@ namespace VAP.Editor {
                         for (int step = 0; step < targets.Length; step++) {
                             if (active[step] && bindings.Any(binding => binding.type == typeof(Animator) && binding.propertyName == targets[step])) {
                                 written.Add(targets[step]);
+                                writers.Add(result);
                             }
                         }
                     }
@@ -72,29 +74,54 @@ namespace VAP.Editor {
                 }
                 if (motion is BlendTree tree && seen.Add(tree)) {
                     tree.children = tree.children.Select(character => {
-                        character.motion = SwapMotion(character.motion, active, seen, written);
+                        character.motion = SwapMotion(character.motion, active, seen, written, writers);
                         return character;
                     }).ToArray();
                 }
                 return motion;
             }
 
+            int Writers(Motion motion, HashSet<AnimationClip> writers, HashSet<Object> seen) {
+                if (motion is AnimationClip clip) {
+                    return writers.Contains(clip) ? 1 : 0;
+                }
+                if (motion is BlendTree tree && seen.Add(tree)) {
+                    return tree.children.Sum(child => Writers(child.motion, writers, seen));
+                }
+                return 0;
+            }
+
+            Motion PlaceReset(Motion motion, HashSet<string> written, HashSet<AnimationClip> writers) {
+                if (!(motion is BlendTree tree)) {
+                    return WithReset(motion, written);
+                }
+                int total = Writers(tree, writers, new HashSet<Object>());
+                var children = tree.children;
+                int holder = total == 0 ? -1 : Array.FindIndex(children, child => child.motion is BlendTree && Writers(child.motion, writers, new HashSet<Object>()) == total);
+                if (holder < 0) {
+                    return WithReset(tree, written);
+                }
+                children[holder].motion = PlaceReset(children[holder].motion, written, writers);
+                tree.children = children;
+                return tree;
+            }
+
             Motion WithReset(Motion motion, HashSet<string> written) {
-                if (!(motion is BlendTree tree) || written.Count == 0) {
+                if (motion == null || written.Count == 0) {
                     return motion;
                 }
                 var reset = new AnimationClip { name = "VAP Reset " + (written.Count == 1 ? written.First() : label), hideFlags = HideFlags.HideInHierarchy };
-                foreach (string parameter in written.OrderBy(parameterName => parameterName)) {
+                foreach (string parameter in written.OrderBy(name => name)) {
                     AnimationUtility.SetEditorCurve(reset, EditorCurveBinding.FloatCurve("", typeof(Animator), parameter), new AnimationCurve(new Keyframe(0f, 0f)));
                 }
                 saveAsset?.Invoke(reset);
                 var resetChild = new ChildMotion { motion = reset, timeScale = 1f, directBlendParameter = Weight };
-                if (tree.blendType == BlendTreeType.Direct) {
+                if (motion is BlendTree tree && tree.blendType == BlendTreeType.Direct) {
                     tree.children = new[] { resetChild }.Concat(tree.children).ToArray();
                     return tree;
                 }
-                var wrap = new BlendTree { name = tree.name, blendType = BlendTreeType.Direct, hideFlags = HideFlags.HideInHierarchy };
-                wrap.children = new[] { resetChild, new ChildMotion { motion = tree, timeScale = 1f, directBlendParameter = Weight } };
+                var wrap = new BlendTree { name = motion.name, blendType = BlendTreeType.Direct, hideFlags = HideFlags.HideInHierarchy };
+                wrap.children = new[] { resetChild, new ChildMotion { motion = motion, timeScale = 1f, directBlendParameter = Weight } };
                 saveAsset?.Invoke(wrap);
                 return wrap;
             }
@@ -106,8 +133,9 @@ namespace VAP.Editor {
                 foreach (var child in machine.states) {
                     if (child.state != null) {
                         var written = new HashSet<string>();
-                        var motion = SwapMotion(child.state.motion, active, seen, written);
-                        child.state.motion = WithReset(motion, written);
+                        var writers = new HashSet<AnimationClip>();
+                        var motion = SwapMotion(child.state.motion, active, seen, written, writers);
+                        child.state.motion = written.Count == 0 ? motion : PlaceReset(motion, written, writers);
                     }
                 }
                 foreach (var child in machine.stateMachines) {
