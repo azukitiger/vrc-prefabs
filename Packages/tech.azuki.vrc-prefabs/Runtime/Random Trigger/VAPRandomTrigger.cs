@@ -58,9 +58,9 @@ namespace VAP {
         public float repeatChance = 0.25f;
 
         [NotKeyable]
-        [Min(1)]
+        [Min(0)]
         [UnityEngine.Serialization.FormerlySerializedAs("repeatCount")]
-        public int maxRepeats = 1;
+        public int maxRepeats;
 
         [NotKeyable]
         [Min(0f)]

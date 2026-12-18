@@ -650,8 +650,8 @@ Sets one of its output parameters at random intervals. Built into its own FX lay
 | Interval | Seconds between triggers. Unlinked, picked at random between the shortest and longest. Default `5`, linked |
 | Duration | Seconds a trigger lasts. Unlinked, picked at random between the shortest and longest. Default `0.15`, linked |
 | Value Change | How the output changes during a trigger. **Static** jumps to its value and holds it for the duration. **Linear** rises in a straight line over the duration, then falls back over the duration. **Logarithmic** rises over the duration and falls back over the duration on a blink-like curve. Default **Static** |
+| Max Repeats | Most times a trigger can repeat in a row. `0` turns repeating off. Default `0` |
 | Repeat Chance | Chance a trigger repeats, rolled again after each repeat. Default `0.25` |
-| Max Repeats | Most times a trigger can repeat in a row. Default `1` |
 | Repeat Shortest Interval & Longest Interval | Seconds before a repeat, picked at random in between. Default `0` and `0` |
 | Active Parameter | Optional Bool parameter; nothing triggers while it is off. Empty is always on |
 | Remote Synced Triggers | Remote players see the same triggers as the wearer. Adds one synced Bool per output, named after the output followed by `/Sync`. Off by default |

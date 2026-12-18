@@ -58,6 +58,8 @@ namespace VAP.Editor {
 
         internal static string Speed(VAPRandomTrigger trigger) => Helper(trigger, "Speed");
 
+        static bool Repeating(VAPRandomTrigger trigger) => trigger.repeatChance > 0f && trigger.maxRepeats > 0;
+
         internal static IEnumerable<string> SyncedParameters(VAPRandomTrigger trigger) =>
             trigger.remoteSyncedTriggers ? Outputs(trigger).Select(output => Synced(output.parameter)).Distinct() : Enumerable.Empty<string>();
 
@@ -204,7 +206,7 @@ namespace VAP.Editor {
                 Parameter(controller, Wait(trigger), AnimatorControllerParameterType.Float, 2f / (Shortest + Longest));
                 Parameter(controller, Pick(trigger), AnimatorControllerParameterType.Float, 0f);
                 Parameter(controller, ControllerCopy.DirectWeight, AnimatorControllerParameterType.Float, 1f);
-                if (trigger.repeatChance > 0f) {
+                if (Repeating(trigger)) {
                     Parameter(controller, Repeat(trigger), AnimatorControllerParameterType.Float, 0f);
                 }
                 if (!Static) {
@@ -238,7 +240,7 @@ namespace VAP.Editor {
                 wait.speedParameter = Wait(trigger);
                 wait.speedParameterActive = true;
                 var drives = new List<VRC_AvatarParameterDriver.Parameter> { Random(Pick(trigger), 0f, outputs.Count) };
-                if (trigger.repeatChance > 0f) {
+                if (Repeating(trigger)) {
                     drives.Add(Random(Repeat(trigger), 0f, 1f));
                 }
                 if (RandomDuration) {
@@ -290,19 +292,19 @@ namespace VAP.Editor {
                     }
                     Transition(wait, play, 1f, conditions.ToArray());
                     var fire = new List<VRC_AvatarParameterDriver.Parameter> { Random(Wait(trigger), 1f / Longest, 1f / Shortest) };
-                    if (trigger.repeatChance > 0f) {
+                    if (Repeating(trigger)) {
                         fire.Add(Random(Pick(trigger), 1f / RepeatLongest, 1f / RepeatShortest));
                     }
                     if (synced) {
                         fire.Add(Copy(Synced(outputs[index].parameter), Synced(outputs[index].parameter), true));
                     }
                     Driver(play, fire);
-                    if (trigger.repeatChance > 0f) {
+                    if (Repeating(trigger)) {
                         var gap = State("Gap " + outputs[index].parameter, rest, ControllerCopy.Grid(column + 2, index));
                         gap.speedParameter = Pick(trigger);
                         gap.speedParameterActive = true;
                         Driver(gap, new List<VRC_AvatarParameterDriver.Parameter> { Add(Repeat(trigger), 1f) });
-                        foreach (var repeatConditions in RepeatConditions(Repeat(trigger), trigger.repeatChance, Mathf.Max(1, trigger.maxRepeats))) {
+                        foreach (var repeatConditions in RepeatConditions(Repeat(trigger), trigger.repeatChance, trigger.maxRepeats)) {
                             Transition(play, gap, 1f, repeatConditions);
                         }
                         Transition(gap, play, 1f);

@@ -28,7 +28,7 @@
         "splitDuration": false,
         "valueChange": "Static",
         "repeatChance": 0.25,
-        "maxRepeats": 1,
+        "maxRepeats": 0,
         "repeatIntervalMin": 0,
         "repeatIntervalMax": 1,
         "remoteSyncedTriggers": false
