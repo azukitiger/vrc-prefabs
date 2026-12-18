@@ -20,7 +20,6 @@ namespace VAP.Editor {
         const string Log = "[VAP VRC Eye Look Pupil Dilation] ";
         const string FxName = "VAP Pupil Dilation";
         const string Weight = ControllerCopy.DirectWeight;
-        internal const float BlinkDilation = 0.3f;
         internal const float BlinkAbove = 0.9f;
         const float Step = 0.00005f;
         internal const float Neutral = 0.5f;
@@ -615,6 +614,8 @@ namespace VAP.Editor {
                         eased[side].Add(set => Node(name, root, child => Eased(side, name, set, Number(child, side), Number(child, side) < 0f ? constrict : dilate), new HashSet<int>()));
                     }
                 }
+                float blinkAmount = Mathf.Clamp01(eyeLook.pupilBlinkAmount);
+                float blinkRange = Mathf.Max(0.01f, blinkAmount);
                 foreach (int sideIndex in Both) {
                     string side = SideNames[sideIndex] + " Pupil";
                     string name = "VAP " + side + " Eased Blink";
@@ -623,10 +624,10 @@ namespace VAP.Editor {
                         continue;
                     }
                     if (speed == null) {
-                        eased[sideIndex].Add(set => Blink(sideIndex, () => Eased(sideIndex, name, set, BlinkDilation, BlinkDilation), () => Eased(sideIndex, name, set, 0f, BlinkDilation)));
+                        eased[sideIndex].Add(set => Blink(sideIndex, () => Eased(sideIndex, name, set, blinkAmount, blinkRange), () => Eased(sideIndex, name, set, 0f, blinkRange)));
                     } else {
                         Parameter(Smoothed(sideIndex), 0f);
-                        eased[sideIndex].Add(set => Line(name, Smoothed(sideIndex), new[] { (0f, Eased(sideIndex, name, set, 0f, BlinkDilation)), (1f, Eased(sideIndex, name, set, BlinkDilation, BlinkDilation)) }));
+                        eased[sideIndex].Add(set => Line(name, Smoothed(sideIndex), new[] { (0f, Eased(sideIndex, name, set, 0f, blinkRange)), (1f, Eased(sideIndex, name, set, blinkAmount, blinkRange)) }));
                     }
                     trees.Add(Child(Clamp(sideIndex)));
                 }

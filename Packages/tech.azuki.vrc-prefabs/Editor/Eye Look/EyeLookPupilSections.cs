@@ -8,6 +8,7 @@ namespace VAP.Editor {
     public partial class VAPEyeLookEditor {
         const string PupilBlinksName = nameof(VAPEyeLook.pupilBlinks);
         const string PupilLidName = nameof(VAPEyeLook.pupilEyelidTracking);
+        const string PupilBlinkAmountName = nameof(VAPEyeLook.pupilBlinkAmount);
         const string PupilBehaviorsName = nameof(VAPEyeLook.pupilBehaviors);
         const string PupilDilationName = nameof(VAPEyeLook.pupilDilation);
         const string PupilNeutralName = nameof(VAPEyeLook.pupilNeutral);
@@ -22,6 +23,7 @@ namespace VAP.Editor {
         VAPList pupilBlinks;
         BlinkTreePreview pupilPreview;
         Toggle pupilLid;
+        Slider pupilBlinkAmount;
         Slider pupilNeutral;
         VisualElement pupilRangeTable;
         System.Action refreshPupilEnabled;
@@ -81,9 +83,19 @@ namespace VAP.Editor {
 
             pupilBlinkBox = new VAPBox("VAP.EyeLook.PupilBlink", "Blink Dilation") {
                 Description = "Dilates the pupils while these blendshapes close the eyes. Builds as an Ease tree on top of Pupil Behavior.",
-                Overrides = () => new[] { Prop(PupilBlinksName), Prop(PupilLidName) },
+                Overrides = () => new[] { Prop(PupilBlinksName), Prop(PupilBlinkAmountName), Prop(PupilLidName) },
                 AfterRevert = Rehide,
             };
+            pupilBlinkAmount = new Slider("Amount", 0f, 1f) { showInputField = true };
+            pupilBlinkAmount.AddToClassList(Slider.alignedFieldUssClassName);
+            pupilBlinkAmount.style.marginLeft = pupilBlinkAmount.style.marginRight = 0f;
+            pupilBlinkAmount.style.marginTop = 4f;
+            pupilBlinkAmount.RegisterValueChangedCallback(change => {
+                VAPEditorGUI.Store(serializedObject, PupilBlinkAmountName, property => property.floatValue = Mathf.Clamp01(change.newValue));
+                Refresh();
+            });
+            VAPUI.ContextMenu(pupilBlinkAmount, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(PupilBlinkAmountName) }, Rehide));
+            pupilBlinkBox.Body.Add(pupilBlinkAmount);
             pupilLid = new Toggle("Use Eyelid Tracking") { tooltip = "Also dilates the pupils when the tracked eyelids are nearly shut." };
             pupilLid.style.marginLeft = pupilLid.style.marginRight = 0f;
             pupilLid.style.marginTop = 4f;
@@ -118,11 +130,14 @@ namespace VAP.Editor {
             VAPUI.SetOverride(pupilNeutral, neutral.prefabOverride);
             pupilBlinkBox.SetDependencyDisabled(!enabled);
             pupilBehaviorBox.SetDependencyDisabled(!enabled);
+            var blinkAmount = Prop(PupilBlinkAmountName);
+            VAPUI.Set(pupilBlinkAmount, blinkAmount.floatValue);
+            VAPUI.SetOverride(pupilBlinkAmount, blinkAmount.prefabOverride);
             var lid = serializedObject.FindProperty(PupilLidName);
             VAPUI.Set(pupilLid, lid.boolValue);
             VAPUI.SetOverride(pupilLid, lid.prefabOverride);
             var blinkList = serializedObject.FindProperty(PupilBlinksName);
-            pupilBlinkBox.SetHeader("Blink Dilation", VAPUI.Count(blinkList.arraySize, "Blendshape", "Blendshapes"), VRCFuryWrap.Changed(blinkList) || VRCFuryWrap.Changed(lid));
+            pupilBlinkBox.SetHeader("Blink Dilation", VAPUI.Count(blinkList.arraySize, "Blendshape", "Blendshapes"), VRCFuryWrap.Changed(blinkList) || VRCFuryWrap.Changed(blinkAmount) || VRCFuryWrap.Changed(lid));
             pupilBlinks.Refresh(!Locked && enabled, !Locked && enabled);
             int treeCount = BlinkTreePreview.Count(BlinkTrees.OfPupil(eyeLook));
             pupilBehaviorBox.SetHeader("Pupil Behavior", treeCount == 0 ? "Off" : VAPUI.Count(treeCount, "Tree", "Trees"), PupilBehaviorProperties().Any(VRCFuryWrap.Changed));
