@@ -614,7 +614,7 @@ namespace VAP.Editor {
                         eased[side].Add(set => Node(name, root, child => Eased(side, name, set, Number(child, side), Number(child, side) < 0f ? constrict : dilate), new HashSet<int>()));
                     }
                 }
-                float blinkAmount = Mathf.Clamp01(eyeLook.pupilBlinkAmount);
+                float blinkAmount = Mathf.Clamp01(eyeLook.dilationBlinkAmount);
                 float blinkRange = Mathf.Max(0.01f, blinkAmount);
                 foreach (int sideIndex in Both) {
                     string side = SideNames[sideIndex] + " Pupil";

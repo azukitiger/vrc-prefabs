@@ -259,7 +259,8 @@ namespace VAP {
 
         [NotKeyable]
         [Range(0f, 1f)]
-        public float pupilBlinkAmount = 0.3f;
+        [FormerlySerializedAs("pupilBlinkAmount")]
+        public float dilationBlinkAmount = 0.3f;
 
         [Serializable]
         public class PupilThreshold {

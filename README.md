@@ -502,7 +502,7 @@ Blendshapes that close the eyes. At build time, every animation that moves one o
 
 | Setting | Description |
 |-|-|
-| Amount | How much the pupils dilate, `0` to `1`. Default `0.5` |
+| Amount | How much the pupils dilate, `0` to `1`. Default `0.25` |
 | Use Eyelid Tracking | Off by default. Also dilates when `VAP/EyeLidLeft` or `VAP/EyeLidRight` is shut past the same point, whichever of the two is more shut |
 | Left Eye, Right Eye or Both Eyes | Which pupils it dilates |
 
