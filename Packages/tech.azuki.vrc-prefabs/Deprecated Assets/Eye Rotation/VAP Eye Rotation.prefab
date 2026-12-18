@@ -97,6 +97,7 @@ MonoBehaviour:
   pupilDilation: 0
   pupilBlinks: []
   pupilEyelidTracking: 0
+  dilationBlinkAmount: 0.25
   pupilBehaviors: []
   pupilTrees: []
   pupilEntryLeft: -1
@@ -105,11 +106,11 @@ MonoBehaviour:
   pupilEasesRight: 
   pupilDirectsLeft: 
   pupilDirectsRight: 
-  blinkDurationMin: 0.1
-  blinkDurationMax: 0.3
+  blinkDurationMin: 0.2
+  blinkDurationMax: 0.6
   blinkRepeatChance: 0.3
   blinkMaxRepeats: 1
-  blinkRepeatIntervalMin: 0.1
+  blinkRepeatIntervalMin: 0.2
   blinkRepeatIntervalMax: 0.6
   pupilNeutral: 0.5
   pupilRangeLow:

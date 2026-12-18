@@ -1,3 +1,6 @@
+# Version 3.9.0
+- Improved Blinking and Random Triggers.
+
 # Version 3.8.8
 - Updated default values of Eye Look component.
 - Disable repeat config when max set to 0.

@@ -17,6 +17,12 @@ namespace VAP.Editor {
 
         [Serializable]
         internal class EyeLook {
+            public float blinkDurationMin;
+            public float blinkDurationMax;
+            public float blinkRepeatChance;
+            public int blinkMaxRepeats;
+            public float blinkRepeatIntervalMin;
+            public float blinkRepeatIntervalMax;
             public float simulatedBlinkIntervalMin = 4f;
             public float simulatedBlinkIntervalMax = 8f;
             public float simulatedBlinkDuration = 0.1f;
@@ -26,6 +32,20 @@ namespace VAP.Editor {
         internal class Data {
             public SmoothingSpeed[] smoothingSpeeds = Array.Empty<SmoothingSpeed>();
             public EyeLook eyeLook = new EyeLook();
+        }
+
+        internal static EyeLook Blinking(VAPEyeLook eyeLook) {
+            if (eyeLook == null || eyeLook.blinkSettings == VAPEyeLook.BlinkSettings.Recommended) {
+                return Current.eyeLook;
+            }
+            return new EyeLook {
+                blinkDurationMin = eyeLook.blinkDurationMin,
+                blinkDurationMax = eyeLook.blinkDurationMax,
+                blinkRepeatChance = eyeLook.blinkRepeatChance,
+                blinkMaxRepeats = eyeLook.blinkMaxRepeats,
+                blinkRepeatIntervalMin = eyeLook.blinkRepeatIntervalMin,
+                blinkRepeatIntervalMax = eyeLook.blinkRepeatIntervalMax,
+            };
         }
 
         [InitializeOnLoadMethod]

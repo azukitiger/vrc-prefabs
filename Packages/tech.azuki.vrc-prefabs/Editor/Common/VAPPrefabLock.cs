@@ -1,6 +1,5 @@
 using System.Linq;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -25,7 +24,7 @@ namespace VAP.Editor {
                 return;
             }
 
-            EditorUtility.OpenPropertyEditor(source);
+            VAPPrefabWindow.Open(source);
         }
     }
 }

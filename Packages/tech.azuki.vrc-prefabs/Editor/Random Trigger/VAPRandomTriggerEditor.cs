@@ -35,7 +35,9 @@ namespace VAP.Editor {
                 foreach (string path in paths) {
                     var pair = Pairs.FirstOrDefault(item => item.shortest == path || item.longest == path);
                     VisualElement field = null;
-                    if (pair.shortest != null && pair.split != null) {
+                    if (path == nameof(VAPRandomTrigger.phaseUpEnd)) {
+                        field = Phases();
+                    } else if (pair.shortest != null && pair.split != null) {
                         if (path == pair.shortest) {
                             field = LinkedPair(pair.shortest, pair.longest, pair.split, pair.linkedLabel);
                         }
@@ -63,7 +65,7 @@ namespace VAP.Editor {
         }
 
         static readonly (string title, string description, string[] paths)[] Sections = {
-            ("Timing", "Waits a random time between the shortest and longest interval, then sets the parameter for a random time between the shortest and longest duration. Value Change sets how it rises and falls.", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration), nameof(VAPRandomTrigger.durationMax), nameof(VAPRandomTrigger.valueChange) }),
+            ("Timing", "Waits a random time between the shortest and longest interval, then sets the parameter for a random time between the shortest and longest duration. Phase Transition and Phases set how it rises, stays and falls.", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration), nameof(VAPRandomTrigger.durationMax), nameof(VAPRandomTrigger.phaseTransition), nameof(VAPRandomTrigger.phaseUpEnd) }),
             ("Repeat", "By chance, triggers the same parameter again after a random delay between the shortest and longest interval, up to a set number of times.", new[] { nameof(VAPRandomTrigger.maxRepeats), nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.repeatIntervalMin), nameof(VAPRandomTrigger.repeatIntervalMax) }),
             ("Control", "An optional Bool that turns triggering on and off, and whether other players see the same triggers.", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.remoteSyncedTriggers) }),
         };
@@ -73,7 +75,7 @@ namespace VAP.Editor {
             [nameof(VAPRandomTrigger.intervalMax)] = "Longest Interval",
             [nameof(VAPRandomTrigger.duration)] = "Shortest Duration",
             [nameof(VAPRandomTrigger.durationMax)] = "Longest Duration",
-            [nameof(VAPRandomTrigger.valueChange)] = "Value Change",
+            [nameof(VAPRandomTrigger.phaseTransition)] = "Phase Transition",
             [nameof(VAPRandomTrigger.repeatChance)] = "Repeat Chance",
             [nameof(VAPRandomTrigger.maxRepeats)] = "Max Repeats",
             [nameof(VAPRandomTrigger.repeatIntervalMin)] = "Shortest Interval",
@@ -147,6 +149,32 @@ namespace VAP.Editor {
             field.RegisterValueChangedCallback(_ => KeepIntervalOrder(shortestPath, longestPath, path == shortestPath));
             return field;
         }
+
+        VisualElement Phases() {
+            var slider = new MinMaxSlider("Phases", 0f, 0f, 0f, 1f);
+            slider.AddToClassList(BaseField<float>.alignedFieldUssClassName);
+            VAPUI.Grow(slider);
+            var values = new Label { style = { width = 180f, unityTextAlign = TextAnchor.MiddleRight } };
+            slider.RegisterValueChangedCallback(change => {
+                VAPEditorGUI.Store(serializedObject, nameof(VAPRandomTrigger.phaseUpEnd), property => property.floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.x) * 100f) / 100f);
+                VAPEditorGUI.Store(serializedObject, nameof(VAPRandomTrigger.phaseStayEnd), property => property.floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.y) * 100f) / 100f);
+                Refresh();
+            });
+            var row = VAPUI.Row(slider, values);
+            linkRefreshers.Add(() => {
+                var upEnd = serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseUpEnd));
+                var stayEnd = serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseStayEnd));
+                float up = Mathf.Clamp01(Mathf.Min(upEnd.floatValue, stayEnd.floatValue));
+                float stay = Mathf.Clamp01(Mathf.Max(upEnd.floatValue, stayEnd.floatValue));
+                slider.SetValueWithoutNotify(new Vector2(up, stay));
+                values.text = "Rise " + Percent(up) + " / Hold " + Percent(stay - up) + " / Fall " + Percent(1f - stay);
+                VAPUI.MarkOverride(slider, upEnd.prefabOverride || stayEnd.prefabOverride);
+            });
+            VAPUI.ContextMenu(slider, menu => VAPUI.ApplyRevertItems(menu, new[] { serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseUpEnd)), serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseStayEnd)) }, Refresh));
+            return row;
+        }
+
+        static string Percent(float value) => Mathf.RoundToInt(value * 100f) + "%";
 
         static PropertyField Field(string path, string label) => new PropertyField { bindingPath = path, label = label };
 

@@ -9,8 +9,7 @@ namespace VAP {
     [AddComponentMenu("VAP/VRC Random Trigger (VAP)")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPRandomTrigger : MonoBehaviour, IEditorOnly {
-        public enum ValueChange {
-            Static,
+        public enum PhaseTransition {
             Linear,
             Logarithmic,
         }
@@ -33,10 +32,10 @@ namespace VAP {
 
         [NotKeyable]
         [Min(0f)]
-        public float intervalMax = 10f;
+        public float intervalMax = 5f;
 
         [NotKeyable]
-        public bool splitInterval = true;
+        public bool splitInterval;
 
         [NotKeyable]
         [Min(0f)]
@@ -51,7 +50,15 @@ namespace VAP {
         public bool splitDuration;
 
         [NotKeyable]
-        public ValueChange valueChange = ValueChange.Static;
+        public PhaseTransition phaseTransition = PhaseTransition.Logarithmic;
+
+        [NotKeyable]
+        [Range(0f, 1f)]
+        public float phaseUpEnd = 0.5f;
+
+        [NotKeyable]
+        [Range(0f, 1f)]
+        public float phaseStayEnd = 0.5f;
 
         [NotKeyable]
         [Range(0f, 1f)]
@@ -68,7 +75,7 @@ namespace VAP {
 
         [NotKeyable]
         [Min(0f)]
-        public float repeatIntervalMax = 0f;
+        public float repeatIntervalMax = 1f;
 
         [NotKeyable]
         public string activeParameter = "";

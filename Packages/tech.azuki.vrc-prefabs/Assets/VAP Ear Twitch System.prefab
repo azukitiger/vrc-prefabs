@@ -52,10 +52,12 @@ MonoBehaviour:
   intervalMin: 6
   intervalMax: 12
   splitInterval: 1
-  duration: 0.1
-  durationMax: 0.1
+  duration: 0.2
+  durationMax: 0.2
   splitDuration: 0
-  valueChange: 2
+  phaseTransition: 1
+  phaseUpEnd: 0.3
+  phaseStayEnd: 0.5
   repeatChance: 0.3
   maxRepeats: 1
   repeatIntervalMin: 0
