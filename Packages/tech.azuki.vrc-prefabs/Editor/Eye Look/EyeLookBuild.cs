@@ -843,28 +843,29 @@ namespace VAP.Editor {
                 return result;
             }
 
-            float ShortestBlinkDuration => Mathf.Clamp(Mathf.Min(eyeLook.blinkDurationMin, eyeLook.blinkDurationMax), 0.05f, 0.5f);
+            VAPConfiguration.EyeLook Blinking => VAPConfiguration.Blinking(eyeLook);
 
-            float LongestBlinkDuration => Mathf.Clamp(Mathf.Max(eyeLook.blinkDurationMin, eyeLook.blinkDurationMax), 0.05f, 0.5f);
+            float ShortestBlinkDuration => Mathf.Clamp(Mathf.Min(Blinking.blinkDurationMin, Blinking.blinkDurationMax), 0.05f, 1f);
 
-            bool RandomBlinkDuration => eyeLook != null && LongestBlinkDuration - ShortestBlinkDuration > 0.0001f;
+            float LongestBlinkDuration => Mathf.Clamp(Mathf.Max(Blinking.blinkDurationMin, Blinking.blinkDurationMax), 0.05f, 1f);
 
-            int BlinkRepeats => eyeLook == null || eyeLook.blinkRepeatChance <= 0f ? 0 : Mathf.Clamp(eyeLook.blinkMaxRepeats, 0, 2);
+            bool RandomBlinkDuration => LongestBlinkDuration - ShortestBlinkDuration > 0.0001f;
+
+            int BlinkRepeats => Blinking.blinkRepeatChance <= 0f ? 0 : Mathf.Clamp(Blinking.blinkMaxRepeats, 0, 2);
 
             AnimatorControllerLayer BlinkLayer() {
                 var machine = Machine("VAP Eye Look Blink");
                 BlendTree Control() => Direct("Blink Control", BlinkSide("Left Blink", names.shutLidLeft, true), BlinkSide("Right Blink", names.shutLidRight, false));
                 bool randomDuration = RandomBlinkDuration;
-                float close = randomDuration ? 1f : ShortestBlinkDuration;
+                float total = randomDuration ? 1f : ShortestBlinkDuration;
                 var curve = Made(new AnimationClip { name = "Blink Curve" });
-                AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkCurve),
-                    new AnimationCurve(new Keyframe(0f, 0f, 3f / close, 3f / close), new Keyframe(close, 1f, 0f, -3f / close), new Keyframe(close * 2f, 0f, 0f, 0f)));
+                AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkCurve), RandomTriggerBuild.PhaseCurve(false, total, 0.25f, 0.4f));
 
                 var idle = State(machine, "Idle", Control(), new Vector3(300f, 0f));
                 var delay = Made(new AnimationClip { name = "Blink Delay" });
                 AnimationUtility.SetEditorCurve(delay, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkCurve), new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(1f, 0f)));
-                float shortest = Mathf.Max(0.01f, Mathf.Min(eyeLook.blinkRepeatIntervalMin, eyeLook.blinkRepeatIntervalMax));
-                float longest = Mathf.Max(0.01f, Mathf.Max(eyeLook.blinkRepeatIntervalMin, eyeLook.blinkRepeatIntervalMax));
+                float shortest = Mathf.Max(0.01f, Mathf.Min(Blinking.blinkRepeatIntervalMin, Blinking.blinkRepeatIntervalMax));
+                float longest = Mathf.Max(0.01f, Mathf.Max(Blinking.blinkRepeatIntervalMin, Blinking.blinkRepeatIntervalMax));
                 int repeats = BlinkRepeats;
                 var blink = State(machine, "Start Blink", Direct("Blink", curve,
                     Line("Blink Curve", BlinkCurve, (0f, Control()), (1f, Lid(Closed, Closed)))), new Vector3(550f, 100f));
@@ -895,7 +896,7 @@ namespace VAP.Editor {
                     Driver(twice, RandomTriggerBuild.Add(BlinkDouble, 1f));
                     Driver(blink, RandomTriggerBuild.Random(BlinkWait, 1f / longest, 1f / shortest));
                     Transition(twice, blink, 1f, (AnimatorConditionMode.Greater, 0f, Weight));
-                    foreach (var conditions in RandomTriggerBuild.RepeatConditions(BlinkDouble, eyeLook.blinkRepeatChance, repeats)) {
+                    foreach (var conditions in RandomTriggerBuild.RepeatConditions(BlinkDouble, Blinking.blinkRepeatChance, repeats)) {
                         Transition(blink, twice, 1f, conditions);
                     }
                 }

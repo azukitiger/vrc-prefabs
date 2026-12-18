@@ -54,6 +54,34 @@ namespace VAP.Editor {
             }
         }
 
+        internal static AnimationCurve PhaseCurve(bool linear, float duration, float upShare, float stayShare) {
+            float upEnd = Mathf.Clamp01(Mathf.Min(upShare, stayShare)) * duration;
+            float stayEnd = Mathf.Clamp01(Mathf.Max(upShare, stayShare)) * duration;
+            float down = duration - stayEnd;
+            float upSlope = upEnd > 0f ? (linear ? 1f : 3f) / upEnd : 0f;
+            float downSlope = down > 0f ? (linear ? -1f : -3f) / down : 0f;
+            var keys = new List<Keyframe>();
+            if (upEnd > 0f) {
+                keys.Add(new Keyframe(0f, 0f, 0f, linear ? upSlope : 0f));
+                keys.Add(new Keyframe(upEnd, 1f, upSlope, 0f));
+            } else {
+                keys.Add(new Keyframe(0f, 1f, 0f, 0f));
+            }
+            if (stayEnd > upEnd) {
+                keys.Add(new Keyframe(stayEnd, 1f, 0f, downSlope));
+            } else {
+                var peak = keys[keys.Count - 1];
+                peak.outTangent = downSlope;
+                keys[keys.Count - 1] = peak;
+            }
+            if (down > 0f) {
+                keys.Add(new Keyframe(duration, 0f, linear ? downSlope : 0f, 0f));
+            } else if (keys[keys.Count - 1].time < duration) {
+                keys.Add(new Keyframe(duration, 1f));
+            }
+            return new AnimationCurve(keys.ToArray());
+        }
+
         internal static string Curve(VAPRandomTrigger trigger) => Helper(trigger, "Curve");
 
         internal static string Speed(VAPRandomTrigger trigger) => Helper(trigger, "Speed");
@@ -209,9 +237,7 @@ namespace VAP.Editor {
                 if (Repeating(trigger)) {
                     Parameter(controller, Repeat(trigger), AnimatorControllerParameterType.Float, 0f);
                 }
-                if (!Static) {
-                    Parameter(controller, Curve(trigger), AnimatorControllerParameterType.Float, 0f);
-                }
+                Parameter(controller, Curve(trigger), AnimatorControllerParameterType.Float, 0f);
                 if (RandomDuration) {
                     Parameter(controller, Speed(trigger), AnimatorControllerParameterType.Float, 2f / (ShortestDuration + LongestDuration));
                 }
@@ -331,8 +357,6 @@ namespace VAP.Editor {
                 state.speedParameterActive = true;
             }
 
-            bool Static => trigger.valueChange == VAPRandomTrigger.ValueChange.Static;
-
             float Shortest => Mathf.Max(MinimumTime, Mathf.Min(trigger.intervalMin, IntervalMax));
 
             float Longest => Mathf.Max(MinimumTime, Mathf.Max(trigger.intervalMin, IntervalMax));
@@ -348,14 +372,8 @@ namespace VAP.Editor {
             Motion TriggerMotion(int index) {
                 var on = outputs[index];
                 string name = "Trigger " + on.parameter + " " + Number(on.value);
-                if (Static) {
-                    return Clip(name, Duration, on);
-                }
-                bool linear = trigger.valueChange == VAPRandomTrigger.ValueChange.Linear;
-                float slope = linear ? 1f / Duration : 3f / Duration;
                 var curve = new AnimationClip { name = name + " Curve" };
-                AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), Curve(trigger)),
-                    new AnimationCurve(new Keyframe(0f, 0f, slope, slope), new Keyframe(Duration, 1f, linear ? slope : 0f, -slope), new Keyframe(Duration * 2f, 0f, linear ? -slope : 0f, 0f)));
+                AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), Curve(trigger)), PhaseCurve(trigger.phaseTransition == VAPRandomTrigger.PhaseTransition.Linear, Duration, trigger.phaseUpEnd, trigger.phaseStayEnd));
                 made.Add(curve);
                 var line = Tree(name + " Value", BlendTreeType.Simple1D, Curve(trigger),
                     new ChildMotion { threshold = 0f, motion = Clip(name + " Off", null, null), timeScale = 1f },

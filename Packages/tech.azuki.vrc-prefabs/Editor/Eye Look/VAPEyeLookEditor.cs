@@ -188,16 +188,66 @@ namespace VAP.Editor {
 
         readonly List<Action> blinkingRefreshers = new List<Action>();
 
+        static readonly string[] BlinkPaths = {
+            nameof(VAPEyeLook.blinkDurationMin), nameof(VAPEyeLook.blinkDurationMax), nameof(VAPEyeLook.blinkRepeatChance),
+            nameof(VAPEyeLook.blinkMaxRepeats), nameof(VAPEyeLook.blinkRepeatIntervalMin), nameof(VAPEyeLook.blinkRepeatIntervalMax),
+        };
+
+        bool BlinkCustom => Prop(nameof(VAPEyeLook.blinkSettings)).enumValueIndex == (int)VAPEyeLook.BlinkSettings.Custom;
+
+        float BlinkValue(string path) {
+            if (BlinkCustom) {
+                var property = Prop(path);
+                return property.propertyType == SerializedPropertyType.Integer ? property.intValue : property.floatValue;
+            }
+            return RecommendedValue(path);
+        }
+
+        static float RecommendedValue(string path) => System.Convert.ToSingle(typeof(VAPConfiguration.EyeLook).GetField(path).GetValue(VAPConfiguration.Current.eyeLook));
+
         void BuildBlinking(VisualElement root) {
             var box = VAPBox.Flat("VAP.EyeLook.Blinking", "Blinking");
-            box.Description = "Seconds a blink takes to close, and again to open, picked at random within the duration. By chance, blinks again after a random delay within the repeat interval, up to a set number of times.";
-            box.Overrides = () => new[] { Prop(nameof(VAPEyeLook.blinkDurationMin)), Prop(nameof(VAPEyeLook.blinkDurationMax)), Prop(nameof(VAPEyeLook.blinkRepeatChance)), Prop(nameof(VAPEyeLook.blinkMaxRepeats)), Prop(nameof(VAPEyeLook.blinkRepeatIntervalMin)), Prop(nameof(VAPEyeLook.blinkRepeatIntervalMax)) };
+            box.Description = "Seconds a whole blink takes, picked at random within the duration: 25% closing, 15% held shut, 60% opening. By chance, blinks again after a random delay within the repeat interval, up to a set number of times.";
+            box.Overrides = () => BlinkPaths.Prepend(nameof(VAPEyeLook.blinkSettings)).Select(Prop).ToArray();
             box.AfterRevert = Rehide;
             blinkingRefreshers.Clear();
-            box.Body.Add(Range("Duration", nameof(VAPEyeLook.blinkDurationMin), nameof(VAPEyeLook.blinkDurationMax), 0.05f, 0.5f));
-            box.Body.Add(Aligned(new Slider("Repeat Chance", 0f, 1f) { bindingPath = nameof(VAPEyeLook.blinkRepeatChance), showInputField = true }));
-            box.Body.Add(Aligned(new SliderInt("Max Repeats", 0, 2) { bindingPath = nameof(VAPEyeLook.blinkMaxRepeats), showInputField = true }));
-            box.Body.Add(Range("Repeat Interval", nameof(VAPEyeLook.blinkRepeatIntervalMin), nameof(VAPEyeLook.blinkRepeatIntervalMax), 0f, 1f));
+            var settings = Aligned(new PopupField<string>("Settings", new List<string> { "Recommended", "Custom" }, 0));
+            settings.RegisterValueChangedCallback(change => {
+                bool custom = change.newValue == "Custom";
+                if (custom != BlinkCustom) {
+                    foreach (string path in BlinkPaths) {
+                        float value = RecommendedValue(path);
+                        VAPEditorGUI.Store(serializedObject, path, property => {
+                            if (property.propertyType == SerializedPropertyType.Integer) {
+                                property.intValue = Mathf.RoundToInt(value);
+                            } else {
+                                property.floatValue = value;
+                            }
+                        });
+                    }
+                }
+                VAPEditorGUI.Store(serializedObject, nameof(VAPEyeLook.blinkSettings), property => property.enumValueIndex = custom ? (int)VAPEyeLook.BlinkSettings.Custom : (int)VAPEyeLook.BlinkSettings.Recommended);
+                RefreshBlinking();
+            });
+            VAPUI.ContextMenu(settings, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(nameof(VAPEyeLook.blinkSettings)) }, Rehide));
+            box.Body.Add(settings);
+            var fields = new VisualElement();
+            fields.Add(Range("Duration", nameof(VAPEyeLook.blinkDurationMin), nameof(VAPEyeLook.blinkDurationMax), 0.05f, 1f));
+            var chance = Aligned(new Slider("Repeat Chance", 0f, 1f) { showInputField = true });
+            chance.RegisterValueChangedCallback(change => VAPEditorGUI.Store(serializedObject, nameof(VAPEyeLook.blinkRepeatChance), property => property.floatValue = Mathf.Clamp01(change.newValue)));
+            fields.Add(chance);
+            var repeats = Aligned(new SliderInt("Max Repeats", 0, 2) { showInputField = true });
+            repeats.RegisterValueChangedCallback(change => VAPEditorGUI.Store(serializedObject, nameof(VAPEyeLook.blinkMaxRepeats), property => property.intValue = Mathf.Clamp(change.newValue, 0, 2)));
+            fields.Add(repeats);
+            fields.Add(Range("Repeat Interval", nameof(VAPEyeLook.blinkRepeatIntervalMin), nameof(VAPEyeLook.blinkRepeatIntervalMax), 0f, 1f));
+            box.Body.Add(fields);
+            blinkingRefreshers.Add(() => {
+                VAPUI.Set(settings, BlinkCustom ? "Custom" : "Recommended");
+                VAPUI.SetOverride(settings, Prop(nameof(VAPEyeLook.blinkSettings)).prefabOverride);
+                chance.SetValueWithoutNotify(BlinkValue(nameof(VAPEyeLook.blinkRepeatChance)));
+                repeats.SetValueWithoutNotify(Mathf.RoundToInt(BlinkValue(nameof(VAPEyeLook.blinkMaxRepeats))));
+                fields.SetEnabled(BlinkCustom);
+            });
             root.Add(box.Root);
             RefreshBlinking();
         }
@@ -213,8 +263,8 @@ namespace VAP.Editor {
                 RefreshBlinking();
             });
             blinkingRefreshers.Add(() => {
-                float shortest = Prop(shortestPath).floatValue;
-                float longest = Prop(longestPath).floatValue;
+                float shortest = BlinkValue(shortestPath);
+                float longest = BlinkValue(longestPath);
                 slider.SetValueWithoutNotify(new Vector2(shortest, longest));
                 values.text = shortest.ToString("0.00") + " - " + longest.ToString("0.00") + " s";
             });

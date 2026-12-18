@@ -260,7 +260,7 @@ namespace VAP {
         [NotKeyable]
         [Range(0f, 1f)]
         [FormerlySerializedAs("pupilBlinkAmount")]
-        public float dilationBlinkAmount = 0.3f;
+        public float dilationBlinkAmount = 0.25f;
 
         [Serializable]
         public class PupilThreshold {
@@ -325,13 +325,21 @@ namespace VAP {
             public float max = 1f;
         }
 
-        [NotKeyable]
-        [Range(0.05f, 0.5f)]
-        public float blinkDurationMin = 0.1f;
+        public enum BlinkSettings {
+            Recommended,
+            Custom,
+        }
 
         [NotKeyable]
-        [Range(0.05f, 0.5f)]
-        public float blinkDurationMax = 0.4f;
+        public BlinkSettings blinkSettings;
+
+        [NotKeyable]
+        [Range(0.05f, 1f)]
+        public float blinkDurationMin = 0.25f;
+
+        [NotKeyable]
+        [Range(0.05f, 1f)]
+        public float blinkDurationMax = 0.45f;
 
         [NotKeyable]
         [Range(0f, 1f)]
@@ -343,11 +351,11 @@ namespace VAP {
 
         [NotKeyable]
         [Range(0f, 1f)]
-        public float blinkRepeatIntervalMin = 0.1f;
+        public float blinkRepeatIntervalMin = 0.15f;
 
         [NotKeyable]
         [Range(0f, 1f)]
-        public float blinkRepeatIntervalMax = 0.6f;
+        public float blinkRepeatIntervalMax = 0.35f;
 
         [NotKeyable]
         [Range(0.01f, 0.99f)]
