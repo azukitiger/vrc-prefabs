@@ -48,6 +48,7 @@ namespace VAP.Editor {
         };
         internal const string Weight = ControllerCopy.DirectWeight;
         const string BlinkDouble = "Driver/BlinkDouble";
+        const string BlinkCount = "Driver/BlinkCount";
         const string BlinkWeight = "Proxy/BlinkWeight";
         const string BlinkTotalLeft = "VAP/EyeLook/BlinkTotalLeft";
         const string BlinkTotalRight = "VAP/EyeLook/BlinkTotalRight";
@@ -712,12 +713,10 @@ namespace VAP.Editor {
                 made.Add(transition);
             }
 
-            void Driver(AnimatorState state, VRC_AvatarParameterDriver.ChangeType type, float value, float chance = 0f, float min = 0f, float max = 0f) {
+            void Driver(AnimatorState state, params VRC_AvatarParameterDriver.Parameter[] parameters) {
                 var driver = Made(ScriptableObject.CreateInstance<VRCAvatarParameterDriver>());
                 state.behaviours = new StateMachineBehaviour[] { driver };
-                driver.parameters = new List<VRC_AvatarParameterDriver.Parameter> {
-                    new VRC_AvatarParameterDriver.Parameter { type = type, name = BlinkDouble, value = value, chance = chance, valueMin = min, valueMax = max },
-                };
+                driver.parameters = parameters.ToList();
             }
 
             AnimationClip Lid(float? left, float? right) {
@@ -821,9 +820,12 @@ namespace VAP.Editor {
             AnimatorControllerLayer BlinkLayer() {
                 var machine = Machine("VAP Eye Look Blink");
                 BlendTree Control() => Direct("Blink Control", BlinkSide("Left Blink", names.shutLidLeft, true), BlinkSide("Right Blink", names.shutLidRight, false));
+                var settings = VAPConfiguration.Current.eyeLook;
+                float close = Mathf.Max(0.01f, settings.blinkDuration);
+                float open = close;
                 var curve = Made(new AnimationClip { name = "Blink Curve" });
                 AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkWeight),
-                    new AnimationCurve(new Keyframe(0f, 0f, 30f, 30f), new Keyframe(0.1f, 1f, 0f, -30f), new Keyframe(0.2f, 0f, 0f, 0f)));
+                    new AnimationCurve(new Keyframe(0f, 0f, 3f / close, 3f / close), new Keyframe(close, 1f, 0f, -3f / open), new Keyframe(close + open, 0f, 0f, 0f)));
 
                 var idle = State(machine, "Idle", Control(), new Vector3(300f, 0f));
                 var twice = State(machine, "Double Blink", Control(), new Vector3(300f, 200f));
@@ -833,13 +835,15 @@ namespace VAP.Editor {
                     Line("Left Eyelid", names.rawLidLeft, (0f, Lid(0f, null)), (Open, Lid(Open, null)), (1f, Lid(1f, null))),
                     Line("Right Eyelid", names.rawLidRight, (0f, Lid(null, 0f)), (Open, Lid(null, Open)), (1f, Lid(null, 1f)))), new Vector3(50f, 100f));
                 machine.defaultState = idle;
-                Driver(idle, VRC_AvatarParameterDriver.ChangeType.Random, 0f, 0.25f, 0.5f, 1f);
-                Driver(twice, VRC_AvatarParameterDriver.ChangeType.Set, 0f);
+                var roll = new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = BlinkDouble, chance = Mathf.Clamp01(settings.blinkRepeatChance) };
+                Driver(idle, roll, new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Set, name = BlinkCount, value = Mathf.Max(1, settings.blinkMaxRepeats) });
+                Driver(twice, roll, new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = BlinkCount, value = -1f });
                 Transition(idle, blink, null, (AnimatorConditionMode.If, 0f, names.blink), (AnimatorConditionMode.Less, 0.5f, names.rawLidLeft), (AnimatorConditionMode.Less, 0.5f, names.rawLidRight));
                 Transition(idle, tracked, null, (AnimatorConditionMode.Greater, 0.5f, names.tracking));
                 Transition(twice, blink, null, (AnimatorConditionMode.Greater, 0f, Weight));
-                Transition(blink, twice, 1f, (AnimatorConditionMode.If, 0f, BlinkDouble));
+                Transition(blink, twice, 1f, (AnimatorConditionMode.If, 0f, BlinkDouble), (AnimatorConditionMode.Greater, 0f, BlinkCount));
                 Transition(blink, idle, 1f, (AnimatorConditionMode.IfNot, 0f, BlinkDouble), (AnimatorConditionMode.Greater, 0.5f, names.rawLidLeft), (AnimatorConditionMode.Greater, 0.5f, names.rawLidRight));
+                Transition(blink, idle, 1f, (AnimatorConditionMode.Less, 1f, BlinkCount), (AnimatorConditionMode.Greater, 0.5f, names.rawLidLeft), (AnimatorConditionMode.Greater, 0.5f, names.rawLidRight));
                 Transition(tracked, idle, null, (AnimatorConditionMode.Less, 0.5f, names.tracking));
                 return new AnimatorControllerLayer { name = "VAP Eye Look Blink", defaultWeight = 0f, stateMachine = machine };
             }
@@ -917,7 +921,7 @@ namespace VAP.Editor {
                     list.AddRange(new[] {
                         F(names.rawLidLeft), F(names.rawLidRight), F(names.shutLidLeft), F(names.shutLidRight), F(names.fadeLeft), F(names.fadeRight), F(names.verticalFadeLeft), F(names.verticalFadeRight),
                         F(names.outputLidLeft, Open), F(names.outputLidRight, Open), F(BlinkWeight),
-                        (names.blink, AnimatorControllerParameterType.Bool, 1f), (BlinkDouble, AnimatorControllerParameterType.Bool, 0f),
+                        (names.blink, AnimatorControllerParameterType.Bool, 1f), (BlinkDouble, AnimatorControllerParameterType.Bool, 0f), (BlinkCount, AnimatorControllerParameterType.Int, 0f),
                     });
                 }
                 if (fx) {
