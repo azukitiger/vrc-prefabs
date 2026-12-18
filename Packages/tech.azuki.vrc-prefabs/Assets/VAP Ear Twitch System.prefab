@@ -55,5 +55,7 @@ MonoBehaviour:
   valueChange: 2
   repeatChance: 0.3
   maxRepeats: 1
+  repeatIntervalMin: 0
+  repeatIntervalMax: 0.5
   activeParameter: EarTwitchActive
-  sync: 1
+  remoteSyncedTriggers: 1

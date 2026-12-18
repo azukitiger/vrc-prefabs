@@ -24,7 +24,7 @@ namespace VAP.Editor {
         static PlayableGraph graph;
         static AnimatorControllerPlayable playable;
         static string[] looks;
-        static string[] raw;
+        static string[] unlimited;
         static string[] fades;
         static string[] previewShapes = new string[0];
         static List<(string shape, float left, float right, bool all)> tests = new List<(string, float, float, bool)>();
@@ -83,7 +83,7 @@ namespace VAP.Editor {
             var names = EyeLookBuild.ShapeNames(Owner);
             previewShapes = names.Values.Distinct().ToArray();
             var meshes = EyeLookBuild.ShapeMeshes(target.gameObject, names.Values);
-            var controller = EyeLookBuild.PreviewShapes(made, meshes, names, out raw, out looks, out fades);
+            var controller = EyeLookBuild.PreviewShapes(made, meshes, names, out unlimited, out looks, out fades);
             foreach (var asset in made) {
                 asset.hideFlags = HideFlags.HideAndDontSave;
             }
@@ -124,8 +124,8 @@ namespace VAP.Editor {
             if (!graph.IsValid()) {
                 return limited;
             }
-            for (int index = 0; index < raw.Length && index < look.Length; index++) {
-                playable.SetFloat(raw[index], look[index]);
+            for (int index = 0; index < unlimited.Length && index < look.Length; index++) {
+                playable.SetFloat(unlimited[index], look[index]);
             }
             playable.SetFloat(fades[0], Mathf.Clamp01(tests.Where(shapeEntry => !shapeEntry.all).Sum(shapeEntry => shapeEntry.left)));
             playable.SetFloat(fades[1], Mathf.Clamp01(tests.Where(shapeEntry => !shapeEntry.all).Sum(shapeEntry => shapeEntry.right)));
@@ -293,7 +293,7 @@ namespace VAP.Editor {
             shapeRoot = null;
             shapeMeshes = new List<(string, SkinnedMeshRenderer, SkinnedMeshRenderer)>();
             looks = null;
-            raw = null;
+            unlimited = null;
             weights = new Dictionary<string, Dictionary<string, float>>();
             if (shapeClip != null) {
                 Object.DestroyImmediate(shapeClip);
