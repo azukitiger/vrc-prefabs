@@ -47,7 +47,7 @@ namespace VAP.Editor {
 
         internal static int MaxRepeats(VAPRandomTrigger trigger) => Mathf.Max(1, trigger.maxRepeats);
 
-        internal static bool IsSynced(VAPRandomTrigger trigger) => trigger.sync == VAPRandomTrigger.SyncMode.Synced;
+        internal static bool IsSynced(VAPRandomTrigger trigger) => trigger.remoteSyncedTriggers;
 
         internal static IEnumerable<string> SyncedParameters(VAPRandomTrigger trigger) =>
             IsSynced(trigger) ? Outputs(trigger).Select(output => Synced(output.parameter)).Distinct() : Enumerable.Empty<string>();
