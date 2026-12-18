@@ -15,11 +15,6 @@ namespace VAP {
             Logarithmic,
         }
 
-        public enum SyncMode {
-            AnimatorOnly,
-            Synced,
-        }
-
         [Serializable]
         public class Output {
             [NotKeyable]
@@ -57,6 +52,7 @@ namespace VAP {
         public string activeParameter = "";
 
         [NotKeyable]
-        public SyncMode sync = SyncMode.AnimatorOnly;
+        [UnityEngine.Serialization.FormerlySerializedAs("sync")]
+        public bool remoteSyncedTriggers;
     }
 }

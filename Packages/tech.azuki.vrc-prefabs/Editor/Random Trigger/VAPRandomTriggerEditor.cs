@@ -19,7 +19,7 @@ namespace VAP.Editor {
         static readonly GUIContent RepeatChanceLabel = new GUIContent("Repeat Chance");
         static readonly GUIContent MaxRepeatsLabel = new GUIContent("Max Repeats");
         static readonly GUIContent ActiveLabel = new GUIContent("Active Parameter");
-        static readonly GUIContent SyncLabel = new GUIContent("Sync");
+        static readonly GUIContent RemoteSyncedTriggersLabel = new GUIContent("Remote Synced Triggers");
         const float ValueWidth = 50f;
 
         bool Single => targets.Length == 1;
@@ -54,7 +54,7 @@ namespace VAP.Editor {
         static readonly (string title, string description, string[] paths)[] Sections = {
             ("Timing", "Waits a random time between the shortest and longest interval, then sets the parameter for the duration. Value Change sets how it rises and falls.", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration), nameof(VAPRandomTrigger.valueChange) }),
             ("Repeat", "By chance, triggers the same parameter again, up to a set number of times.", new[] { nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.maxRepeats) }),
-            ("Control", "An optional Bool that turns triggering on and off, and whether other players see the same triggers.", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.sync) }),
+            ("Control", "An optional Bool that turns triggering on and off, and whether other players see the same triggers.", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.remoteSyncedTriggers) }),
         };
 
         static readonly Dictionary<string, GUIContent> Labels = new Dictionary<string, GUIContent> {
@@ -65,7 +65,7 @@ namespace VAP.Editor {
             [nameof(VAPRandomTrigger.repeatChance)] = RepeatChanceLabel,
             [nameof(VAPRandomTrigger.maxRepeats)] = MaxRepeatsLabel,
             [nameof(VAPRandomTrigger.activeParameter)] = ActiveLabel,
-            [nameof(VAPRandomTrigger.sync)] = SyncLabel,
+            [nameof(VAPRandomTrigger.remoteSyncedTriggers)] = RemoteSyncedTriggersLabel,
         };
 
         static PropertyField Field(string path, GUIContent label) => new PropertyField { bindingPath = path, label = label.text };
