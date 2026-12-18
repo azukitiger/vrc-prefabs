@@ -49,7 +49,7 @@ Terms:
 
 ## 📦 Ear Twitch Prefab
 
-Adds **ear twitches** at random intervals.
+Adds **ear twitches** at random intervals. Built on a [🧩 VRC Random Trigger](#-vrc-random-trigger) component.
 
 ### Instructions
 1. Drag and drop the prefab into the avatar's hierarchy.
@@ -58,18 +58,18 @@ Adds **ear twitches** at random intervals.
 ### Optional Instructions
 1. Add an expression parameter and toggle for `EarTwitchActive` to disable twitches.
 
-### Included Expression Parameters
+### Added Expression Parameters
 
 | Property | Animator Type | Expression Type | Synced | Description |
 |-|-|-|-|-|
-| EarTwitchLeft | Bool | Bool | ✔ | Syncs the left ear twitch |
-| EarTwitchRight | Bool | Bool | ✔ | Syncs the right ear twitch |
+| VAP/Ear/Left_Twitch/Sync | Bool | Bool | ✔ | Syncs the left ear twitch |
+| VAP/Ear/Right_Twitch/Sync | Bool | Bool | ✔ | Syncs the right ear twitch |
 
 ### Optional Expression Parameters
 
 | Property | Animator Type | Expression Type | Synced | Description |
 |-|-|-|-|-|
-| EarTwitchActive | Bool | Bool | ✖ | Ear twitch toggle |
+| EarTwitchActive | Bool | Bool | ✖ | Ear twitch toggle, on by default |
 
 ### Output Animator Parameters
 
@@ -79,7 +79,7 @@ Adds **ear twitches** at random intervals.
 | VAP/Ear/Right_Twitch | Float | Right ear twitch |
 
 > [!NOTE]
-> Both output animator parameters are set to `10` during a twitch, to override other animations in a direct blend tree.
+> Each output rises to `5` during a twitch, to override other animations in a direct blend tree.
 
 ---
 
