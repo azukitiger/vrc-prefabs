@@ -28,6 +28,8 @@ namespace VAP.Editor {
 
         internal static string Synced(string output) => output + "/Sync";
 
+        static string Seen(string output) => output + "/Seen";
+
         internal static string Helper(VAPRandomTrigger trigger, string name) {
             var outputs = Outputs(trigger);
             return outputs.Count == 0 ? null : outputs[0].parameter + "/" + name;
@@ -40,6 +42,8 @@ namespace VAP.Editor {
         internal static string Repeat(VAPRandomTrigger trigger) => Helper(trigger, "Repeat");
 
         internal static string Count(VAPRandomTrigger trigger) => Helper(trigger, "Count");
+
+        internal static string Curve(VAPRandomTrigger trigger) => Helper(trigger, "Curve");
 
         internal static int MaxRepeats(VAPRandomTrigger trigger) => Mathf.Max(1, trigger.maxRepeats);
 
@@ -133,7 +137,7 @@ namespace VAP.Editor {
             foreach (var asset in made) {
                 saveAsset?.Invoke(asset);
             }
-            var globals = IsSynced(trigger) ? Names(trigger).Append(IsLocal).Distinct() : Names(trigger).Distinct();
+            var globals = IsSynced(trigger) ? Names(trigger).Append(ControllerCopy.DirectWeight).Append(IsLocal).Distinct() : Names(trigger).Append(ControllerCopy.DirectWeight).Distinct();
             var vrcFury = ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, "VAP Random Trigger " + Outputs(trigger)[0].parameter), vrcFuryType, feature, globals,
                 (controller, VRCAvatarDescriptor.AnimLayerType.FX));
             if (IsSynced(trigger)) {
@@ -181,7 +185,11 @@ namespace VAP.Editor {
                 }
                 Parameter(controller, Wait(trigger), AnimatorControllerParameterType.Float, 1f / Longest);
                 Parameter(controller, Pick(trigger), AnimatorControllerParameterType.Int, 0f);
+                Parameter(controller, ControllerCopy.DirectWeight, AnimatorControllerParameterType.Float, 1f);
                 Parameter(controller, Repeat(trigger), AnimatorControllerParameterType.Bool, 0f);
+                if (trigger.valueChange == VAPRandomTrigger.ValueChange.Logarithmic) {
+                    Parameter(controller, Curve(trigger), AnimatorControllerParameterType.Float, 0f);
+                }
                 if (trigger.repeatChance > 0f) {
                     Parameter(controller, Count(trigger), AnimatorControllerParameterType.Int, 0f);
                 }
@@ -192,6 +200,9 @@ namespace VAP.Editor {
                     Parameter(controller, IsLocal, AnimatorControllerParameterType.Bool, 0f);
                     foreach (string name in SyncedParameters(trigger)) {
                         Parameter(controller, name, AnimatorControllerParameterType.Bool, 0f);
+                    }
+                    foreach (var output in outputs) {
+                        Parameter(controller, Seen(output.parameter), AnimatorControllerParameterType.Bool, 0f);
                     }
                 }
 
@@ -209,12 +220,10 @@ namespace VAP.Editor {
                 var drives = new List<VRC_AvatarParameterDriver.Parameter> {
                     Random(Wait(trigger), 1f / Longest, 1f / Shortest),
                     Random(Pick(trigger), 0f, outputs.Count),
-                    RepeatRoll(),
                 };
                 if (trigger.repeatChance > 0f) {
                     drives.Add(Set(Count(trigger), MaxRepeats(trigger)));
                 }
-                drives.AddRange(SyncedParameters(trigger).Select(name => Set(name, 0f)));
                 Driver(wait, drives);
 
                 AnimatorState start = wait;
@@ -225,11 +234,12 @@ namespace VAP.Editor {
                     Transition(start, remote, null, (AnimatorConditionMode.IfNot, 0f, IsLocal));
                     for (int index = 0; index < outputs.Count; index++) {
                         string name = Synced(outputs[index].parameter);
-                        var play = State("Remote " + outputs[index].parameter, TriggerClip(index), ControllerCopy.Grid(3, remoteRow + index));
-                        var hold = State("Remote Hold " + outputs[index].parameter, rest, ControllerCopy.Grid(4, remoteRow + index));
-                        Transition(remote, play, null, (AnimatorConditionMode.If, 0f, name));
-                        Transition(play, hold, 1f);
-                        Transition(hold, remote, null, (AnimatorConditionMode.IfNot, 0f, name));
+                        string seen = Seen(outputs[index].parameter);
+                        var play = State("Remote " + outputs[index].parameter, TriggerMotion(index), ControllerCopy.Grid(3, remoteRow + index));
+                        Driver(play, new List<VRC_AvatarParameterDriver.Parameter> { Copy(name, seen, false) }, false);
+                        Transition(remote, play, null, (AnimatorConditionMode.If, 0f, name), (AnimatorConditionMode.IfNot, 0f, seen)).duration = Blend;
+                        Transition(remote, play, null, (AnimatorConditionMode.IfNot, 0f, name), (AnimatorConditionMode.If, 0f, seen)).duration = Blend;
+                        Transition(play, remote, 1f).duration = Blend;
                     }
                 }
                 machine.defaultState = start;
@@ -241,35 +251,42 @@ namespace VAP.Editor {
                 }
 
                 if (outputs.Count > 1) {
-                    Transition(wait, wait, 1f, (AnimatorConditionMode.Greater, outputs.Count - 1, Pick(trigger)));
+                    Transition(wait, wait, null, (AnimatorConditionMode.Greater, outputs.Count - 1, Pick(trigger)));
                 }
 
                 for (int index = 0; index < outputs.Count; index++) {
-                    var play = State("Trigger " + outputs[index].parameter, TriggerClip(index), ControllerCopy.Grid(column + 1, index));
+                    var play = State("Trigger " + outputs[index].parameter, TriggerMotion(index), ControllerCopy.Grid(column + 1, index));
                     var conditions = new List<(AnimatorConditionMode, float, string)>();
                     if (outputs.Count > 1) {
                         conditions.Add((AnimatorConditionMode.Equals, index, Pick(trigger)));
                     }
-                    Transition(wait, play, 1f, conditions.ToArray());
+                    Transition(wait, play, 1f, conditions.ToArray()).duration = Blend;
+                    var fire = new List<VRC_AvatarParameterDriver.Parameter>();
+                    if (trigger.repeatChance > 0f) {
+                        fire.Add(RepeatRoll());
+                    }
                     if (synced) {
-                        Driver(play, new List<VRC_AvatarParameterDriver.Parameter> { Set(Synced(outputs[index].parameter), 1f) });
+                        fire.Add(Copy(Synced(outputs[index].parameter), Synced(outputs[index].parameter), true));
+                    }
+                    if (fire.Count > 0) {
+                        Driver(play, fire);
                     }
                     if (trigger.repeatChance > 0f) {
-                        var gap = State("Gap " + outputs[index].parameter, Clip("Gap", null, null), ControllerCopy.Grid(column + 2, index));
+                        var gap = State("Gap " + outputs[index].parameter, Clip("Gap", Static ? Duration : (float?)null, null), ControllerCopy.Grid(column + 2, index));
                         var reset = new List<VRC_AvatarParameterDriver.Parameter> {
                             new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = Count(trigger), value = -1f },
-                            RepeatRoll(),
                         };
-                        if (synced) {
-                            reset.Add(Set(Synced(outputs[index].parameter), 0f));
-                        }
                         Driver(gap, reset);
-                        Transition(play, gap, 1f, (AnimatorConditionMode.If, 0f, Repeat(trigger)), (AnimatorConditionMode.Greater, 0f, Count(trigger)));
-                        Transition(gap, play, 0f);
-                        Transition(play, wait, 1f, (AnimatorConditionMode.IfNot, 0f, Repeat(trigger)));
-                        Transition(play, wait, 1f, (AnimatorConditionMode.Less, 1f, Count(trigger)));
+                        Transition(play, gap, 1f, (AnimatorConditionMode.If, 0f, Repeat(trigger)), (AnimatorConditionMode.Greater, 0f, Count(trigger))).duration = Blend;
+                        if (Static) {
+                            Transition(gap, play, 1f);
+                        } else {
+                            Now(gap, play).duration = Blend;
+                        }
+                        Transition(play, wait, 1f, (AnimatorConditionMode.IfNot, 0f, Repeat(trigger))).duration = Blend;
+                        Transition(play, wait, 1f, (AnimatorConditionMode.Less, 1f, Count(trigger))).duration = Blend;
                     } else {
-                        Transition(play, wait, 1f);
+                        Transition(play, wait, 1f).duration = Blend;
                     }
                 }
 
@@ -282,23 +299,40 @@ namespace VAP.Editor {
 
             float Duration => Mathf.Max(MinimumTime, trigger.duration);
 
+            bool Static => trigger.valueChange == VAPRandomTrigger.ValueChange.Static;
+
+            float Blend => trigger.valueChange == VAPRandomTrigger.ValueChange.Linear ? Duration : 0f;
+
             float Shortest => Mathf.Max(MinimumTime, Mathf.Min(trigger.intervalMin, trigger.intervalMax));
 
             float Longest => Mathf.Max(MinimumTime, Mathf.Max(trigger.intervalMin, trigger.intervalMax));
 
-            AnimationClip TriggerClip(int index) {
+            Motion TriggerMotion(int index) {
                 var on = outputs[index];
-                var clip = new AnimationClip { name = "Trigger " + on.parameter + " " + Number(on.value) };
-                float half = Duration / 2f;
-                float slope = 3f * on.value / half;
-                foreach (var output in outputs) {
-                    var curve = output == on
-                        ? new AnimationCurve(new Keyframe(0f, 0f, slope, slope), new Keyframe(half, on.value, 0f, -slope), new Keyframe(Duration, 0f, 0f, 0f))
-                        : new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(Duration, 0f));
-                    AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), output.parameter), curve);
+                string name = "Trigger " + on.parameter + " " + Number(on.value);
+                if (trigger.valueChange == VAPRandomTrigger.ValueChange.Static) {
+                    return Clip(name, Duration, on);
                 }
-                made.Add(clip);
-                return clip;
+                if (trigger.valueChange == VAPRandomTrigger.ValueChange.Linear) {
+                    return Clip(name, null, on);
+                }
+                float slope = 3f / Duration;
+                var curve = new AnimationClip { name = name + " Curve" };
+                AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), Curve(trigger)),
+                    new AnimationCurve(new Keyframe(0f, 0f, slope, slope), new Keyframe(Duration, 1f, 0f, -slope), new Keyframe(Duration * 2f, 0f, 0f, 0f)));
+                made.Add(curve);
+                var line = Tree(name + " Value", BlendTreeType.Simple1D, Curve(trigger),
+                    new ChildMotion { threshold = 0f, motion = Clip(name + " Off", null, null), timeScale = 1f },
+                    new ChildMotion { threshold = 1f, motion = Clip(name + " On", null, on), timeScale = 1f });
+                return Tree(name, BlendTreeType.Direct, null,
+                    new ChildMotion { motion = curve, timeScale = 1f, directBlendParameter = ControllerCopy.DirectWeight },
+                    new ChildMotion { motion = line, timeScale = 1f, directBlendParameter = ControllerCopy.DirectWeight });
+            }
+
+            BlendTree Tree(string name, BlendTreeType type, string parameter, params ChildMotion[] children) {
+                var tree = new BlendTree { name = name, blendType = type, blendParameter = parameter ?? "", useAutomaticThresholds = false, hideFlags = HideFlags.HideInHierarchy, children = children };
+                made.Add(tree);
+                return tree;
             }
 
             AnimationClip Clip(string name, float? length, VAPRandomTrigger.Output on) {
@@ -320,6 +354,9 @@ namespace VAP.Editor {
                 return state;
             }
 
+            AnimatorStateTransition Now(AnimatorState from, AnimatorState to) =>
+                Transition(from, to, null, (AnimatorConditionMode.Greater, 0f, ControllerCopy.DirectWeight));
+
             AnimatorStateTransition Transition(AnimatorState from, AnimatorState to, float? exitTime, params (AnimatorConditionMode mode, float threshold, string parameter)[] conditions) {
                 var transition = from.AddTransition(to);
                 transition.duration = 0f;
@@ -333,10 +370,13 @@ namespace VAP.Editor {
                 return transition;
             }
 
-            void Driver(AnimatorState state, List<VRC_AvatarParameterDriver.Parameter> parameters) {
+            static VRC_AvatarParameterDriver.Parameter Copy(string source, string name, bool flip) =>
+                new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Copy, source = source, name = name, convertRange = flip, sourceMin = 0f, sourceMax = 1f, destMin = flip ? 1f : 0f, destMax = flip ? 0f : 1f };
+
+            void Driver(AnimatorState state, List<VRC_AvatarParameterDriver.Parameter> parameters, bool localOnly = true) {
                 var driver = ScriptableObject.CreateInstance<VRCAvatarParameterDriver>();
                 driver.hideFlags = HideFlags.HideInHierarchy;
-                driver.localOnly = synced;
+                driver.localOnly = synced && localOnly;
                 driver.parameters = parameters;
                 state.behaviours = new StateMachineBehaviour[] { driver };
                 made.Add(driver);

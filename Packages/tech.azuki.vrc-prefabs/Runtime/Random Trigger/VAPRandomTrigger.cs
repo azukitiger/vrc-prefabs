@@ -9,6 +9,12 @@ namespace VAP {
     [AddComponentMenu("VAP/VRC Random Trigger (VAP)")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPRandomTrigger : MonoBehaviour, IEditorOnly {
+        public enum ValueChange {
+            Static,
+            Linear,
+            Logarithmic,
+        }
+
         public enum SyncMode {
             AnimatorOnly,
             Synced,
@@ -34,6 +40,9 @@ namespace VAP {
 
         [NotKeyable]
         public float duration = 0.15f;
+
+        [NotKeyable]
+        public ValueChange valueChange = ValueChange.Static;
 
         [NotKeyable]
         [Range(0f, 1f)]

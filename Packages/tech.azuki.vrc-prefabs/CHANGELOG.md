@@ -1,3 +1,6 @@
+# Version 3.8.2
+- Improve Random Trigger component.
+
 # Version 3.8.1
 - Allow configuring what the Neutral value is for pupils.
 

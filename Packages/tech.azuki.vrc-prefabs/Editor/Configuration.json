@@ -1,6 +1,11 @@
 {
-    "speeds": [
+    "smoothingSpeeds": [
         { "name": "Touch", "parameter": "VAP/Smooth/Touch", "speed": 8 },
         { "name": "Gesture", "parameter": "VAP/Smooth/Gesture", "speed": 20 }
-    ]
+    ],
+    "eyeLook": {
+        "blinkDuration": 0.1,
+        "blinkRepeatChance": 0.3,
+        "blinkMaxRepeats": 1
+    }
 }
