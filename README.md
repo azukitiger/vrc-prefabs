@@ -79,7 +79,7 @@ Adds **ear twitches** at random intervals. Built on a [🧩 VRC Random Trigger](
 | VAP/Ear/Right_Twitch | Float | Right ear twitch |
 
 > [!NOTE]
-> Each output rises to `5` during a twitch, to override other animations in a direct blend tree.
+> Each output rises to `5` during a twitch.
 
 ---
 
@@ -631,7 +631,7 @@ Adds **Parameter Behaviors** to the avatar descriptor's **Face Tracking** at bui
 
 ## 🧩 VRC Random Trigger
 
-Sets one of its output parameters at random intervals and fades it back, for things like ear twitches. Built into its own FX layer at build time.
+Sets one of its output parameters at random intervals. Built into its own FX layer at build time.
 
 ### Configuration
 | Setting | Description |
@@ -639,11 +639,11 @@ Sets one of its output parameters at random intervals and fades it back, for thi
 | Outputs | Animator parameters set during a trigger, each with its value (`1` by default). They are `0` otherwise. Each trigger picks one at random, with equal chance |
 | Shortest Interval & Longest Interval | Seconds between triggers, picked at random in between. Default `5` and `10` |
 | Duration | Seconds a trigger lasts. Default `0.15` |
-| Value Change | How the output changes during a trigger. **Static** jumps to its value and holds it for the duration, and stays at `0` for the duration between repeats. **Linear** blends up over the duration, then back down over the duration. **Logarithmic** rises over the duration and falls back over the duration on a blink-like curve, using one extra animator parameter, `/Curve`. Default **Static** |
+| Value Change | How the output changes during a trigger. **Static** jumps to its value and holds it for the duration, and stays at `0` for the duration between repeats. **Linear** blends up over the duration, then back down over the duration. **Logarithmic** rises over the duration and falls back over the duration on a blink-like curve. Default **Static** |
 | Repeat Chance | Chance a trigger repeats, rolled again after each repeat. Default `0.25` |
 | Max Repeats | Most times a trigger can repeat in a row. Default `1` |
 | Active Parameter | Optional Bool parameter; nothing triggers while it is off. Empty is always on |
-| Sync | `Animator Only` lets every player's client pick its own triggers and uses no synced bits. `Synced` lets the wearer pick them and adds one synced Bool per output, named after the output followed by `/Sync`, that flips on every trigger, so everyone sees the same triggers. Remote players only play what they receive |
+| Sync | `Animator Only` lets every player's client pick its own triggers. `Synced` lets the wearer pick them and adds one synced Bool per output, named after the output followed by `/Sync` |
 
 The outputs, the **Active Parameter** and the `/Sync` parameters are made global. Helper parameters are named after the first output, followed by `/Wait`, `/Pick`, `/Repeat`, `/Count` and, for Logarithmic, `/Curve`. Synced also adds an unsynced `/Seen` Bool per output, named after the output. An output used by two Random Trigger components stops the build.
 
