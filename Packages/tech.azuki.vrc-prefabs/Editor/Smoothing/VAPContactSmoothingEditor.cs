@@ -84,7 +84,7 @@ namespace VAP.Editor {
             timerBody.Add(timerParameter);
             var start = new FloatField(TimerStartLabel.text) { bindingPath = nameof(VAPSmoothing.timerStart), tooltip = TimerStartLabel.tooltip };
             start.AddToClassList(BaseField<float>.alignedFieldUssClassName);
-            timerLink = LinkButton(start.labelElement, () => Flip(nameof(VAPSmoothing.splitTimer)));
+            timerLink = VAPUI.LabelLinkButton(start.labelElement, () => Flip(nameof(VAPSmoothing.splitTimer)));
             start.RegisterValueChangedCallback(_ => ClampTimer(true));
             timerBody.Add(start);
             var reset = new FloatField(TimerResetLabel.text) { bindingPath = nameof(VAPSmoothing.timerReset), tooltip = TimerResetLabel.tooltip };
@@ -133,8 +133,6 @@ namespace VAP.Editor {
             refresh();
             box.SetHeader(label.text, null, paths.Any(parameter => VRCFuryWrap.Changed(serializedObject.FindProperty(parameter))));
         }
-
-        static Button LinkButton(VisualElement label, System.Action click) => VAPUI.LabelLinkButton(label, click);
 
         static void SetLink(Button button, SerializedProperty link, string linkedTip, string unlinkedTip) {
             bool linked = !link.boolValue || link.hasMultipleDifferentValues;
@@ -249,7 +247,7 @@ namespace VAP.Editor {
                 speed.style.marginRight = 0f;
                 popup.Add(speed);
                 if (linkPath != null) {
-                    link = LinkButton(popup.labelElement, () => editor.Flip(linkPath));
+                    link = VAPUI.LabelLinkButton(popup.labelElement, () => editor.Flip(linkPath));
                 }
                 VAPUI.ContextMenu(popup, menu => VAPUI.ApplyRevertItems(menu, new[] { editor.Prop(path), editor.Prop(customPath) }, null));
             }

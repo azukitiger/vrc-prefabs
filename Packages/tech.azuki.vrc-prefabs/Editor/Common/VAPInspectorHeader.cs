@@ -51,7 +51,8 @@ namespace VAP.Editor {
         static readonly ConditionalWeakTable<IMGUIContainer, System.Action> Wrapped = new ConditionalWeakTable<IMGUIContainer, System.Action>();
 
         static readonly ConditionalWeakTable<VisualElement, UnityEditor.Editor> EditButtons = new ConditionalWeakTable<VisualElement, UnityEditor.Editor>();
-        static readonly GUIContent EditLabel = new GUIContent("Edit in Prefab", "Open the prefab this component comes from, where it can be changed.");
+        static readonly GUIContent EditLabel = new GUIContent("", "Edit in Prefab");
+        static GUIStyle editStyle;
 
         internal static void AddEditButton(VisualElement root, UnityEditor.Editor editor) {
             EditButtons.Remove(root);
@@ -61,10 +62,22 @@ namespace VAP.Editor {
         static UnityEditor.Editor EditFor(VisualElement root) =>
             root != null && EditButtons.TryGetValue(root, out var editor) && editor != null && editor.targets.Any(VAPPrefabLock.IsFromPrefab) ? editor : null;
 
-        static Rect EditRect(Rect area) {
-            var size = EditorStyles.miniButton.CalcSize(EditLabel);
-            float height = Mathf.Min(18f, area.height - 2f);
-            return new Rect(area.xMax - size.x - 4f, Mathf.Round(area.y + (area.height - height) / 2), size.x, height);
+        static Rect EditRect(Rect area) => new Rect(area.xMax - IconSize - 2f, Mathf.Round(area.y + (area.height - IconSize) / 2), IconSize, IconSize);
+
+        static void DrawEdit(Rect rect) {
+            if (editStyle == null) {
+                editStyle = new GUIStyle("IconButton");
+            }
+            if (EditLabel.image == null) {
+                EditLabel.image = EditorGUIUtility.IconContent("Prefab Icon").image;
+            }
+            if (rect.Contains(Event.current.mousePosition)) {
+                var hover = new Rect(rect.x - 2f, rect.y - 2f, rect.width + 4f, rect.height + 4f);
+                var tint = EditorGUIUtility.isProSkin ? new Color(1f, 1f, 1f, 0.12f) : new Color(0f, 0f, 0f, 0.12f);
+                GUI.DrawTexture(hover, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, tint, 0f, 3f);
+            }
+            editStyle.Draw(rect, EditLabel, false, false, false, false);
+            GUI.Label(rect, new GUIContent("", EditLabel.tooltip), GUIStyle.none);
         }
 
         static bool HandleEdit(Rect area, VisualElement root) {
@@ -195,7 +208,8 @@ namespace VAP.Editor {
             var original = titlebar.onGUIHandler;
             System.Action handler = () => {
                 var rect = titlebar.contentRect;
-                var area = new Rect(18, 1, Mathf.Max(0, rect.width - 18 - 64), Mathf.Max(0, rect.height - 2));
+                float left = rect.height > 30f ? 0f : 18f;
+                var area = new Rect(left, 1, Mathf.Max(0, rect.width - left - 64), Mathf.Max(0, rect.height - 2));
                 if (HandleToggle(area, toggle) || HandleEdit(area, root)) {
                     titlebar.MarkDirtyRepaint();
                     return;
@@ -292,7 +306,7 @@ namespace VAP.Editor {
             float labelEnd = area.xMax;
             if (EditFor(root) != null) {
                 var edit = EditRect(area);
-                EditorStyles.miniButton.Draw(edit, EditLabel, edit.Contains(Event.current.mousePosition), false, false, false);
+                DrawEdit(edit);
                 labelEnd = edit.x - 4f;
             }
             var labelRect = new Rect(labelX, area.y, Mathf.Max(0, labelEnd - labelX), height);

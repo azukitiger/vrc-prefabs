@@ -58,12 +58,8 @@ namespace VAP.Editor {
 
         internal static string Speed(VAPRandomTrigger trigger) => Helper(trigger, "Speed");
 
-        internal static int MaxRepeats(VAPRandomTrigger trigger) => Mathf.Max(1, trigger.maxRepeats);
-
-        internal static bool IsSynced(VAPRandomTrigger trigger) => trigger.remoteSyncedTriggers;
-
         internal static IEnumerable<string> SyncedParameters(VAPRandomTrigger trigger) =>
-            IsSynced(trigger) ? Outputs(trigger).Select(output => Synced(output.parameter)).Distinct() : Enumerable.Empty<string>();
+            trigger.remoteSyncedTriggers ? Outputs(trigger).Select(output => Synced(output.parameter)).Distinct() : Enumerable.Empty<string>();
 
         internal static IEnumerable<string> Names(VAPRandomTrigger trigger) {
             foreach (var output in Outputs(trigger)) {
@@ -150,10 +146,13 @@ namespace VAP.Editor {
             foreach (var asset in made) {
                 saveAsset?.Invoke(asset);
             }
-            var globals = IsSynced(trigger) ? Names(trigger).Append(ControllerCopy.DirectWeight).Append(IsLocal).Distinct() : Names(trigger).Append(ControllerCopy.DirectWeight).Distinct();
-            var vrcFury = ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, "VAP Random Trigger " + Outputs(trigger)[0].parameter), vrcFuryType, feature, globals,
+            var globals = Names(trigger).Append(ControllerCopy.DirectWeight).ToList();
+            if (trigger.remoteSyncedTriggers) {
+                globals.Add(IsLocal);
+            }
+            var vrcFury = ControllerCopy.AddFullController(ControllerCopy.LastChild(avatarRoot, controller.name), vrcFuryType, feature, globals.Distinct(),
                 (controller, VRCAvatarDescriptor.AnimLayerType.FX));
-            if (IsSynced(trigger)) {
+            if (trigger.remoteSyncedTriggers) {
                 var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
                 parameters.name = "VAP Random Trigger Parameters";
                 parameters.parameters = SyncedParameters(trigger).Select(name => new VRCExpressionParameters.Parameter {
@@ -172,6 +171,12 @@ namespace VAP.Editor {
             }
         }
 
+        internal static VRC_AvatarParameterDriver.Parameter Random(string name, float min, float max) =>
+            new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = name, valueMin = min, valueMax = max };
+
+        internal static VRC_AvatarParameterDriver.Parameter Add(string name, float value) =>
+            new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = name, value = value };
+
         static string Number(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
         class Builder {
@@ -186,12 +191,12 @@ namespace VAP.Editor {
                 this.trigger = trigger;
                 this.made = made;
                 outputs = Outputs(trigger);
-                synced = IsSynced(trigger);
+                synced = trigger.remoteSyncedTriggers;
                 active = string.IsNullOrWhiteSpace(trigger.activeParameter) ? null : trigger.activeParameter;
             }
 
             internal AnimatorController Controller() {
-                var controller = new AnimatorController { name = "VAP Random Trigger " + Outputs(trigger)[0].parameter };
+                var controller = new AnimatorController { name = "VAP Random Trigger " + outputs[0].parameter };
                 made.Add(controller);
                 foreach (var output in outputs) {
                     Parameter(controller, output.parameter, AnimatorControllerParameterType.Float, 0f);
@@ -296,25 +301,18 @@ namespace VAP.Editor {
                         var gap = State("Gap " + outputs[index].parameter, rest, ControllerCopy.Grid(column + 2, index));
                         gap.speedParameter = Pick(trigger);
                         gap.speedParameterActive = true;
-                        var reset = new List<VRC_AvatarParameterDriver.Parameter> {
-                            new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = Repeat(trigger), value = 1f },
-                        };
-                        Driver(gap, reset);
-                        foreach (var repeatConditions in RepeatConditions(Repeat(trigger), trigger.repeatChance, MaxRepeats(trigger))) {
+                        Driver(gap, new List<VRC_AvatarParameterDriver.Parameter> { Add(Repeat(trigger), 1f) });
+                        foreach (var repeatConditions in RepeatConditions(Repeat(trigger), trigger.repeatChance, Mathf.Max(1, trigger.maxRepeats))) {
                             Transition(play, gap, 1f, repeatConditions);
                         }
                         Transition(gap, play, 1f);
-                        Transition(play, wait, 1f);
-                    } else {
-                        Transition(play, wait, 1f);
                     }
+                    Transition(play, wait, 1f);
                 }
 
-                controller.layers = new[] { new AnimatorControllerLayer { name = "VAP Random Trigger " + Outputs(trigger)[0].parameter, defaultWeight = 1f, stateMachine = machine } };
+                controller.layers = new[] { new AnimatorControllerLayer { name = controller.name, defaultWeight = 1f, stateMachine = machine } };
                 return controller;
             }
-
-
 
             float ShortestDuration => Mathf.Max(MinimumTime, Mathf.Min(trigger.duration, DurationMax));
 
@@ -333,7 +331,6 @@ namespace VAP.Editor {
 
             bool Static => trigger.valueChange == VAPRandomTrigger.ValueChange.Static;
 
-
             float Shortest => Mathf.Max(MinimumTime, Mathf.Min(trigger.intervalMin, IntervalMax));
 
             float Longest => Mathf.Max(MinimumTime, Mathf.Max(trigger.intervalMin, IntervalMax));
@@ -349,7 +346,7 @@ namespace VAP.Editor {
             Motion TriggerMotion(int index) {
                 var on = outputs[index];
                 string name = "Trigger " + on.parameter + " " + Number(on.value);
-                if (trigger.valueChange == VAPRandomTrigger.ValueChange.Static) {
+                if (Static) {
                     return Clip(name, Duration, on);
                 }
                 bool linear = trigger.valueChange == VAPRandomTrigger.ValueChange.Linear;
@@ -391,9 +388,6 @@ namespace VAP.Editor {
                 return state;
             }
 
-            AnimatorStateTransition Now(AnimatorState from, AnimatorState to) =>
-                Transition(from, to, null, (AnimatorConditionMode.Greater, 0f, ControllerCopy.DirectWeight));
-
             AnimatorStateTransition Transition(AnimatorState from, AnimatorState to, float? exitTime, params (AnimatorConditionMode mode, float threshold, string parameter)[] conditions) {
                 var transition = from.AddTransition(to);
                 transition.duration = 0f;
@@ -418,12 +412,6 @@ namespace VAP.Editor {
                 state.behaviours = new StateMachineBehaviour[] { driver };
                 made.Add(driver);
             }
-
-            static VRC_AvatarParameterDriver.Parameter Set(string name, float value) =>
-                new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Set, name = name, value = value };
-
-            static VRC_AvatarParameterDriver.Parameter Random(string name, float min, float max) =>
-                new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = name, valueMin = min, valueMax = max };
 
             static void Parameter(AnimatorController controller, string name, AnimatorControllerParameterType type, float value) {
                 if (controller.parameters.Any(parameter => parameter.name == name)) {

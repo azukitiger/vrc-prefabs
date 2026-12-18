@@ -843,21 +843,22 @@ namespace VAP.Editor {
                 return result;
             }
 
-            bool RandomBlinkDuration => eyeLook != null && Mathf.Abs(Mathf.Clamp(eyeLook.blinkDurationMin, 0.05f, 0.5f) - Mathf.Clamp(eyeLook.blinkDurationMax, 0.05f, 0.5f)) > 0.0001f;
+            float ShortestBlinkDuration => Mathf.Clamp(Mathf.Min(eyeLook.blinkDurationMin, eyeLook.blinkDurationMax), 0.05f, 0.5f);
+
+            float LongestBlinkDuration => Mathf.Clamp(Mathf.Max(eyeLook.blinkDurationMin, eyeLook.blinkDurationMax), 0.05f, 0.5f);
+
+            bool RandomBlinkDuration => eyeLook != null && LongestBlinkDuration - ShortestBlinkDuration > 0.0001f;
 
             int BlinkRepeats => eyeLook == null || eyeLook.blinkRepeatChance <= 0f ? 0 : Mathf.Clamp(eyeLook.blinkMaxRepeats, 0, 2);
 
             AnimatorControllerLayer BlinkLayer() {
                 var machine = Machine("VAP Eye Look Blink");
                 BlendTree Control() => Direct("Blink Control", BlinkSide("Left Blink", names.shutLidLeft, true), BlinkSide("Right Blink", names.shutLidRight, false));
-                float shortestDuration = Mathf.Clamp(Mathf.Min(eyeLook.blinkDurationMin, eyeLook.blinkDurationMax), 0.05f, 0.5f);
-                float longestDuration = Mathf.Clamp(Mathf.Max(eyeLook.blinkDurationMin, eyeLook.blinkDurationMax), 0.05f, 0.5f);
                 bool randomDuration = RandomBlinkDuration;
-                float close = randomDuration ? 1f : shortestDuration;
-                float open = close;
+                float close = randomDuration ? 1f : ShortestBlinkDuration;
                 var curve = Made(new AnimationClip { name = "Blink Curve" });
                 AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkCurve),
-                    new AnimationCurve(new Keyframe(0f, 0f, 3f / close, 3f / close), new Keyframe(close, 1f, 0f, -3f / open), new Keyframe(close + open, 0f, 0f, 0f)));
+                    new AnimationCurve(new Keyframe(0f, 0f, 3f / close, 3f / close), new Keyframe(close, 1f, 0f, -3f / close), new Keyframe(close * 2f, 0f, 0f, 0f)));
 
                 var idle = State(machine, "Idle", Control(), new Vector3(300f, 0f));
                 var delay = Made(new AnimationClip { name = "Blink Delay" });
@@ -875,14 +876,12 @@ namespace VAP.Editor {
                     Line("Left Eyelid", names.rawLidLeft, (0f, Lid(0f, null)), (Open, Lid(Open, null)), (1f, Lid(1f, null))),
                     Line("Right Eyelid", names.rawLidRight, (0f, Lid(null, 0f)), (Open, Lid(null, Open)), (1f, Lid(null, 1f)))), new Vector3(50f, 100f));
                 machine.defaultState = idle;
-                var roll = new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = BlinkDouble, valueMin = 0f, valueMax = 1f };
-                var speed = new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = BlinkSpeed, valueMin = 1f / longestDuration, valueMax = 1f / shortestDuration };
                 var idleDrives = new List<VRC_AvatarParameterDriver.Parameter>();
                 if (repeats > 0) {
-                    idleDrives.Add(roll);
+                    idleDrives.Add(RandomTriggerBuild.Random(BlinkDouble, 0f, 1f));
                 }
                 if (randomDuration) {
-                    idleDrives.Add(speed);
+                    idleDrives.Add(RandomTriggerBuild.Random(BlinkSpeed, 1f / LongestBlinkDuration, 1f / ShortestBlinkDuration));
                 }
                 if (idleDrives.Count > 0) {
                     Driver(idle, idleDrives.ToArray());
@@ -893,9 +892,8 @@ namespace VAP.Editor {
                     var twice = State(machine, "Double Blink", Direct("Double Blink", Control(), delay), new Vector3(300f, 200f));
                     twice.speedParameter = BlinkWait;
                     twice.speedParameterActive = true;
-                    var next = new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = BlinkDouble, value = 1f };
-                    Driver(twice, next);
-                    Driver(blink, new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Random, name = BlinkWait, valueMin = 1f / longest, valueMax = 1f / shortest });
+                    Driver(twice, RandomTriggerBuild.Add(BlinkDouble, 1f));
+                    Driver(blink, RandomTriggerBuild.Random(BlinkWait, 1f / longest, 1f / shortest));
                     Transition(twice, blink, 1f, (AnimatorConditionMode.Greater, 0f, Weight));
                     foreach (var conditions in RandomTriggerBuild.RepeatConditions(BlinkDouble, eyeLook.blinkRepeatChance, repeats)) {
                         Transition(blink, twice, 1f, conditions);
