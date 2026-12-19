@@ -681,7 +681,7 @@ namespace VAP.Editor {
         }
 
         internal static VAPBox Section(string key, string text, bool persistent, UnityEngine.Object owner) {
-            bool collapsible = owner is Component component && UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(component.gameObject) != null;
+            bool collapsible = owner is Component component && VAPPrefabAsset.PrefabPath(component) != null;
             var box = new VAPBox(key, text, persistent, true, collapsible);
             box.SetBackground(VAPMenuUI.BoxFill);
             if (!collapsible) {

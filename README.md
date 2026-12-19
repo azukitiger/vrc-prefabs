@@ -356,7 +356,7 @@ Moves the armature and the view position up or down at build time, and rebuilds 
 
 ## 🧩 Skinned Mesh Renderer
 
-A **Skinned Mesh Renderer** is the component that shows a mesh that bends with bones and blendshapes. This replaces its inspector with only the settings worth changing for VRChat, and keeps the rest at the recommended values.
+A **Skinned Mesh Renderer** is the component that shows a mesh that bends with bones and blendshapes. This replaces its inspector with only the settings worth changing for VRChat, and locks the rest to the recommended values.
 
 Right-click a **Skinned Mesh Renderer** and pick **Wrap with VAP**, or add **VAP** > **Skinned Mesh Renderer (VAP)**. Use **Unwrap** from the component menu, or remove the component, to show the normal **Skinned Mesh Renderer** again.
 
@@ -369,8 +369,7 @@ Right-click a **Skinned Mesh Renderer** and pick **Wrap with VAP**, or add **VAP
 | Calculate Blendshape Normals | Only shown when the model's import settings have **Blend Shape Normals** set to `None`. Recalculates the normals and tangents of the listed blendshapes at build time, the way Blender shades them. **Copy** and **Paste** move the list as text, one blendshape per line |
 | Cast Shadows | Whether the mesh casts shadows in worlds with realtime lights |
 | Anchor Override | Where probes are sampled. Use the same transform on every mesh of the avatar so they are lit the same |
-
-These are set to the recommended values when wrapping and again at build time, and are not shown: **Update When Offscreen** off, **Receive Shadows** on, **Light Probes** and **Reflection Probes** `Blend Probes`, **Quality** `Auto`, **Skinned Motion Vectors** off and **Dynamic Occlusion** on.
+| Quality, Update When Offscreen, Skinned Motion Vectors, Receive Shadows, Light Probes, Reflection Probes, Dynamic Occlusion | Same as the **Skinned Mesh Renderer**. Each has a lock. Locked uses the recommended value, unlocked allows a custom one. Applied when wrapping and at build time. Recommended: **Receive Shadows** on, **Light Probes** and **Reflection Probes** `Blend Probes`, **Quality** `Auto`, **Update When Offscreen** off, **Skinned Motion Vectors** off, **Dynamic Occlusion** on |
 
 ## 🧩 VRC Avatar Descriptor Enhancements
 

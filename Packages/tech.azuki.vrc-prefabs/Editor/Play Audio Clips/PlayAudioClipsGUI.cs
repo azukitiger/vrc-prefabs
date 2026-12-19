@@ -97,17 +97,36 @@ namespace VAP.Editor {
             var clips = Clips(key);
             if (clips == null) {
                 var values = PlayAudioClipsBuild.Clips(behaviour);
-                var box = VAPUI.Box();
-                for (int position = 0; position < values.Count; position++) {
-                    int index = position;
-                    var field = new ObjectField { objectType = typeof(AudioClip), allowSceneObjects = false, value = values[position] };
-                    field.RegisterValueChangedCallback(change => {
-                        values[index] = (AudioClip)change.newValue;
-                        Store(key, values);
-                        serializedObject.ApplyModifiedProperties();
-                    });
-                    box.Add(field);
-                }
+                var box = new ListView(values) {
+                    reorderable = true,
+                    reorderMode = ListViewReorderMode.Animated,
+                    selectionType = SelectionType.None,
+                    showBorder = true,
+                    virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight,
+                    makeItem = () => {
+                        var field = new ObjectField { objectType = typeof(AudioClip), allowSceneObjects = false };
+                        field.style.marginTop = field.style.marginBottom = 1f;
+                        field.RegisterValueChangedCallback(change => {
+                            values[(int)field.userData] = (AudioClip)change.newValue;
+                            Store(key, values);
+                            serializedObject.ApplyModifiedProperties();
+                        });
+                        return field;
+                    },
+                    bindItem = (element, index) => {
+                        var field = (ObjectField)element;
+                        field.userData = index;
+                        for (var parent = element.parent; parent != null && !(parent is ListView); parent = parent.parent) {
+                            parent.style.paddingLeft = 0f;
+                            parent.style.marginLeft = 0f;
+                        }
+                        field.SetValueWithoutNotify(values[index]);
+                    },
+                };
+                box.itemIndexChanged += (from, to) => {
+                    Store(key, values);
+                    serializedObject.ApplyModifiedProperties();
+                };
                 var add = VAPUI.MiniButton("+", () => {
                     values.Add(null);
                     Store(key, values);

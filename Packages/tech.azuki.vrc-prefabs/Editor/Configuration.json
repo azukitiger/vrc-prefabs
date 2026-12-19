@@ -61,6 +61,15 @@
         "splitTimer": false,
         "timerReset": 0
     },
+    "rendererSettings": {
+        "receiveShadows": true,
+        "lightProbeUsage": "BlendProbes",
+        "reflectionProbeUsage": "BlendProbes",
+        "quality": "Auto",
+        "updateWhenOffscreen": false,
+        "skinnedMotionVectors": false,
+        "dynamicOcclusion": true
+    },
     "parameterBehaviors": {
         "perBehaviorSet": false,
         "generateCorrectives": true

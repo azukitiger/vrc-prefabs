@@ -1,3 +1,8 @@
+# Version 3.9.2
+- Made play audio clips draggable.
+- Added hidden fields to Skinned Mesh Renderer.
+- Added more validations to context menus.
+
 # Version 3.9.1
 - New lock buttons to use recommended values on certain components.
 

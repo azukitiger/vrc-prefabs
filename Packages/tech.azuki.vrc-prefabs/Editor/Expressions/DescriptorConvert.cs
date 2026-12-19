@@ -13,9 +13,13 @@ namespace VAP.Editor {
         };
 
         [MenuItem("CONTEXT/VAPDescriptorExpressions/" + Title, true)]
-        static bool Validate(MenuCommand command) =>
-            command.context is VAPDescriptorExpressions expressions && expressions.Descriptor != null && expressions.Other() == null &&
+        internal static bool Validate(MenuCommand command) =>
+            command.context is VAPDescriptorExpressions expressions && expressions.Descriptor != null && expressions.Other() == null && Complete(expressions.Descriptor) &&
             VRCFuryWrap.FindType(VRCFuryWrap.VRCFuryType) != null && VRCFuryWrap.FindType(FullControllerSource.FeatureType) != null;
+
+        static bool Complete(VRCAvatarDescriptor descriptor) =>
+            descriptor.expressionsMenu != null && descriptor.expressionParameters != null &&
+            (descriptor.baseAnimationLayers ?? Array.Empty<VRCAvatarDescriptor.CustomAnimLayer>()).Any(layer => layer.type == VRCAvatarDescriptor.AnimLayerType.FX && !layer.isDefault && layer.animatorController != null);
 
         [MenuItem("CONTEXT/VAPDescriptorExpressions/" + Title)]
         static void Convert(MenuCommand command) {

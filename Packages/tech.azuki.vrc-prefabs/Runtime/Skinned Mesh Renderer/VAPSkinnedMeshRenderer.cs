@@ -19,6 +19,20 @@ namespace VAP {
         public bool blendShapeNormals;
         [NotKeyable]
         public List<string> normalBlendShapes = new List<string>();
+        [NotKeyable]
+        public int receiveShadows = -1;
+        [NotKeyable]
+        public int lightProbeUsage = -1;
+        [NotKeyable]
+        public int reflectionProbeUsage = -1;
+        [NotKeyable]
+        public int quality = -1;
+        [NotKeyable]
+        public int updateWhenOffscreen = -1;
+        [NotKeyable]
+        public int skinnedMotionVectors = -1;
+        [NotKeyable]
+        public int dynamicOcclusion = -1;
 
         public Component Wrapped {
             get => wrapped;
