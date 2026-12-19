@@ -264,18 +264,9 @@ namespace VAP.Editor {
         }
 
         VisualElement Range(string label, string shortestPath, string longestPath, float lowest, float highest) {
-            var slider = Aligned(new MinMaxSlider(label, lowest, highest, lowest, highest));
-            VAPUI.Grow(slider);
             bool phases = label == "Phases";
-            var values = new Label { style = { width = phases ? 180f : 80f, unityTextAlign = TextAnchor.MiddleRight } };
-            float Round(float value) => Mathf.Round(Mathf.Clamp(value, lowest, highest) * 100f) / 100f;
-            slider.RegisterValueChangedCallback(change => {
-                serializedObject.Update();
-                serializedObject.FindProperty(shortestPath).floatValue = Round(change.newValue.x);
-                serializedObject.FindProperty(longestPath).floatValue = Round(change.newValue.y);
-                serializedObject.ApplyModifiedProperties();
-                RefreshBlinking();
-            });
+            var (slider, values, row) = VAPUI.MinMaxRow(serializedObject, label, shortestPath, longestPath, lowest, highest, phases ? 180f : 80f, RefreshBlinking);
+            Aligned(slider);
             blinkingRefreshers.Add(() => {
                 float shortest = ResolvedValue(shortestPath);
                 float longest = ResolvedValue(longestPath);
@@ -286,7 +277,7 @@ namespace VAP.Editor {
                     values.text = shortest.ToString("0.00") + " - " + longest.ToString("0.00") + " s";
                 }
             });
-            return Lockable(VAPUI.Row(slider, values), slider.labelElement, shortestPath, longestPath);
+            return Lockable(row, slider.labelElement, shortestPath, longestPath);
         }
 
         void RefreshBlinking() {

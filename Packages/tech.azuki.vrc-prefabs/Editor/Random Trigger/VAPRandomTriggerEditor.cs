@@ -151,18 +151,7 @@ namespace VAP.Editor {
         }
 
         VisualElement Phases() {
-            var slider = new MinMaxSlider("Phases", 0f, 0f, 0f, 1f);
-            slider.AddToClassList(BaseField<float>.alignedFieldUssClassName);
-            VAPUI.Grow(slider);
-            var values = new Label { style = { width = 180f, unityTextAlign = TextAnchor.MiddleRight } };
-            slider.RegisterValueChangedCallback(change => {
-                serializedObject.Update();
-                serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseUpEnd)).floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.x) * 100f) / 100f;
-                serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseStayEnd)).floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.y) * 100f) / 100f;
-                serializedObject.ApplyModifiedProperties();
-                Refresh();
-            });
-            var row = VAPUI.Row(slider, values);
+            var (slider, values, row) = VAPUI.MinMaxRow(serializedObject, "Phases", nameof(VAPRandomTrigger.phaseUpEnd), nameof(VAPRandomTrigger.phaseStayEnd), 0f, 1f, 180f, Refresh);
             linkRefreshers.Add(() => {
                 var upEnd = serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseUpEnd));
                 var stayEnd = serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseStayEnd));
