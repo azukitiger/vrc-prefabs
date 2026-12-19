@@ -211,7 +211,7 @@ namespace VAP.Editor {
             var slider = new MinMaxSlider(label, lowest, highest, lowest, highest);
             slider.AddToClassList(BaseField<float>.alignedFieldUssClassName);
             Grow(slider);
-            var values = new Label { style = { width = valuesWidth, unityTextAlign = TextAnchor.MiddleRight } };
+            var values = new Label { style = { minWidth = valuesWidth, flexShrink = 0f, paddingLeft = 6f, unityTextAlign = TextAnchor.MiddleRight } };
             float Round(float value) => Mathf.Round(Mathf.Clamp(value, lowest, highest) * 100f) / 100f;
             slider.RegisterValueChangedCallback(change => {
                 serializedObject.Update();
