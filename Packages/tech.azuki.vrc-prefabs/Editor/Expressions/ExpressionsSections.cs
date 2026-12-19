@@ -27,13 +27,13 @@ namespace VAP.Editor {
         internal VisualElement Build(Func<bool> visible = null) {
             var root = new VisualElement();
             string key = "VAP.Expressions." + editor.target.GetInstanceID();
-            var frame = new VAPBox(key + ".FrameTime", "Frame Time", false) { Description = "Adds the Frame Time parameters, for smoothing and counting time in animators." };
+            var frame = new VAPBox(key + ".FrameTime", "Frame Time", false) { Description = "Adds the Frame Time parameters." };
             var enabled = frame.AddEnabled(() => Owner != null && Owner.frameTime, on => {
                 VAPEditorGUI.Store(Serialized, nameof(VAPExpressions.frameTime), property => property.boolValue = on);
             }, () => Locked, null, "Adds the Frame Time parameters to the avatar.");
             var factors = new FrameTimeFactorsGUI(Serialized, nameof(VAPExpressions.frameTimeFactors));
             frame.Body.Add(factors.Build());
-            var audio = new VAPBox(key + ".Audio", "Play Audio Clips", false) { Description = "Sets the clips of every VRC Animator Play Audio behaviour in these animators, without changing the controllers." };
+            var audio = new VAPBox(key + ".Audio", "Play Audio Clips", false) { Description = "Sets the clips of every Play Audio behaviour in these animators." };
             audio.Body.Add(Clips.Build(() => {
                 var list = AudioControllers();
                 return list.Select(controller => (controller, list.Count > 1));

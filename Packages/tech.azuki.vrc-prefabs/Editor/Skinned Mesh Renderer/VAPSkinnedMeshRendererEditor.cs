@@ -82,7 +82,7 @@ namespace VAP.Editor {
                 rendererPanel.Add(Setting(setting));
             }
 
-            boundsBox = Box("Bounds", false, "The box the mesh is drawn in. The mesh is hidden when this box is off screen.", "m_AABB");
+            boundsBox = Box("Bounds", false, "The mesh is hidden when this box is off screen.", "m_AABB");
             editBounds = VAPUI.IconButton(EditorGUIUtility.IconContent("EditCollider").image, "Edit the bounds in the Scene view.", ToggleBounds);
             editBounds.style.width = 28f;
             boundsBox.AddRight(editBounds);
@@ -90,7 +90,7 @@ namespace VAP.Editor {
             boundsBox.Body.Add(WideVectorField("m_AABB.m_Extent", ExtentLabel));
             rendererPanel.Add(boundsBox.Root);
 
-            lightingBox = Box("Lighting", false, "Whether the mesh casts shadows, and where it samples light and reflection probes.", "m_CastShadows", "m_ProbeAnchor");
+            lightingBox = Box("Lighting", false, "Shadow and probe settings.", "m_CastShadows", "m_ProbeAnchor");
             var rendererOverrides = lightingBox.Overrides;
             lightingBox.Overrides = () => {
                 var found = rendererOverrides();
@@ -119,7 +119,7 @@ namespace VAP.Editor {
             root.Add(rendererPanel);
 
             normalsBox = new VAPBox("VAP.SkinnedMeshRenderer.BlendshapeNormals", NormalsLabel.text) {
-                Description = "Recalculates the normals of the listed blendshapes at build time, the way Blender shades them.",
+                Description = "Recalculates blendshape normals at build time, like Blender.",
                 Overrides = () => {
                     if (NormalsLocked) {
                         return new SerializedProperty[0];
