@@ -680,13 +680,9 @@ namespace VAP.Editor {
             return input;
         }
 
-        internal static VAPBox Section(string key, string text, bool persistent, UnityEngine.Object owner) {
-            bool collapsible = owner is Component component && VAPPrefabAsset.PrefabPath(component) != null;
-            var box = new VAPBox(key, text, persistent, true, collapsible);
+        internal static VAPBox Section(string key, string text, bool persistent) {
+            var box = new VAPBox(key, text, persistent, true);
             box.SetBackground(VAPMenuUI.BoxFill);
-            if (!collapsible) {
-                box.SetExpanded(true);
-            }
             return box;
         }
 
@@ -696,6 +692,21 @@ namespace VAP.Editor {
             box.SetExpanded(true);
             box.SetBackground(Color.clear);
             var style = box.Root.style;
+            box.Root.RegisterCallback<GeometryChangedEvent>(_ => {
+                var parent = box.Root.parent;
+                bool first = true;
+                for (int index = parent == null ? 0 : parent.IndexOf(box.Root) - 1; parent != null && index >= 0; index--) {
+                    var sibling = parent[index];
+                    if (sibling.resolvedStyle.display != DisplayStyle.None && sibling.layout.height > 0f) {
+                        first = false;
+                        break;
+                    }
+                }
+                float margin = first ? 0f : 12f;
+                if (box.Root.resolvedStyle.marginTop != margin) {
+                    box.Root.style.marginTop = margin;
+                }
+            });
             style.marginTop = 12f;
             style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 0f;
             style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 0f;

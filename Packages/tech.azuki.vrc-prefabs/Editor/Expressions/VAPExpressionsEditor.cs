@@ -7,6 +7,31 @@ namespace VAP.Editor {
     public abstract class VAPExpressionsEditor : UnityEditor.Editor {
         const string MenuHint = "Right-click an item to remove, restore or revert it";
 
+        protected void Group(VisualElement parent, int start, string configurationText, VisualElement[] configured, VisualElement[] customized) {
+            var configuration = VAPBox.Flat("VAP.Expressions.Configuration", "Configuration");
+            configuration.Description = configurationText;
+            foreach (var element in configured) {
+                configuration.Body.Add(element);
+            }
+            var customize = VAPBox.Flat("VAP.Expressions.Customize", "Customize");
+            customize.Description = "Menu and audio changes for this avatar.";
+            foreach (var element in customized) {
+                customize.Body.Add(element);
+            }
+            bool? arranged = null;
+            void Arrange() {
+                bool locked = VAPPrefabLock.IsFromPrefab(target);
+                if (arranged == locked) {
+                    return;
+                }
+                arranged = locked;
+                parent.Insert(start, locked ? customize.Root : configuration.Root);
+                parent.Insert(start + 1, locked ? configuration.Root : customize.Root);
+            }
+            Arrange();
+            VAPUI.Every(parent, 500, Arrange);
+        }
+
         static string SyncedBits(VAPExpressions component, HashSet<string> unsynced) {
             int cost = 0;
             var counted = new HashSet<string>();
@@ -29,7 +54,7 @@ namespace VAP.Editor {
             var root = new VisualElement();
             SubMenusSection section = null;
             VAPExpressions current = null;
-            var box = VAPBox.Section("VAP.Expressions.Menu." + target.GetInstanceID(), "Menu", false, target);
+            var box = VAPBox.Section("VAP.Expressions.Menu." + target.GetInstanceID(), "Menu", false);
             box.Description = "Changes defaults and removes items on a build copy of the menu.";
             var path = MenuPath();
             if (path != null) {

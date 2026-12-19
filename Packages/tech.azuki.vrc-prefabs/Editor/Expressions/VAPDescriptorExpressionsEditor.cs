@@ -20,10 +20,10 @@ namespace VAP.Editor {
             var content = new VisualElement();
             var root = VAPUI.OnlyOne(Title, () => Owner != null ? Owner.Other() : null, content);
             var empty = new HelpBox("The descriptor has no Expressions Menu or Parameters.", HelpBoxMessageType.Info);
-            content.Add(empty);
             var menu = Contents(() => Usable && (Owner.RootMenus().Count > 0 || Owner.ParameterAssets().Count > 0) ? Owner : null);
-            content.Add(menu);
-            content.Add(new ExpressionsSections(this, Controllers).Build(() => Owner != null && Owner.Other() == null));
+            var sections = new ExpressionsSections(this, Controllers);
+            var extra = sections.Build(() => Owner != null && Owner.Other() == null);
+            Group(content, 0, "Parameters added to the avatar.", new[] { extra }, new[] { empty, menu, sections.Audio });
             void Refresh() {
                 bool none = Usable && Owner.RootMenus().Count == 0 && Owner.ParameterAssets().Count == 0;
                 VAPUI.SetVisible(empty, none);
