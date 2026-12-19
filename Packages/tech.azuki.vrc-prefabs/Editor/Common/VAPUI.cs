@@ -207,6 +207,22 @@ namespace VAP.Editor {
             return button;
         }
 
+        internal static (MinMaxSlider slider, Label values, VisualElement row) MinMaxRow(SerializedObject serializedObject, string label, string shortestPath, string longestPath, float lowest, float highest, float valuesWidth, Action changed) {
+            var slider = new MinMaxSlider(label, lowest, highest, lowest, highest);
+            slider.AddToClassList(BaseField<float>.alignedFieldUssClassName);
+            Grow(slider);
+            var values = new Label { style = { width = valuesWidth, unityTextAlign = TextAnchor.MiddleRight } };
+            float Round(float value) => Mathf.Round(Mathf.Clamp(value, lowest, highest) * 100f) / 100f;
+            slider.RegisterValueChangedCallback(change => {
+                serializedObject.Update();
+                serializedObject.FindProperty(shortestPath).floatValue = Round(change.newValue.x);
+                serializedObject.FindProperty(longestPath).floatValue = Round(change.newValue.y);
+                serializedObject.ApplyModifiedProperties();
+                changed();
+            });
+            return (slider, values, Row(slider, values));
+        }
+
         internal static string PhasesText(float upEnd, float stayEnd, string up = "Rise", string down = "Fall") {
             float first = Mathf.Clamp01(Mathf.Min(upEnd, stayEnd));
             float second = Mathf.Clamp01(Mathf.Max(upEnd, stayEnd));

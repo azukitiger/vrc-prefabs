@@ -41,22 +41,14 @@ namespace VAP.Editor {
             var table = new VisualElement();
             pupilRangeTable = table;
             foreach (var (field, label, at) in PupilRanges) {
-                var slider = Aligned(new MinMaxSlider(label, 0f, 1f, 0f, 1f));
-                slider.labelElement.tooltip = "The range when Dilation Set is at " + at + ".";
-                VAPUI.Grow(slider);
-                var values = new Label { style = { width = 130f, unityTextAlign = TextAnchor.MiddleRight } };
-                slider.RegisterValueChangedCallback(change => {
-                    serializedObject.Update();
-                    var range = serializedObject.FindProperty(field);
-                    range.FindPropertyRelative(nameof(VAPEyeLook.DilationRange.min)).floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.x) * 100f) / 100f;
-                    range.FindPropertyRelative(nameof(VAPEyeLook.DilationRange.max)).floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.y) * 100f) / 100f;
-                    serializedObject.ApplyModifiedProperties();
+                var (slider, values, row) = VAPUI.MinMaxRow(serializedObject, label, field + "." + nameof(VAPEyeLook.DilationRange.min), field + "." + nameof(VAPEyeLook.DilationRange.max), 0f, 1f, 130f, () => {
                     Refresh();
                     ApplyPreview();
                 });
+                Aligned(slider).labelElement.tooltip = "The range when Dilation Set is at " + at + ".";
                 VAPUI.ContextMenu(slider, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(field) }, Rehide));
                 pupilRangeFields.Add((slider, values));
-                table.Add(VAPUI.Row(slider, values));
+                table.Add(row);
             }
             pupilRangeBox.Body.Add(table);
             pupilNeutral = PupilSlider("Neutral Value", PupilNeutralName, 0.01f, 0.99f, ApplyPreview);
