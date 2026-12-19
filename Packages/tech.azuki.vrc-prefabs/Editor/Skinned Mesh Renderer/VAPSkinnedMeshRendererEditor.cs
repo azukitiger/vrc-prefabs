@@ -49,6 +49,7 @@ namespace VAP.Editor {
         VisualElement shapeRows, resizer;
         System.Action normalsEnabled;
         string rowsKey;
+        readonly List<System.Action> settingRefreshers = new List<System.Action>();
         readonly List<(int index, VisualElement row, Slider slider)> shapeSliders = new List<(int, VisualElement, Slider)>();
 
         VAPSkinnedMeshRenderer Owner => target as VAPSkinnedMeshRenderer;
@@ -76,6 +77,10 @@ namespace VAP.Editor {
             rendererPanel = new VisualElement();
             rendererPanel.Add(Field("m_Mesh", MeshLabel));
             rendererPanel.Add(Field("m_RootBone", RootBoneLabel));
+            settingRefreshers.Clear();
+            foreach (var setting in SkinnedMeshRendererBuild.Settings.Where(setting => !LightingSetting(setting.name))) {
+                rendererPanel.Add(Setting(setting));
+            }
 
             boundsBox = Box("Bounds", false, "The box the mesh is drawn in. The mesh is hidden when this box is off screen.", "m_AABB");
             editBounds = VAPUI.IconButton(EditorGUIUtility.IconContent("EditCollider").image, "Edit the bounds in the Scene view.", ToggleBounds);
@@ -86,9 +91,23 @@ namespace VAP.Editor {
             rendererPanel.Add(boundsBox.Root);
 
             lightingBox = Box("Lighting", false, "Whether the mesh casts shadows, and where it samples light and reflection probes.", "m_CastShadows", "m_ProbeAnchor");
-            var shadows = Field("m_CastShadows", CastShadowsLabel);
-            lightingBox.Body.Add(shadows);
-            lightingBox.Body.Add(Field("m_ProbeAnchor", AnchorLabel));
+            var rendererOverrides = lightingBox.Overrides;
+            lightingBox.Overrides = () => {
+                var found = rendererOverrides();
+                if (found == null || NormalsLocked) {
+                    return found;
+                }
+                serializedObject.Update();
+                return found.Concat(SkinnedMeshRendererBuild.Settings.Where(setting => LightingSetting(setting.name)).Select(setting => serializedObject.FindProperty(setting.name))).ToArray();
+            };
+            lightingBox.AfterRevert = EnforceSettings;
+            lightingBox.Body.Add(Field("m_CastShadows", CastShadowsLabel));
+            foreach (var setting in SkinnedMeshRendererBuild.Settings.Where(setting => LightingSetting(setting.name))) {
+                if (setting.name == nameof(VAPSkinnedMeshRenderer.dynamicOcclusion)) {
+                    lightingBox.Body.Add(Field("m_ProbeAnchor", AnchorLabel));
+                }
+                lightingBox.Body.Add(Setting(setting));
+            }
             rendererPanel.Add(lightingBox.Root);
 
             materialsBox = Box("Materials", true, "The material of each part of the mesh.", "m_Materials");
@@ -173,8 +192,13 @@ namespace VAP.Editor {
             var skinnedMeshRenderer = Owner.wrapped;
             boundsBox.SetHeader("Bounds", "", Changed("m_AABB"));
             VAPUI.Toggled(editBounds, EditingBounds);
+            serializedObject.Update();
+            foreach (var refresh in settingRefreshers) {
+                refresh();
+            }
             string shadows = ShadowNames[Mathf.Clamp(rendererObject.FindProperty("m_CastShadows").intValue, 0, ShadowNames.Length - 1)];
-            lightingBox.SetHeader("Lighting", "Shadows " + shadows, Changed("m_CastShadows") || Changed("m_ProbeAnchor"));
+            bool settingsChanged = SkinnedMeshRendererBuild.Settings.Any(setting => LightingSetting(setting.name) && serializedObject.FindProperty(setting.name).prefabOverride);
+            lightingBox.SetHeader("Lighting", "Shadows " + shadows, Changed("m_CastShadows") || Changed("m_ProbeAnchor") || settingsChanged);
             int count = rendererObject.FindProperty("m_Materials").arraySize;
             materialsBox.SetHeader("Materials", VAPUI.Count(count, "Material", "Materials"), Changed("m_Materials"));
             if (materials == null) {
@@ -209,6 +233,69 @@ namespace VAP.Editor {
                     Repaint();
                 }
             }
+        }
+
+        VisualElement Setting((string name, string label, System.Type type) setting) {
+            BindableElement field;
+            Label label;
+            System.Action<int> show;
+            if (setting.type == typeof(bool)) {
+                var toggle = new Toggle(setting.label);
+                toggle.RegisterValueChangedCallback(change => StoreSetting(setting.name, change.newValue ? 1 : 0));
+                show = value => toggle.SetValueWithoutNotify(value == 1);
+                field = toggle;
+                label = toggle.labelElement;
+            } else {
+                var choice = new EnumField(setting.label, (System.Enum)System.Enum.ToObject(setting.type, 0));
+                choice.RegisterValueChangedCallback(change => StoreSetting(setting.name, System.Convert.ToInt32(change.newValue)));
+                show = value => choice.SetValueWithoutNotify((System.Enum)System.Enum.ToObject(setting.type, value));
+                field = choice;
+                label = choice.labelElement;
+            }
+            field.AddToClassList(BaseField<int>.alignedFieldUssClassName);
+            var button = VAPUI.LabelLockButton(label, () => {
+                serializedObject.Update();
+                var property = serializedObject.FindProperty(setting.name);
+                property.intValue = property.intValue < 0 ? SkinnedMeshRendererBuild.Recommended(setting.name, setting.type) : -1;
+                serializedObject.ApplyModifiedProperties();
+                EnforceSettings();
+            });
+            VAPUI.ContextMenu(field, menu => VAPUI.ApplyRevertItems(menu, new[] { serializedObject.FindProperty(setting.name) }, EnforceSettings));
+            settingRefreshers.Add(() => {
+                var property = serializedObject.FindProperty(setting.name);
+                bool unlocked = property.intValue >= 0;
+                bool locked = NormalsLocked;
+                show(SkinnedMeshRendererBuild.Value(Owner, setting.name, setting.type));
+                VAPUI.SetLock(button, !unlocked, unlocked ? "Use Custom" : "Use Recommended");
+                VAPUI.SetOverride(label, property.prefabOverride);
+                button.SetEnabled(!locked);
+                label.SetEnabled(!locked);
+                foreach (var child in field.Children()) {
+                    if (child != label && child != button) {
+                        child.SetEnabled(unlocked && !locked);
+                    }
+                }
+            });
+            return field;
+        }
+
+        static bool LightingSetting(string name) => name != nameof(VAPSkinnedMeshRenderer.quality) && name != nameof(VAPSkinnedMeshRenderer.updateWhenOffscreen) && name != nameof(VAPSkinnedMeshRenderer.skinnedMotionVectors);
+
+        void StoreSetting(string name, int value) {
+            serializedObject.Update();
+            serializedObject.FindProperty(name).intValue = value;
+            serializedObject.ApplyModifiedProperties();
+            EnforceSettings();
+        }
+
+        void EnforceSettings() {
+            var skinnedMeshRenderer = Prepare() ? Owner.wrapped : null;
+            if (skinnedMeshRenderer != null) {
+                Undo.RecordObject(skinnedMeshRenderer, "Renderer Settings");
+                SkinnedMeshRendererBuild.Enforce(skinnedMeshRenderer, Owner);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(skinnedMeshRenderer);
+            }
+            Refresh();
         }
 
         bool EditingBounds => EditMode.editMode == EditMode.SceneViewEditMode.Collider && EditMode.IsOwner(this);
@@ -811,7 +898,7 @@ namespace VAP.Editor {
             }
 
             Undo.RecordObject(skinnedMeshRenderer, "Wrap with VAP");
-            SkinnedMeshRendererBuild.Enforce(skinnedMeshRenderer);
+            SkinnedMeshRendererBuild.Enforce(skinnedMeshRenderer, skinnedMesh);
             PrefabUtility.RecordPrefabInstancePropertyModifications(skinnedMeshRenderer);
             EditorUtility.SetDirty(skinnedMesh);
             WrappedToggles.Set(skinnedMeshRenderer, true);

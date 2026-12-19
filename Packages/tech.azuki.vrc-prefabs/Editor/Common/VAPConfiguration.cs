@@ -32,9 +32,21 @@ namespace VAP.Editor {
         }
 
         [Serializable]
+        internal class RendererSettings {
+            public bool receiveShadows = true;
+            public string lightProbeUsage = "BlendProbes";
+            public string reflectionProbeUsage = "BlendProbes";
+            public string quality = "Auto";
+            public bool updateWhenOffscreen;
+            public bool skinnedMotionVectors;
+            public bool dynamicOcclusion = true;
+        }
+
+        [Serializable]
         internal class Data {
             public SmoothingSpeed[] smoothingSpeeds = Array.Empty<SmoothingSpeed>();
             public EyeLook eyeLook = new EyeLook();
+            public RendererSettings rendererSettings = new RendererSettings();
         }
 
         internal static EyeLook Blinking(VAPEyeLook eyeLook) {
@@ -154,6 +166,7 @@ namespace VAP.Editor {
                 }
                 loaded.smoothingSpeeds ??= Array.Empty<SmoothingSpeed>();
                 loaded.eyeLook ??= new EyeLook();
+                loaded.rendererSettings ??= new RendererSettings();
                 return loaded;
             }
         }
