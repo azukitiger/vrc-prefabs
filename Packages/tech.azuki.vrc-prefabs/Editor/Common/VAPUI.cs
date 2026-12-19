@@ -167,9 +167,34 @@ namespace VAP.Editor {
             return button;
         }
 
+        internal static readonly Color IconRed = new Color32(205, 65, 48, 255);
+
         internal static Color LinkColor => SkinColor(new Color(0.3f, 0.7f, 1f), new Color(0.1f, 0.45f, 0.9f));
 
         internal static Button LinkButton(Action click) {
+            var button = FlatButton(click);
+            var icon = new VisualElement { name = "link-icon", pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, left = 0f, top = 0f, right = 0f, bottom = 0f } };
+            icon.generateVisualContent += DrawLink;
+            button.Add(icon);
+            return button;
+        }
+
+        internal static Button LockButton(Action click) {
+            var button = FlatButton(click);
+            button.style.alignItems = Align.Center;
+            button.style.justifyContent = Justify.Center;
+            button.Add(new Image { name = "lock-icon", pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleToFit, style = { width = 14f, height = 14f, flexShrink = 0f } });
+            return button;
+        }
+
+        internal static void SetLock(Button button, bool locked, string tooltip = null) {
+            var icon = button.Q<Image>("lock-icon");
+            icon.image = EditorGUIUtility.FindTexture(locked ? "LockIcon-On" : "LockIcon");
+            icon.tintColor = locked ? IconRed : Color.white;
+            button.tooltip = tooltip;
+        }
+
+        static Button FlatButton(Action click) {
             var button = new Button(click);
             button.style.width = 18f;
             button.style.height = Line;
@@ -177,16 +202,23 @@ namespace VAP.Editor {
             button.style.borderTopWidth = button.style.borderBottomWidth = button.style.borderLeftWidth = button.style.borderRightWidth = 0f;
             button.style.paddingLeft = button.style.paddingRight = button.style.paddingTop = button.style.paddingBottom = 0f;
             button.style.marginLeft = button.style.marginRight = button.style.marginTop = button.style.marginBottom = 0f;
-            var icon = new VisualElement { name = "link-icon", pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, left = 0f, top = 0f, right = 0f, bottom = 0f } };
-            icon.generateVisualContent += DrawLink;
-            button.Add(icon);
             button.RegisterCallback<PointerDownEvent>(pointerDown => pointerDown.StopPropagation());
             button.RegisterCallback<MouseDownEvent>(mouseDown => mouseDown.StopPropagation());
             return button;
         }
 
-        internal static Button LabelLinkButton(VisualElement label, Action click) {
-            var button = LinkButton(click);
+        internal static string PhasesText(float upEnd, float stayEnd, string up = "Rise", string down = "Fall") {
+            float first = Mathf.Clamp01(Mathf.Min(upEnd, stayEnd));
+            float second = Mathf.Clamp01(Mathf.Max(upEnd, stayEnd));
+            string Percent(float value) => Mathf.RoundToInt(value * 100f) + "%";
+            return up + " " + Percent(first) + " / Hold " + Percent(second - first) + " / " + down + " " + Percent(1f - second);
+        }
+
+        internal static Button LabelLinkButton(VisualElement label, Action click) => AtLabel(label, LinkButton(click));
+
+        internal static Button LabelLockButton(VisualElement label, Action click) => AtLabel(label, LockButton(click));
+
+        static Button AtLabel(VisualElement label, Button button) {
             button.style.position = Position.Absolute;
             label.RegisterCallback<GeometryChangedEvent>(_ => {
                 button.style.left = Mathf.Round(label.layout.xMax - 20f);

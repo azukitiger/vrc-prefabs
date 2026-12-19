@@ -1,3 +1,6 @@
+# Version 3.9.1
+- New lock buttons to use recommended values on certain components.
+
 # Version 3.9.0
 - Improved Blinking and Random Triggers.
 

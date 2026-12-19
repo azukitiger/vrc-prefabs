@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using UnityEditor;
@@ -19,6 +20,8 @@ namespace VAP.Editor {
         internal class EyeLook {
             public float blinkDurationMin;
             public float blinkDurationMax;
+            public float blinkPhaseUpEnd;
+            public float blinkPhaseStayEnd;
             public float blinkRepeatChance;
             public int blinkMaxRepeats;
             public float blinkRepeatIntervalMin;
@@ -35,18 +38,24 @@ namespace VAP.Editor {
         }
 
         internal static EyeLook Blinking(VAPEyeLook eyeLook) {
-            if (eyeLook == null || eyeLook.blinkSettings == VAPEyeLook.BlinkSettings.Recommended) {
-                return Current.eyeLook;
+            var recommended = Current.eyeLook;
+            if (eyeLook == null) {
+                return recommended;
             }
+            float Pick(float value, float fallback) => float.IsNaN(value) ? fallback : value;
             return new EyeLook {
-                blinkDurationMin = eyeLook.blinkDurationMin,
-                blinkDurationMax = eyeLook.blinkDurationMax,
-                blinkRepeatChance = eyeLook.blinkRepeatChance,
-                blinkMaxRepeats = eyeLook.blinkMaxRepeats,
-                blinkRepeatIntervalMin = eyeLook.blinkRepeatIntervalMin,
-                blinkRepeatIntervalMax = eyeLook.blinkRepeatIntervalMax,
+                blinkDurationMin = Pick(eyeLook.blinkDurationMin, recommended.blinkDurationMin),
+                blinkDurationMax = Pick(eyeLook.blinkDurationMax, recommended.blinkDurationMax),
+                blinkPhaseUpEnd = Pick(eyeLook.blinkPhaseUpEnd, recommended.blinkPhaseUpEnd),
+                blinkPhaseStayEnd = Pick(eyeLook.blinkPhaseStayEnd, recommended.blinkPhaseStayEnd),
+                blinkRepeatChance = Pick(eyeLook.blinkRepeatChance, recommended.blinkRepeatChance),
+                blinkMaxRepeats = eyeLook.blinkMaxRepeats < 0 ? recommended.blinkMaxRepeats : eyeLook.blinkMaxRepeats,
+                blinkRepeatIntervalMin = Pick(eyeLook.blinkRepeatIntervalMin, recommended.blinkRepeatIntervalMin),
+                blinkRepeatIntervalMax = Pick(eyeLook.blinkRepeatIntervalMax, recommended.blinkRepeatIntervalMax),
             };
         }
+
+        internal static bool Unset(object value) => value is float number && float.IsNaN(number) || value is int whole && whole == -1;
 
         [InitializeOnLoadMethod]
         static void Register() => VAPComponentDefaults.Apply = ApplyDefaults;
@@ -70,8 +79,12 @@ namespace VAP.Editor {
                     return "\"" + field.Name + "\": " + value;
                 });
             }
+            var unset = component.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance).Where(field => Unset(field.GetValue(component))).ToList();
             try {
                 EditorJsonUtility.FromJsonOverwrite("{\"MonoBehaviour\":" + section + "}", component);
+                foreach (var field in unset) {
+                    field.SetValue(component, field.FieldType == typeof(int) ? (object)(-1) : float.NaN);
+                }
             } catch (Exception exception) {
                 Debug.LogWarning($"[VAP] {Path} defaults for {component.GetType().Name} couldn't be read: {exception.Message}");
             }

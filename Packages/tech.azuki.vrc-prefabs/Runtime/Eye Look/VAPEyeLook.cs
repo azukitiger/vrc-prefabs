@@ -325,37 +325,37 @@ namespace VAP {
             public float max = 1f;
         }
 
-        public enum BlinkSettings {
-            Recommended,
-            Custom,
-        }
-
         [NotKeyable]
-        public BlinkSettings blinkSettings;
+        [Range(0.05f, 1f)]
+        public float blinkDurationMin = float.NaN;
 
         [NotKeyable]
         [Range(0.05f, 1f)]
-        public float blinkDurationMin = 0.25f;
-
-        [NotKeyable]
-        [Range(0.05f, 1f)]
-        public float blinkDurationMax = 0.45f;
+        public float blinkDurationMax = float.NaN;
 
         [NotKeyable]
         [Range(0f, 1f)]
-        public float blinkRepeatChance = 0.3f;
+        public float blinkPhaseUpEnd = float.NaN;
+
+        [NotKeyable]
+        [Range(0f, 1f)]
+        public float blinkPhaseStayEnd = float.NaN;
+
+        [NotKeyable]
+        [Range(0f, 1f)]
+        public float blinkRepeatChance = float.NaN;
 
         [NotKeyable]
         [Range(0, 2)]
-        public int blinkMaxRepeats = 1;
+        public int blinkMaxRepeats = -1;
 
         [NotKeyable]
         [Range(0f, 1f)]
-        public float blinkRepeatIntervalMin = 0.15f;
+        public float blinkRepeatIntervalMin = float.NaN;
 
         [NotKeyable]
         [Range(0f, 1f)]
-        public float blinkRepeatIntervalMax = 0.35f;
+        public float blinkRepeatIntervalMax = float.NaN;
 
         [NotKeyable]
         [Range(0.01f, 0.99f)]

@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -16,7 +15,7 @@ namespace VAP.Editor {
             var window = CreateInstance<VAPPrefabWindow>();
             window.target = source;
             window.titleContent = new GUIContent(source.transform.root.name, EditorGUIUtility.IconContent("Prefab Icon").image);
-            window.Show();
+            window.ShowUtility();
         }
 
         void CreateGUI() {
@@ -39,7 +38,7 @@ namespace VAP.Editor {
 
             string text = Text(rootVisualElement.focusController?.focusedElement as VisualElement);
             bool typing = text != null && focusedText != null && text != focusedText;
-            hasUnsavedChanges = typing || AssetDatabase.LoadAllAssetsAtPath(Path).Any(EditorUtility.IsDirty);
+            hasUnsavedChanges = typing || EditorUtility.IsDirty(target) || EditorUtility.IsDirty(target.gameObject);
             saveChangesMessage = "Prefab '" + target.transform.root.name + "' has been modified. Do you want to save the changes?";
         }
 

@@ -4,9 +4,10 @@
         { "name": "Gesture", "parameter": "VAP/Smooth/Gesture", "speed": 20 }
     ],
     "eyeLook": {
-        "blinkSettings": "Recommended",
         "blinkDurationMin": 0.25,
-        "blinkDurationMax": 0.45,
+        "blinkDurationMax": 0.55,
+        "blinkPhaseUpEnd": 0.25,
+        "blinkPhaseStayEnd": 0.4,
         "blinkRepeatChance": 0.3,
         "blinkMaxRepeats": 1,
         "blinkRepeatIntervalMin": 0.15,

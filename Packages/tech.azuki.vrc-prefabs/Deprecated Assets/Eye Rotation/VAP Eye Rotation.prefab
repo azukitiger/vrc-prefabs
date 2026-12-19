@@ -106,12 +106,14 @@ MonoBehaviour:
   pupilEasesRight: 
   pupilDirectsLeft: 
   pupilDirectsRight: 
-  blinkDurationMin: 0.2
-  blinkDurationMax: 0.6
-  blinkRepeatChance: 0.3
-  blinkMaxRepeats: 1
-  blinkRepeatIntervalMin: 0.2
-  blinkRepeatIntervalMax: 0.6
+  blinkDurationMin: NaN
+  blinkDurationMax: NaN
+  blinkPhaseUpEnd: NaN
+  blinkPhaseStayEnd: NaN
+  blinkRepeatChance: NaN
+  blinkMaxRepeats: -1
+  blinkRepeatIntervalMin: NaN
+  blinkRepeatIntervalMax: NaN
   pupilNeutral: 0.5
   pupilRangeLow:
     min: 0
