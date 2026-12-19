@@ -137,14 +137,14 @@ namespace VAP.Editor {
             root.Add(middle);
             cells = new ShapeCell[16];
             shapeBoxes = new[] {
-                ShapeBox("EyeLook", "Eye Look Blendshapes", 0, "Blendshapes that shape the face around the eyes as they look around, like the eyelids following the eyes."),
+                ShapeBox("EyeLook", "Eye Look Blendshapes", 0, "Blendshapes that follow the eyes, like the eyelids."),
                 ShapeBox("EyeRotate", "Eye Rotate Blendshapes", 8, "Blendshapes that turn the eyes themselves, for eyes rotated by blendshapes instead of bones."),
             };
             foreach (var box in shapeBoxes) {
                 root.Add(box.Root);
             }
             fadeBox = new VAPBox("VAP.EyeLook.Fade", "Eye Look Fade") {
-                Description = "Fades the EyeLook blendshapes while these blendshapes are moved, for eye shapes that look wrong combined with them.",
+                Description = "Fades out eye look while any of these blendshapes are above 0.",
                 Overrides = () => Previewing ? new SerializedProperty[0] : new[] { Prop(FadesName) },
                 AfterRevert = Rehide,
             };
@@ -212,7 +212,7 @@ namespace VAP.Editor {
 
         void BuildBlinking(VisualElement root) {
             var box = VAPBox.Flat("VAP.EyeLook.Blinking", "Blinking");
-            box.Description = "Seconds a whole blink takes, picked at random within the duration, split into closing, held shut and opening by the phases. By chance, blinks again after a random delay within the repeat interval, up to a set number of times.";
+            box.Description = "How long each blink takes, and how often it repeats.";
             box.Overrides = () => BlinkPaths.Select(Prop).ToArray();
             box.AfterRevert = Rehide;
             blinkingRefreshers.Clear();

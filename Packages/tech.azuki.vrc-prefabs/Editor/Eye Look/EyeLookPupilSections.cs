@@ -30,7 +30,7 @@ namespace VAP.Editor {
 
         void BuildPupil(VisualElement root) {
             pupilRangeBox = VAPBox.Flat("VAP.EyeLook.PupilRange", "Dilation Range");
-            pupilRangeBox.Description = "Limits how far the pupils can constrict or dilate, depending on the user's Dilation Set. Values in between blend.";
+            pupilRangeBox.Description = "Limits how far the pupils can constrict or dilate, depending on the user's Dilation Set.";
             pupilRangeBox.Overrides = () => PupilRanges.Select(row => Prop(row.field)).Append(Prop(PupilNeutralName)).Append(Prop(PupilDilationName)).ToArray();
             pupilRangeBox.AfterRevert = Rehide;
             refreshPupilEnabled = pupilRangeBox.AddEnabled(() => Prop(PupilDilationName).boolValue, on => {
