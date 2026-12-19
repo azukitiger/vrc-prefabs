@@ -131,6 +131,7 @@ namespace VAP.Editor {
                 float highest = max.floatValue;
                 slider.SetValueWithoutNotify(new Vector2(lowest, highest));
                 values.text = "Min " + lowest.ToString("0.00") + " / Max " + highest.ToString("0.00");
+                values.SetEnabled(!Locked);
                 VAPUI.SetOverride(slider.labelElement, min.prefabOverride || max.prefabOverride);
                 rangeChanged |= VRCFuryWrap.Changed(range);
             }
