@@ -40,8 +40,17 @@ namespace VAP.Editor {
 
         (string, string, bool) Info() => ("Full Controller", string.Join(", ", Controllers().Where(asset => asset != null).Select(asset => asset.name)), VRCFuryWrap.ContentChanged(Wrapped));
 
-        public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(wrap.Build(this, Top(), Info,
-            new ExpressionsSections(this, () => ControllerCopy.FullControllers(Wrapped).ToList()).Build(),
-            "The VRCFury Full Controller's own settings."), this);
+        public override VisualElement CreateInspectorGUI() {
+            var top = Top();
+            var sections = new ExpressionsSections(this, () => ControllerCopy.FullControllers(Wrapped).ToList());
+            var extra = sections.Build();
+            var root = wrap.Build(this, top, Info, extra, "The VRCFury Full Controller's own settings.");
+            if (top.parent == root) {
+                var section = root.ElementAt(root.IndexOf(top) + 1);
+                var audio = sections.Audio;
+                Group(root, root.IndexOf(top), "The controller and the parameters it adds.", new[] { section, extra }, new[] { top, audio });
+            }
+            return VAPPrefabLock.AddEditButton(root, this);
+        }
     }
 }

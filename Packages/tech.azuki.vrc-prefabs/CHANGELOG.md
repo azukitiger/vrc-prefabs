@@ -1,3 +1,6 @@
+# Version 3.9.3
+- Better component layouts.
+
 # Version 3.9.2
 - Made play audio clips draggable.
 - Added hidden fields to Skinned Mesh Renderer.

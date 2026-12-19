@@ -11,6 +11,8 @@ namespace VAP.Editor {
         readonly Func<IEnumerable<AnimatorController>> controllers;
         PlayAudioClipsGUI clips;
 
+        internal VisualElement Audio { get; private set; }
+
         internal ExpressionsSections(UnityEditor.Editor editor, Func<IEnumerable<AnimatorController>> controllers) {
             this.editor = editor;
             this.controllers = controllers;
@@ -56,6 +58,7 @@ namespace VAP.Editor {
             }
             Refresh();
             VAPUI.Every(root, 500, Refresh);
+            Audio = audio.Root;
             root.Add(audio.Root);
             root.Add(frame.Root);
             root.Add(new ParameterNamesGUI(editor, ParameterNamesSpec.EyeLook).Root);
