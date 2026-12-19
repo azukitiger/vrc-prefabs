@@ -30,7 +30,7 @@ namespace VAP.Editor {
             SubMenusSection section = null;
             VAPExpressions current = null;
             var box = VAPBox.Section("VAP.Expressions.Menu." + target.GetInstanceID(), "Menu", false, target);
-            box.Description = "Changes parameter defaults and removes menu items on a copy made at build time. The original assets are never changed.";
+            box.Description = "Changes defaults and removes items on a build copy of the menu.";
             var path = MenuPath();
             if (path != null) {
                 path.style.marginBottom = 2f;

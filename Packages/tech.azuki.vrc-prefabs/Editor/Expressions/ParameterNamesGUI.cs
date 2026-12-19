@@ -49,7 +49,7 @@ namespace VAP.Editor {
             Missing = descriptor => descriptor.GetComponentInChildren<VAPEyeLook>(true) == null,
             MissingText = "This avatar has no VRC Eye Look, so these won't do anything.",
             EnabledTooltip = "Uses the parameters picked here for VRC Eye Look.",
-            Description = "Picks the existing parameters to use for each VRC Eye Look parameter, so the avatar's animators keep their own names.",
+            Description = "Existing parameters to use for each Eye Look parameter.",
         };
     }
 

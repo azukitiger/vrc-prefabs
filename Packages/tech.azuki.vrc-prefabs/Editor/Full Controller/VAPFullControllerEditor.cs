@@ -42,6 +42,6 @@ namespace VAP.Editor {
 
         public override VisualElement CreateInspectorGUI() => VAPPrefabLock.AddEditButton(wrap.Build(this, Top(), Info,
             new ExpressionsSections(this, () => ControllerCopy.FullControllers(Wrapped).ToList()).Build(),
-            "The VRCFury Full Controller's own settings: its controllers, menus and parameters."), this);
+            "The VRCFury Full Controller's own settings."), this);
     }
 }

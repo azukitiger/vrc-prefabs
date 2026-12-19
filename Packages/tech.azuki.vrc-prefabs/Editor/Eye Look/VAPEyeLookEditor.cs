@@ -138,7 +138,7 @@ namespace VAP.Editor {
             cells = new ShapeCell[16];
             shapeBoxes = new[] {
                 ShapeBox("EyeLook", "Eye Look Blendshapes", 0, "Blendshapes that follow the eyes, like the eyelids."),
-                ShapeBox("EyeRotate", "Eye Rotate Blendshapes", 8, "Blendshapes that turn the eyes themselves, for eyes rotated by blendshapes instead of bones."),
+                ShapeBox("EyeRotate", "Eye Rotate Blendshapes", 8, "Blendshapes that rotate the eyes instead of bones."),
             };
             foreach (var box in shapeBoxes) {
                 root.Add(box.Root);
@@ -173,7 +173,7 @@ namespace VAP.Editor {
             BuildBlinking(root);
 
             blinkBox = new VAPBox("VAP.EyeLook.ForceBlink", "Blink Behavior") {
-                Description = "Shuts the eyelids from parameters, like contacts or physbones, while the user's own eye tracking is off.",
+                Description = "Closes the eyelids from parameters while eye tracking is off.",
                 Overrides = () => BlinkProperties(),
                 AfterRevert = Rehide,
             };
@@ -603,7 +603,7 @@ namespace VAP.Editor {
             previewButton.AddToClassList(PreviewClass);
             previewButton.SetEnabled(human && !EditorApplication.isPlayingOrWillChangePlaymode);
             var box = VAPBox.Flat("VAP.EyeLook.Rotations." + target.GetInstanceID(), "Eye Rotations");
-            box.Description = "How far the eyes turn, in degrees. Defaults come from the rig's Muscles & Settings.";
+            box.Description = "How far the eyes turn, in degrees.";
             box.AddRight(previewButton);
             middle.Add(box.Root);
             previewAngles = null;
