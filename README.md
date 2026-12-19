@@ -456,10 +456,12 @@ Some eye blendshapes look wrong combined with the `EyeLook*` blendshapes. At bui
 
 #### Blinking
 
+Each setting has a lock. Locked uses the recommended value, unlocked allows a custom one.
+
 | Setting | Description |
 |-|-|
-| Settings | **Recommended** uses the defaults and locks them. **Custom** makes them editable, starting from the defaults. Default **Recommended** |
-| Duration | Seconds a whole blink takes, picked at random in between, `0.05` to `1`: 25% closing, 15% held shut, 60% opening. Default `0.25` and `0.45` |
+| Duration | Seconds a whole blink takes, picked at random in between, `0.05` to `1`. Default `0.25` and `0.45` |
+| Phases | Share of the duration spent in **Close**, **Hold** and **Open**. Default `25%`, `15%` and `60%` |
 | Repeat Chance | Chance a blink repeats, rolled again after each repeat. Default `0.3` |
 | Max Repeats | Most times a blink can repeat in a row, `0` to `2`. Default `1` |
 | Repeat Interval | Seconds before a repeat, picked at random in between, `0` to `1`. Default `0.15` and `0.35` |
@@ -485,15 +487,15 @@ Old lists convert on their own: each eye gets a tree from the entries that use i
 
 Turns the pupil dilation on and limits how far the pupils can constrict or dilate, depending on the user's dilation setting. The dilation adds up the input, **Blink Dilation** and **Pupil Behavior**, kept between `0` and `1`. The setting moves where neutral lands while `0` and `1` stay in place, so at `0.75` a dilation of `0.75` becomes `0.875`.
 
-Fully constricted lands on **Min Constrict Value**, fully dilated on **Max Dilation Value**, and neutral lands on the setting itself, kept between the two. For example, with the setting at `1` and the default `0.25` to `1`, a dilation of `0` gives `0.25` and `0.5` gives `1`. No parameter is added for it.
+Fully constricted lands on **Min**, fully dilated on **Max**, and neutral lands on the setting itself, kept between the two. For example, with the setting at `1` and the default `0.25` to `1`, a dilation of `0` gives `0.25` and `0.5` gives `1`. No parameter is added for it.
 
 | Row | Description |
 |-|-|
-| Enabled | Turns pupil dilation on. Off on newly added components. While off, the table, **Blink Dilation** and **Pupil Behavior** are greyed out and nothing is added for the pupils |
-| Set Constricted | The values when the setting is at `0`. Defaults to `0` and `0.75` |
-| Set Neutral | The values when the setting is at the **Neutral Value**. Defaults to `0` and `1`, which changes nothing |
-| Set Dilated | The values when the setting is at `1`. Defaults to `0.25` and `1` |
-| Neutral Value | The neutral point everywhere: the setting where **Set Neutral** applies and its default, the **Entry** value that changes nothing, and the output at rest. Defaults to `0.5` |
+| Enabled | Turns pupil dilation on. Off on newly added components. While off, the ranges, **Blink Dilation** and **Pupil Behavior** are greyed out and nothing is added for the pupils |
+| Constricted Range | The values when the setting is at `0`. Defaults to `0` and `0.75` |
+| Neutral Range | The values when the setting is at the **Neutral Value**. Defaults to `0` and `1`, which changes nothing |
+| Dilated Range | The values when the setting is at `1`. Defaults to `0.25` and `1` |
+| Neutral Value | The neutral point everywhere: the setting where **Neutral Range** applies and its default, the **Entry** value that changes nothing, and the output at rest. Defaults to `0.5` |
 
 Settings in between blend between the rows.
 

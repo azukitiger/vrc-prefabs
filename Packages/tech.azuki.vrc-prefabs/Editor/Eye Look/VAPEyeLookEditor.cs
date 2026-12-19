@@ -189,86 +189,104 @@ namespace VAP.Editor {
         readonly List<Action> blinkingRefreshers = new List<Action>();
 
         static readonly string[] BlinkPaths = {
-            nameof(VAPEyeLook.blinkDurationMin), nameof(VAPEyeLook.blinkDurationMax), nameof(VAPEyeLook.blinkRepeatChance),
+            nameof(VAPEyeLook.blinkDurationMin), nameof(VAPEyeLook.blinkDurationMax), nameof(VAPEyeLook.blinkPhaseUpEnd), nameof(VAPEyeLook.blinkPhaseStayEnd), nameof(VAPEyeLook.blinkRepeatChance),
             nameof(VAPEyeLook.blinkMaxRepeats), nameof(VAPEyeLook.blinkRepeatIntervalMin), nameof(VAPEyeLook.blinkRepeatIntervalMax),
         };
 
-        bool BlinkCustom => Prop(nameof(VAPEyeLook.blinkSettings)).enumValueIndex == (int)VAPEyeLook.BlinkSettings.Custom;
-
-        float BlinkValue(string path) {
-            if (BlinkCustom) {
-                var property = Prop(path);
-                return property.propertyType == SerializedPropertyType.Integer ? property.intValue : property.floatValue;
-            }
-            return RecommendedValue(path);
+        bool Unlocked(string path) {
+            var property = Prop(path);
+            return property.propertyType == SerializedPropertyType.Integer ? property.intValue >= 0 : !float.IsNaN(property.floatValue);
         }
 
-        static float RecommendedValue(string path) => System.Convert.ToSingle(typeof(VAPConfiguration.EyeLook).GetField(path).GetValue(VAPConfiguration.Current.eyeLook));
+        float ResolvedValue(string path) {
+            if (!Unlocked(path)) {
+                return RecommendedValue(path);
+            }
+            var property = Prop(path);
+            return property.propertyType == SerializedPropertyType.Integer ? property.intValue : property.floatValue;
+        }
+
+        static float RecommendedValue(string path) {
+            return System.Convert.ToSingle(typeof(VAPConfiguration.EyeLook).GetField(path).GetValue(VAPConfiguration.Current.eyeLook));
+        }
 
         void BuildBlinking(VisualElement root) {
             var box = VAPBox.Flat("VAP.EyeLook.Blinking", "Blinking");
-            box.Description = "Seconds a whole blink takes, picked at random within the duration: 25% closing, 15% held shut, 60% opening. By chance, blinks again after a random delay within the repeat interval, up to a set number of times.";
-            box.Overrides = () => BlinkPaths.Prepend(nameof(VAPEyeLook.blinkSettings)).Select(Prop).ToArray();
+            box.Description = "Seconds a whole blink takes, picked at random within the duration, split into closing, held shut and opening by the phases. By chance, blinks again after a random delay within the repeat interval, up to a set number of times.";
+            box.Overrides = () => BlinkPaths.Select(Prop).ToArray();
             box.AfterRevert = Rehide;
             blinkingRefreshers.Clear();
-            var settings = Aligned(new PopupField<string>("Settings", new List<string> { "Recommended", "Custom" }, 0));
-            settings.RegisterValueChangedCallback(change => {
-                bool custom = change.newValue == "Custom";
-                if (custom != BlinkCustom) {
-                    foreach (string path in BlinkPaths) {
-                        float value = RecommendedValue(path);
-                        VAPEditorGUI.Store(serializedObject, path, property => {
-                            if (property.propertyType == SerializedPropertyType.Integer) {
-                                property.intValue = Mathf.RoundToInt(value);
-                            } else {
-                                property.floatValue = value;
-                            }
-                        });
-                    }
-                }
-                VAPEditorGUI.Store(serializedObject, nameof(VAPEyeLook.blinkSettings), property => property.enumValueIndex = custom ? (int)VAPEyeLook.BlinkSettings.Custom : (int)VAPEyeLook.BlinkSettings.Recommended);
-                RefreshBlinking();
-            });
-            VAPUI.ContextMenu(settings, menu => VAPUI.ApplyRevertItems(menu, new[] { Prop(nameof(VAPEyeLook.blinkSettings)) }, Rehide));
-            box.Body.Add(settings);
-            var fields = new VisualElement();
-            fields.Add(Range("Duration", nameof(VAPEyeLook.blinkDurationMin), nameof(VAPEyeLook.blinkDurationMax), 0.05f, 1f));
+            box.Body.Add(Range("Duration", nameof(VAPEyeLook.blinkDurationMin), nameof(VAPEyeLook.blinkDurationMax), 0.05f, 1f));
+            box.Body.Add(Range("Phases", nameof(VAPEyeLook.blinkPhaseUpEnd), nameof(VAPEyeLook.blinkPhaseStayEnd), 0f, 1f));
             var chance = Aligned(new Slider("Repeat Chance", 0f, 1f) { showInputField = true });
             chance.RegisterValueChangedCallback(change => VAPEditorGUI.Store(serializedObject, nameof(VAPEyeLook.blinkRepeatChance), property => property.floatValue = Mathf.Clamp01(change.newValue)));
-            fields.Add(chance);
+            blinkingRefreshers.Add(() => chance.SetValueWithoutNotify(ResolvedValue(nameof(VAPEyeLook.blinkRepeatChance))));
+            box.Body.Add(Lockable(chance, chance.labelElement, nameof(VAPEyeLook.blinkRepeatChance)));
             var repeats = Aligned(new SliderInt("Max Repeats", 0, 2) { showInputField = true });
             repeats.RegisterValueChangedCallback(change => VAPEditorGUI.Store(serializedObject, nameof(VAPEyeLook.blinkMaxRepeats), property => property.intValue = Mathf.Clamp(change.newValue, 0, 2)));
-            fields.Add(repeats);
-            fields.Add(Range("Repeat Interval", nameof(VAPEyeLook.blinkRepeatIntervalMin), nameof(VAPEyeLook.blinkRepeatIntervalMax), 0f, 1f));
-            box.Body.Add(fields);
-            blinkingRefreshers.Add(() => {
-                VAPUI.Set(settings, BlinkCustom ? "Custom" : "Recommended");
-                VAPUI.SetOverride(settings, Prop(nameof(VAPEyeLook.blinkSettings)).prefabOverride);
-                chance.SetValueWithoutNotify(BlinkValue(nameof(VAPEyeLook.blinkRepeatChance)));
-                repeats.SetValueWithoutNotify(Mathf.RoundToInt(BlinkValue(nameof(VAPEyeLook.blinkMaxRepeats))));
-                fields.SetEnabled(BlinkCustom);
-            });
+            blinkingRefreshers.Add(() => repeats.SetValueWithoutNotify(Mathf.RoundToInt(ResolvedValue(nameof(VAPEyeLook.blinkMaxRepeats)))));
+            box.Body.Add(Lockable(repeats, repeats.labelElement, nameof(VAPEyeLook.blinkMaxRepeats)));
+            box.Body.Add(Range("Repeat Interval", nameof(VAPEyeLook.blinkRepeatIntervalMin), nameof(VAPEyeLook.blinkRepeatIntervalMax), 0f, 1f));
             root.Add(box.Root);
             RefreshBlinking();
+        }
+
+        VisualElement Lockable(VisualElement row, Label label, params string[] paths) {
+            var button = VAPUI.LabelLockButton(label, () => {
+                bool unlock = !Unlocked(paths[0]);
+                serializedObject.Update();
+                foreach (string path in paths) {
+                    float value = RecommendedValue(path);
+                    var property = serializedObject.FindProperty(path);
+                    if (property.propertyType == SerializedPropertyType.Integer) {
+                        property.intValue = unlock ? Mathf.RoundToInt(value) : -1;
+                    } else {
+                        property.floatValue = unlock ? value : float.NaN;
+                    }
+                }
+                serializedObject.ApplyModifiedProperties();
+                Refresh();
+            });
+            blinkingRefreshers.Add(() => {
+                bool unlocked = Unlocked(paths[0]);
+                bool locked = Locked;
+                VAPUI.SetLock(button, !unlocked, unlocked ? "Use Custom" : "Use Recommended");
+                button.SetEnabled(!locked);
+                foreach (var element in row.Query<VisualElement>().ToList()) {
+                    bool inField = element.parent == label.parent;
+                    bool beside = element.parent == row && !element.Contains(label);
+                    if ((inField || beside) && element != button && element != label) {
+                        element.SetEnabled(unlocked && !locked);
+                    }
+                }
+            });
+            return row;
         }
 
         VisualElement Range(string label, string shortestPath, string longestPath, float lowest, float highest) {
             var slider = Aligned(new MinMaxSlider(label, lowest, highest, lowest, highest));
             VAPUI.Grow(slider);
-            var values = new Label { style = { width = 80f, unityTextAlign = TextAnchor.MiddleRight } };
+            bool phases = label == "Phases";
+            var values = new Label { style = { width = phases ? 180f : 80f, unityTextAlign = TextAnchor.MiddleRight } };
             float Round(float value) => Mathf.Round(Mathf.Clamp(value, lowest, highest) * 100f) / 100f;
             slider.RegisterValueChangedCallback(change => {
-                VAPEditorGUI.Store(serializedObject, shortestPath, property => property.floatValue = Round(change.newValue.x));
-                VAPEditorGUI.Store(serializedObject, longestPath, property => property.floatValue = Round(change.newValue.y));
+                serializedObject.Update();
+                serializedObject.FindProperty(shortestPath).floatValue = Round(change.newValue.x);
+                serializedObject.FindProperty(longestPath).floatValue = Round(change.newValue.y);
+                serializedObject.ApplyModifiedProperties();
                 RefreshBlinking();
             });
             blinkingRefreshers.Add(() => {
-                float shortest = BlinkValue(shortestPath);
-                float longest = BlinkValue(longestPath);
+                float shortest = ResolvedValue(shortestPath);
+                float longest = ResolvedValue(longestPath);
                 slider.SetValueWithoutNotify(new Vector2(shortest, longest));
-                values.text = shortest.ToString("0.00") + " - " + longest.ToString("0.00") + " s";
+                if (phases) {
+                    values.text = VAPUI.PhasesText(shortest, longest, "Close", "Open");
+                } else {
+                    values.text = shortest.ToString("0.00") + " - " + longest.ToString("0.00") + " s";
+                }
             });
-            return VAPUI.Row(slider, values);
+            return Lockable(VAPUI.Row(slider, values), slider.labelElement, shortestPath, longestPath);
         }
 
         void RefreshBlinking() {

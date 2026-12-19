@@ -156,8 +156,10 @@ namespace VAP.Editor {
             VAPUI.Grow(slider);
             var values = new Label { style = { width = 180f, unityTextAlign = TextAnchor.MiddleRight } };
             slider.RegisterValueChangedCallback(change => {
-                VAPEditorGUI.Store(serializedObject, nameof(VAPRandomTrigger.phaseUpEnd), property => property.floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.x) * 100f) / 100f);
-                VAPEditorGUI.Store(serializedObject, nameof(VAPRandomTrigger.phaseStayEnd), property => property.floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.y) * 100f) / 100f);
+                serializedObject.Update();
+                serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseUpEnd)).floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.x) * 100f) / 100f;
+                serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseStayEnd)).floatValue = Mathf.Round(Mathf.Clamp01(change.newValue.y) * 100f) / 100f;
+                serializedObject.ApplyModifiedProperties();
                 Refresh();
             });
             var row = VAPUI.Row(slider, values);
@@ -167,14 +169,12 @@ namespace VAP.Editor {
                 float up = Mathf.Clamp01(Mathf.Min(upEnd.floatValue, stayEnd.floatValue));
                 float stay = Mathf.Clamp01(Mathf.Max(upEnd.floatValue, stayEnd.floatValue));
                 slider.SetValueWithoutNotify(new Vector2(up, stay));
-                values.text = "Rise " + Percent(up) + " / Hold " + Percent(stay - up) + " / Fall " + Percent(1f - stay);
+                values.text = VAPUI.PhasesText(up, stay);
                 VAPUI.MarkOverride(slider, upEnd.prefabOverride || stayEnd.prefabOverride);
             });
             VAPUI.ContextMenu(slider, menu => VAPUI.ApplyRevertItems(menu, new[] { serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseUpEnd)), serializedObject.FindProperty(nameof(VAPRandomTrigger.phaseStayEnd)) }, Refresh));
             return row;
         }
-
-        static string Percent(float value) => Mathf.RoundToInt(value * 100f) + "%";
 
         static PropertyField Field(string path, string label) => new PropertyField { bindingPath = path, label = label };
 

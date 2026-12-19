@@ -859,7 +859,7 @@ namespace VAP.Editor {
                 bool randomDuration = RandomBlinkDuration;
                 float total = randomDuration ? 1f : ShortestBlinkDuration;
                 var curve = Made(new AnimationClip { name = "Blink Curve" });
-                AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkCurve), RandomTriggerBuild.PhaseCurve(false, total, 0.25f, 0.4f));
+                AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), BlinkCurve), RandomTriggerBuild.PhaseCurve(false, total, Blinking.blinkPhaseUpEnd, Blinking.blinkPhaseStayEnd));
 
                 var idle = State(machine, "Idle", Control(), new Vector3(300f, 0f));
                 var delay = Made(new AnimationClip { name = "Blink Delay" });
