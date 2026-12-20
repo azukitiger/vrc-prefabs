@@ -1,3 +1,6 @@
+# Version 3.9.4
+- UI improvements.
+
 # Version 3.9.3
 - Better component layouts.
 
