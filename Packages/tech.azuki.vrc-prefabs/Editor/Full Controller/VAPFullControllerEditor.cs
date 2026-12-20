@@ -44,11 +44,10 @@ namespace VAP.Editor {
             var top = Top();
             var sections = new ExpressionsSections(this, () => ControllerCopy.FullControllers(Wrapped).ToList());
             var extra = sections.Build();
-            var root = wrap.Build(this, top, Info, extra, "The VRCFury Full Controller's own settings.");
+            var root = wrap.Build(this, top, Info, extra);
             if (top.parent == root) {
                 var section = root.ElementAt(root.IndexOf(top) + 1);
-                var audio = sections.Audio;
-                Group(root, root.IndexOf(top), "The controller and the parameters it adds.", new[] { section, extra }, new[] { top, audio });
+                Group(root, root.IndexOf(top), new[] { section, extra }, new[] { top }, sections.Audio);
             }
             return VAPPrefabLock.AddEditButton(root, this);
         }

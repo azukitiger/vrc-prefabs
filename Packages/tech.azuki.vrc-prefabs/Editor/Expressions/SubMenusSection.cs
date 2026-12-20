@@ -102,11 +102,6 @@ namespace VAP.Editor {
             return section;
         }
 
-        internal List<string> SingleSteps() {
-            var entries = Entries();
-            return entries.Count == 1 ? entries[0].steps : null;
-        }
-
         internal void Refresh() {
             var entries = Entries();
             string next = string.Join(";", entries.Select(entry => entry.menu.GetInstanceID() + ":" + string.Join("/", entry.steps) + ":" + entry.Removed + ":" + (entry.parent != null)));
@@ -133,6 +128,7 @@ namespace VAP.Editor {
                 var entry = currentEntry;
                 var menu = currentEntry.menu;
                 var box = VAPUI.Box();
+                VAPFoldout.SetBorderColor(box);
                 box.style.marginBottom = 2f;
                 string openKey = "VAP.SubMenu." + menu.GetInstanceID();
                 var foldout = new Foldout { value = SessionState.GetBool(openKey, false), tooltip = menu.name };
@@ -140,7 +136,7 @@ namespace VAP.Editor {
                 toggle.style.height = HeaderHeight;
                 toggle.style.marginLeft = 2f;
                 toggle.style.marginTop = toggle.style.marginBottom = 0f;
-                var steps = VAPMenuUI.Steps(currentEntry.steps, false);
+                var steps = VAPMenuUI.Steps(currentEntry.steps);
                 steps.SetEnabled(!currentEntry.Removed);
                 VAPUI.Grow(steps);
                 steps.style.justifyContent = Justify.FlexStart;
@@ -171,7 +167,6 @@ namespace VAP.Editor {
                     bool changed = ExpressionsOverrides.MenuChanged(owner, menu);
                     bool parentRemoved = entry.parent != null && owner.IsRemoved(entry.parent, entry.control);
                     VAPMenuUI.SetEdge(box, changed, parentRemoved ? VAPMenuUI.RemovedBar : ExpressionsOverrides.Bar, false);
-                    steps.style.unityFontStyleAndWeight = changed ? FontStyle.Bold : StyleKeyword.Null;
                     if (foldout.value) {
                         section.Refresh();
                     }

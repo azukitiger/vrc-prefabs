@@ -29,13 +29,15 @@ namespace VAP.Editor {
         internal VisualElement Build(Func<bool> visible = null) {
             var root = new VisualElement();
             string key = "VAP.Expressions." + editor.target.GetInstanceID();
-            var frame = new VAPBox(key + ".FrameTime", "Frame Time", false) { Description = "Adds the Frame Time parameters." };
+            var frame = new VAPBox(key + ".FrameTime", "Frame Time", false);
             var enabled = frame.AddEnabled(() => Owner != null && Owner.frameTime, on => {
                 VAPEditorGUI.Store(Serialized, nameof(VAPExpressions.frameTime), property => property.boolValue = on);
             }, () => Locked, null, "Adds the Frame Time parameters to the avatar.");
             var factors = new FrameTimeFactorsGUI(Serialized, nameof(VAPExpressions.frameTimeFactors));
             frame.Body.Add(factors.Build());
-            var audio = new VAPBox(key + ".Audio", "Play Audio Clips", false) { Description = "Sets the clips of every Play Audio behaviour in these animators." };
+            var audioSection = VAPBox.Flat(key + ".AudioSection", "Customize Animator");
+            var audio = new VAPBox(key + ".Audio", "Play Audio Clips", false);
+            audioSection.Body.Add(audio.Root);
             audio.Body.Add(Clips.Build(() => {
                 var list = AudioControllers();
                 return list.Select(controller => (controller, list.Count > 1));
@@ -44,7 +46,7 @@ namespace VAP.Editor {
                 bool show = Owner != null && (visible == null || visible());
                 VAPUI.SetVisible(frame.Root, show);
                 var list = show ? AudioControllers() : new List<AnimatorController>();
-                VAPUI.SetVisible(audio.Root, list.Count > 0);
+                VAPUI.SetVisible(audioSection.Root, list.Count > 0);
                 if (!show) {
                     return;
                 }
@@ -58,8 +60,8 @@ namespace VAP.Editor {
             }
             Refresh();
             VAPUI.Every(root, 500, Refresh);
-            Audio = audio.Root;
-            root.Add(audio.Root);
+            Audio = audioSection.Root;
+            root.Add(Audio);
             root.Add(frame.Root);
             root.Add(new ParameterNamesGUI(editor, ParameterNamesSpec.EyeLook).Root);
             return root;

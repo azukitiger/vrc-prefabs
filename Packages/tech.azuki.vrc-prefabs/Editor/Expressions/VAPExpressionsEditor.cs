@@ -7,26 +7,29 @@ namespace VAP.Editor {
     public abstract class VAPExpressionsEditor : UnityEditor.Editor {
         const string MenuHint = "Right-click an item to remove, restore or revert it";
 
-        protected void Group(VisualElement parent, int start, string configurationText, VisualElement[] configured, VisualElement[] customized) {
+        string syncedBits;
+
+        protected void Group(VisualElement parent, int start, VisualElement[] configured, VisualElement[] menus, VisualElement audio) {
             var configuration = VAPBox.Flat("VAP.Expressions.Configuration", "Configuration");
-            configuration.Description = configurationText;
             foreach (var element in configured) {
                 configuration.Body.Add(element);
             }
-            var customize = VAPBox.Flat("VAP.Expressions.Customize", "Customize");
-            customize.Description = "Menu and audio changes for this avatar.";
-            foreach (var element in customized) {
-                customize.Body.Add(element);
+            var menu = VAPBox.Flat("VAP.Expressions.Menu", "Customize Menu");
+            foreach (var element in menus) {
+                menu.Body.Add(element);
             }
             bool? arranged = null;
             void Arrange() {
+                menu.SetHeader("Customize Menu", syncedBits, false);
                 bool locked = VAPPrefabLock.IsFromPrefab(target);
                 if (arranged == locked) {
                     return;
                 }
                 arranged = locked;
-                parent.Insert(start, locked ? customize.Root : configuration.Root);
-                parent.Insert(start + 1, locked ? configuration.Root : customize.Root);
+                var order = locked ? new[] { menu.Root, audio, configuration.Root } : new[] { configuration.Root, menu.Root, audio };
+                for (int index = 0; index < order.Length; index++) {
+                    parent.Insert(start + index, order[index]);
+                }
             }
             Arrange();
             VAPUI.Every(parent, 500, Arrange);
@@ -54,24 +57,20 @@ namespace VAP.Editor {
             var root = new VisualElement();
             SubMenusSection section = null;
             VAPExpressions current = null;
-            var box = VAPBox.Section("VAP.Expressions.Menu." + target.GetInstanceID(), "Menu", false);
-            box.Description = "Changes defaults and removes items on a build copy of the menu.";
+            var menu = new VisualElement();
             var path = MenuPath();
             if (path != null) {
                 path.style.marginBottom = 2f;
-                path.style.marginLeft = path.style.marginRight = 3f;
-                box.Body.Add(path);
+                menu.Add(path);
             }
             var body = new VisualElement();
-            box.Body.Add(body);
-            box.Body.Add(VAPMenuUI.Hint(MenuHint));
-            var bitsOnly = new Label { style = { fontSize = 10f } };
-            root.Add(box.Root);
-            root.Add(bitsOnly);
-            string headerKey = null;
+            menu.Add(body);
+            menu.Add(VAPMenuUI.Hint(MenuHint));
+            root.Add(menu);
             void Refresh() {
                 var expressions = component();
                 if (expressions == null) {
+                    syncedBits = null;
                     root.style.display = DisplayStyle.None;
                     return;
                 }
@@ -81,23 +80,13 @@ namespace VAP.Editor {
                     section = new SubMenusSection(expressions);
                     body.Clear();
                     body.Add(section.Root);
-                    headerKey = null;
                 }
-                string bits = expressions.ParameterAssets().Count > 0 ? SyncedBits(expressions, expressions.UnsyncedParameters()) : null;
+                syncedBits = expressions.ParameterAssets().Count > 0 ? SyncedBits(expressions, expressions.UnsyncedParameters()) : null;
                 bool hasMenu = expressions.RootMenus().Count > 0;
-                VAPUI.SetVisible(box.Root, hasMenu);
-                VAPUI.SetVisible(bitsOnly, !hasMenu && bits != null);
-                bitsOnly.text = bits ?? "";
-                if (!hasMenu) {
-                    return;
+                VAPUI.SetVisible(menu, hasMenu);
+                if (hasMenu) {
+                    section.Refresh();
                 }
-                var steps = section.SingleSteps();
-                string next = (steps != null ? string.Join("/", steps) : "") + "|" + bits;
-                if (next != headerKey) {
-                    headerKey = next;
-                    box.SetHeader(steps != null ? string.Join(" / ", steps) : "Menu", bits, false);
-                }
-                section.Refresh();
             }
             Refresh();
             VAPUI.Every(root, 250, Refresh);

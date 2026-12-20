@@ -151,6 +151,6 @@ namespace VAP.Editor {
 
         internal static bool IsWrappable(Component component) => VRCFuryWrap.HasFeature(component, FeatureType);
 
-        public override VisualElement CreateInspectorGUI() => wrap.Build(this, Wrapped != null && Owner != null ? Top() : new VisualElement(), WrappedInfo, null, "The VRCFury Toggle's own settings.");
+        public override VisualElement CreateInspectorGUI() => wrap.Build(this, Wrapped != null && Owner != null ? Top() : new VisualElement(), WrappedInfo);
     }
 }

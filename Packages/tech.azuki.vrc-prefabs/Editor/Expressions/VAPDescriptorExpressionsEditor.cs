@@ -23,7 +23,7 @@ namespace VAP.Editor {
             var menu = Contents(() => Usable && (Owner.RootMenus().Count > 0 || Owner.ParameterAssets().Count > 0) ? Owner : null);
             var sections = new ExpressionsSections(this, Controllers);
             var extra = sections.Build(() => Owner != null && Owner.Other() == null);
-            Group(content, 0, "Parameters added to the avatar.", new[] { extra }, new[] { empty, menu, sections.Audio });
+            Group(content, 0, new[] { extra }, new[] { empty, menu }, sections.Audio);
             void Refresh() {
                 bool none = Usable && Owner.RootMenus().Count == 0 && Owner.ParameterAssets().Count == 0;
                 VAPUI.SetVisible(empty, none);

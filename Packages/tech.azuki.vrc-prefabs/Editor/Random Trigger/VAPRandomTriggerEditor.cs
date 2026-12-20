@@ -30,8 +30,8 @@ namespace VAP.Editor {
             }, Refresh);
             linkRefreshers.Clear();
             repeatFields.Clear();
-            foreach (var (title, description, paths) in Sections) {
-                var section = VAPUI.Section(content, title, description, true);
+            foreach (var (title, paths) in Sections) {
+                var section = VAPUI.DividedSection(content, title);
                 foreach (string path in paths) {
                     var pair = Pairs.FirstOrDefault(item => item.shortest == path || item.longest == path);
                     VisualElement field = null;
@@ -55,7 +55,7 @@ namespace VAP.Editor {
                     }
                 }
             }
-            VAPUI.Section(content, "Outputs", "Each trigger picks one parameter at random and sets it to its value. It is 0 otherwise.", true).Add(outputs.Root);
+            VAPUI.DividedSection(content, "Outputs").Add(outputs.Root);
             messages = new VisualElement();
             root.Add(messages);
             Refresh();
@@ -64,10 +64,10 @@ namespace VAP.Editor {
             return VAPPrefabLock.AddEditButton(root, this);
         }
 
-        static readonly (string title, string description, string[] paths)[] Sections = {
-            ("Timing", "Waits a random time between the shortest and longest interval, then sets the parameter for a random time between the shortest and longest duration. Phase Transition and Phases set how it rises, stays and falls.", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration), nameof(VAPRandomTrigger.durationMax), nameof(VAPRandomTrigger.phaseTransition), nameof(VAPRandomTrigger.phaseUpEnd) }),
-            ("Repeat", "By chance, triggers the same parameter again after a random delay between the shortest and longest interval, up to a set number of times.", new[] { nameof(VAPRandomTrigger.maxRepeats), nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.repeatIntervalMin), nameof(VAPRandomTrigger.repeatIntervalMax) }),
-            ("Control", "An optional Bool that turns triggering on and off, and whether other players see the same triggers.", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.remoteSyncedTriggers) }),
+        static readonly (string title, string[] paths)[] Sections = {
+            ("Timing", new[] { nameof(VAPRandomTrigger.intervalMin), nameof(VAPRandomTrigger.intervalMax), nameof(VAPRandomTrigger.duration), nameof(VAPRandomTrigger.durationMax), nameof(VAPRandomTrigger.phaseTransition), nameof(VAPRandomTrigger.phaseUpEnd) }),
+            ("Repeat", new[] { nameof(VAPRandomTrigger.maxRepeats), nameof(VAPRandomTrigger.repeatChance), nameof(VAPRandomTrigger.repeatIntervalMin), nameof(VAPRandomTrigger.repeatIntervalMax) }),
+            ("Control", new[] { nameof(VAPRandomTrigger.activeParameter), nameof(VAPRandomTrigger.remoteSyncedTriggers) }),
         };
 
         static readonly Dictionary<string, string> Labels = new Dictionary<string, string> {

@@ -29,7 +29,7 @@ namespace VAP.Editor {
             return box;
         }
 
-        internal static VisualElement Steps(List<string> steps, bool bold) {
+        internal static VisualElement Steps(List<string> steps) {
             var row = VAPUI.Row();
             row.style.overflow = Overflow.Hidden;
             row.style.paddingLeft = VAPUI.Indent;
@@ -37,17 +37,14 @@ namespace VAP.Editor {
                 if (index > 0) {
                     row.Add(new Label("/") { style = { color = SlashColor, width = 10f, unityTextAlign = TextAnchor.MiddleCenter, marginLeft = 4f, marginRight = 4f, paddingLeft = 0f, paddingRight = 0f } });
                 }
-                var label = new Label(steps[index]) { style = { paddingLeft = 0f, paddingRight = 0f, flexShrink = 0f } };
-                if (bold) {
-                    label.style.unityFontStyleAndWeight = FontStyle.Bold;
-                }
+                var label = new Label(steps[index]) { style = { paddingLeft = 0f, paddingRight = 0f, flexShrink = 0f, unityFontStyleAndWeight = FontStyle.Bold } };
                 row.Add(label);
             }
             return row;
         }
 
         internal static VisualElement Header(List<string> steps, string title, string bits) {
-            var left = steps != null ? Steps(steps, true) : VAPUI.Text(title, true);
+            var left = steps != null ? Steps(steps) : VAPUI.Text(title, true);
             VAPUI.Grow(left);
             var row = VAPUI.Row(left);
             row.style.height = VAPUI.Line;

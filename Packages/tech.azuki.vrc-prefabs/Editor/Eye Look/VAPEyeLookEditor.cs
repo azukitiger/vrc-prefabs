@@ -137,14 +137,13 @@ namespace VAP.Editor {
             root.Add(middle);
             cells = new ShapeCell[16];
             shapeBoxes = new[] {
-                ShapeBox("EyeLook", "Eye Look Blendshapes", 0, "Blendshapes that follow the eyes, like the eyelids."),
-                ShapeBox("EyeRotate", "Eye Rotate Blendshapes", 8, "Blendshapes that rotate the eyes instead of bones."),
+                ShapeBox("EyeLook", "Eye Look Blendshapes", 0),
+                ShapeBox("EyeRotate", "Eye Rotate Blendshapes", 8),
             };
             foreach (var box in shapeBoxes) {
                 root.Add(box.Root);
             }
             fadeBox = new VAPBox("VAP.EyeLook.Fade", "Eye Look Fade") {
-                Description = "Fades out eye look while any of these blendshapes are above 0.",
                 Overrides = () => Previewing ? new SerializedProperty[0] : new[] { Prop(FadesName) },
                 AfterRevert = Rehide,
             };
@@ -173,7 +172,6 @@ namespace VAP.Editor {
             BuildBlinking(root);
 
             blinkBox = new VAPBox("VAP.EyeLook.ForceBlink", "Blink Behavior") {
-                Description = "Closes the eyelids from parameters while eye tracking is off.",
                 Overrides = () => BlinkProperties(),
                 AfterRevert = Rehide,
             };
@@ -212,7 +210,6 @@ namespace VAP.Editor {
 
         void BuildBlinking(VisualElement root) {
             var box = VAPBox.Flat("VAP.EyeLook.Blinking", "Blinking");
-            box.Description = "How long each blink takes, and how often it repeats.";
             box.Overrides = () => BlinkPaths.Select(Prop).ToArray();
             box.AfterRevert = Rehide;
             blinkingRefreshers.Clear();
@@ -478,9 +475,8 @@ namespace VAP.Editor {
             Refresh();
         }
 
-        VAPBox ShapeBox(string key, string title, int start, string description) {
+        VAPBox ShapeBox(string key, string title, int start) {
             var box = new VAPBox("VAP.EyeLook." + key, title) {
-                Description = description,
                 Overrides = () => {
                     serializedObject.Update();
                     return EyeLookBuild.ShapeFields.Skip(start).Take(8).Select(serializedObject.FindProperty).ToArray();
@@ -603,7 +599,6 @@ namespace VAP.Editor {
             previewButton.AddToClassList(PreviewClass);
             previewButton.SetEnabled(human && !EditorApplication.isPlayingOrWillChangePlaymode);
             var box = VAPBox.Flat("VAP.EyeLook.Rotations." + target.GetInstanceID(), "Eye Rotations");
-            box.Description = "How far the eyes turn, in degrees.";
             box.AddRight(previewButton);
             middle.Add(box.Root);
             previewAngles = null;

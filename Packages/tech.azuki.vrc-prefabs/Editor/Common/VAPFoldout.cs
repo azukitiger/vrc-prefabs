@@ -10,15 +10,20 @@ namespace VAP.Editor {
             var style = root.style;
             style.marginTop = 6f;
             style.backgroundColor = Background(enabled);
-            var border = new Color(0f, 0f, 0f, 0.35f);
-            style.borderTopColor = style.borderBottomColor = border;
-            style.borderLeftColor = style.borderRightColor = border;
+            SetBorderColor(root);
             style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 1f;
             style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 3f;
             body.style.paddingLeft = 4f;
             body.style.paddingRight = 4f;
             body.style.paddingBottom = 4f;
         }
+
+        internal static void SetBorderColor(VisualElement element) {
+            var style = element.style;
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = Border;
+        }
+
+        internal static Color Border => VAPUI.Separator;
 
         internal static Color DisabledText => VAPUI.SkinColor(new Color(0.6f, 0.6f, 0.6f), new Color(1f, 1f, 1f, 0.45f));
 

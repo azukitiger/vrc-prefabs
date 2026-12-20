@@ -82,16 +82,9 @@ namespace VAP.Editor {
             return body;
         }
 
-        internal static VisualElement Section(VisualElement root, string text, string description, bool divider) {
+        internal static VisualElement DividedSection(VisualElement root, string text) {
             root.Add(new Label(text) { style = { unityFontStyleAndWeight = FontStyle.Bold, marginTop = root.childCount > 0 ? 12f : 0f } });
-            if (!string.IsNullOrEmpty(description)) {
-                var label = new Label(description) { style = { whiteSpace = WhiteSpace.Normal, fontSize = 11f, marginTop = 2f } };
-                label.style.color = SkinColor(new Color(0.7f, 0.7f, 0.7f), new Color(0.35f, 0.35f, 0.35f));
-                root.Add(label);
-            }
-            if (divider) {
-                root.Add(new VisualElement { style = { height = 1f, flexShrink = 0f, backgroundColor = Separator, marginTop = 2f, marginBottom = 4f } });
-            }
+            root.Add(new VisualElement { style = { height = 1f, flexShrink = 0f, backgroundColor = Separator, marginTop = 2f, marginBottom = 4f } });
             var body = new VisualElement();
             root.Add(body);
             return body;
@@ -653,19 +646,13 @@ namespace VAP.Editor {
         readonly bool persistent;
         readonly bool openByDefault;
         readonly bool collapsible;
-        bool flat;
         readonly Foldout foldout;
         readonly Label right;
         readonly VisualElement rightBox;
         VisualElement error;
-        Label description;
         Label disabledLabel;
-        VisualElement descriptionLine;
         bool allowed = true;
-        bool flushBody;
         Color? background;
-        const float BodyMargin = 6f;
-        const float BodyPadding = 4f;
 
         internal VisualElement Root { get; }
         internal VisualElement Body => foldout.contentContainer;
@@ -680,15 +667,8 @@ namespace VAP.Editor {
             return input;
         }
 
-        internal static VAPBox Section(string key, string text, bool persistent) {
-            var box = new VAPBox(key, text, persistent, true);
-            box.SetBackground(VAPMenuUI.BoxFill);
-            return box;
-        }
-
         internal static VAPBox Flat(string key, string text) {
             var box = new VAPBox(key, text, false, true, false);
-            box.flat = true;
             box.SetExpanded(true);
             box.SetBackground(Color.clear);
             var style = box.Root.style;
@@ -716,10 +696,10 @@ namespace VAP.Editor {
             var title = toggle.Q<Label>(className: Toggle.textUssClassName);
             if (title != null) {
                 title.style.marginLeft = 0f;
-                title.style.unityFontStyleAndWeight = FontStyle.Bold;
             }
             box.rightBox.style.marginRight = 0f;
-            box.Body.style.marginLeft = 0f;
+            box.Body.style.marginTop = 2f;
+            box.Body.style.borderTopColor = VAPUI.Separator;
             box.Body.style.paddingLeft = 0f;
             box.Body.style.paddingRight = 0f;
             return box;
@@ -733,10 +713,11 @@ namespace VAP.Editor {
             Root = new VisualElement();
             foldout = new Foldout { text = text, value = collapsible && IsOpen() };
             VAPFoldout.StyleBox(Root, foldout.contentContainer, true);
-            foldout.contentContainer.style.marginLeft = BodyMargin;
-            foldout.contentContainer.style.paddingLeft = BodyPadding;
-            foldout.contentContainer.style.paddingRight = BodyPadding;
-            foldout.contentContainer.style.paddingBottom = 4f;
+            Body.style.marginLeft = 0f;
+            Body.style.paddingLeft = 10f;
+            Body.style.paddingTop = 4f;
+            Body.style.borderTopWidth = 1f;
+            Body.style.borderTopColor = VAPFoldout.Border;
             var toggle = foldout.Q<Toggle>();
             toggle.style.height = 26f;
             toggle.style.marginLeft = 0f;
@@ -754,6 +735,7 @@ namespace VAP.Editor {
             var input = GrowInput(toggle);
             var title = toggle.Q<Label>(className: Toggle.textUssClassName);
             if (title != null) {
+                title.style.unityFontStyleAndWeight = FontStyle.Bold;
                 title.style.flexShrink = 0f;
                 title.style.flexGrow = 0f;
                 title.style.marginRight = 8f;
@@ -787,36 +769,7 @@ namespace VAP.Editor {
             Root.Add(foldout);
         }
 
-        internal string Description {
-            set {
-                if (description == null) {
-                    description = new Label { style = { whiteSpace = WhiteSpace.Normal, fontSize = 11f, marginTop = 2f, marginBottom = 2f, paddingLeft = 0f, marginLeft = 0f } };
-                    description.style.color = VAPUI.SkinColor(new Color(0.7f, 0.7f, 0.7f), new Color(0.35f, 0.35f, 0.35f));
-                    descriptionLine = new VisualElement { style = { height = 1f, flexShrink = 0f, backgroundColor = VAPUI.Separator, marginTop = 2f, marginBottom = 4f } };
-                    Body.Insert(0, description);
-                    Body.Insert(1, descriptionLine);
-                    IndentDescription();
-                }
-                description.text = value ?? "";
-                VAPUI.SetVisible(description, !string.IsNullOrEmpty(value));
-                VAPUI.SetVisible(descriptionLine, !string.IsNullOrEmpty(value));
-            }
-        }
-
-        internal void FlushBody() {
-            flushBody = true;
-            Body.style.marginLeft = 0f;
-            Body.style.paddingLeft = 0f;
-            IndentDescription();
-        }
-
-        void IndentDescription() {
-            if (!flushBody || description == null) {
-                return;
-            }
-            description.style.marginLeft = BodyMargin + BodyPadding;
-            descriptionLine.style.marginLeft = BodyMargin + BodyPadding;
-        }
+        internal void FlushBody() => Body.style.paddingLeft = 0f;
 
         internal void AddRight(VisualElement element) {
             element.RegisterCallback<PointerDownEvent>(pointerDown => pointerDown.StopPropagation());
@@ -911,10 +864,6 @@ namespace VAP.Editor {
         internal void SetHeader(string left, string rightText, bool changed) {
             if (foldout.text != left) {
                 foldout.text = left;
-            }
-            var title = foldout.Q<Toggle>().Q<Label>(className: Toggle.textUssClassName);
-            if (title != null) {
-                VAPUI.SetOverride(title, changed || flat);
             }
             right.text = rightText ?? "";
             VAPUI.SetBar(Root, changed);

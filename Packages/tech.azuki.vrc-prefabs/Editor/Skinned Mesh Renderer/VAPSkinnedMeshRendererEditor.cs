@@ -82,7 +82,7 @@ namespace VAP.Editor {
                 rendererPanel.Add(Setting(setting));
             }
 
-            boundsBox = Box("Bounds", false, "The mesh is hidden when this box is off screen.", "m_AABB");
+            boundsBox = Box("Bounds", false, "m_AABB");
             editBounds = VAPUI.IconButton(EditorGUIUtility.IconContent("EditCollider").image, "Edit the bounds in the Scene view.", ToggleBounds);
             editBounds.style.width = 28f;
             boundsBox.AddRight(editBounds);
@@ -90,7 +90,7 @@ namespace VAP.Editor {
             boundsBox.Body.Add(WideVectorField("m_AABB.m_Extent", ExtentLabel));
             rendererPanel.Add(boundsBox.Root);
 
-            lightingBox = Box("Lighting", false, "Shadow and probe settings.", "m_CastShadows", "m_ProbeAnchor");
+            lightingBox = Box("Lighting", false, "m_CastShadows", "m_ProbeAnchor");
             var rendererOverrides = lightingBox.Overrides;
             lightingBox.Overrides = () => {
                 var found = rendererOverrides();
@@ -110,16 +110,15 @@ namespace VAP.Editor {
             }
             rendererPanel.Add(lightingBox.Root);
 
-            materialsBox = Box("Materials", true, "The material of each part of the mesh.", "m_Materials");
+            materialsBox = Box("Materials", true, "m_Materials");
             rendererPanel.Add(materialsBox.Root);
 
-            shapesBox = Box("BlendShapes", true, "Every blendshape of the mesh and its weight.", "m_BlendShapeWeights");
+            shapesBox = Box("BlendShapes", true, "m_BlendShapeWeights");
             BuildShapes(shapesBox.Body);
             rendererPanel.Add(shapesBox.Root);
             root.Add(rendererPanel);
 
             normalsBox = new VAPBox("VAP.SkinnedMeshRenderer.BlendshapeNormals", NormalsLabel.text) {
-                Description = "Recalculates blendshape normals at build time, like Blender.",
                 Overrides = () => {
                     if (NormalsLocked) {
                         return new SerializedProperty[0];
@@ -163,8 +162,7 @@ namespace VAP.Editor {
             return field;
         }
 
-        VAPBox Box(string name, bool openByDefault, string description, params string[] paths) => new VAPBox("VAP.SkinnedMeshRenderer." + name, name, true, openByDefault) {
-            Description = description,
+        VAPBox Box(string name, bool openByDefault, params string[] paths) => new VAPBox("VAP.SkinnedMeshRenderer." + name, name, true, openByDefault) {
             Overrides = () => {
                 if (!Prepare()) {
                     return null;
@@ -621,6 +619,7 @@ namespace VAP.Editor {
                 }
                 if (headers[position]) {
                     var group = new Foldout { text = name, value = filtered || GroupOpen(mesh, position) };
+                    group.style.unityFontStyleAndWeight = FontStyle.Bold;
                     group.contentContainer.style.display = DisplayStyle.None;
                     group.Q<Toggle>().style.marginLeft = 0f;
                     int index = position;

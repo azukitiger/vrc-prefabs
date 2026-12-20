@@ -89,7 +89,7 @@ namespace VAP.Editor {
             int max = item.max;
             var behaviour = item.behaviour;
             var root = new VisualElement();
-            var path = new Label(item.path) { tooltip = "Clips for the VRC Animator Play Audio on " + item.path + "." };
+            var path = new Label(item.path) { tooltip = "Clips for the VRC Animator Play Audio on " + item.path + ".", style = { unityFontStyleAndWeight = FontStyle.Bold } };
             VAPUI.Grow(path);
             var side = new Label { tooltip = max == int.MaxValue ? "Clips set." : "Clips set, out of what the parameter driver allows.", style = { fontSize = 10f } };
             var header = VAPUI.Row(path, side);
@@ -177,7 +177,7 @@ namespace VAP.Editor {
                 var current = Clips(key);
                 int count = current != null ? current.arraySize : 0;
                 side.text = title + "  " + (max == int.MaxValue ? count.ToString() : count + "/" + max);
-                path.style.unityFontStyleAndWeight = ChangedFromSource(key, behaviour) ? FontStyle.Bold : StyleKeyword.Null;
+                VAPUI.SetBar(header, ChangedFromSource(key, behaviour));
                 list.Refresh(count < max);
             });
             return root;

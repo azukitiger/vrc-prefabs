@@ -60,8 +60,8 @@ namespace VAP.Editor {
             root.Add(content);
             input = new Pick(this, PhysBone ? PhysBoneLabel : ContactLabel, PhysBone ? nameof(VAPPhysBoneSmoothing.physBoneParameter) : nameof(VAPContactSmoothing.contactParameter),
                 PhysBone ? "No PhysBone parameters found" : "No contacts found");
-            VAPUI.Section(content, PhysBone ? "PhysBone" : "Contact", PhysBone ? "The PhysBone parameter to smooth, from a component on this object." : "The contact parameter to smooth, from a component on this object.", true).Add(input.Root);
-            var smoothingSection = VAPUI.Section(content, "Smoothing", "How fast the output follows the input. Higher follows faster.", true);
+            VAPUI.DividedSection(content, PhysBone ? "PhysBone" : "Contact").Add(input.Root);
+            var smoothingSection = VAPUI.DividedSection(content, "Smoothing");
             rise = new Factor(this, nameof(VAPSmoothing.smoothing), nameof(VAPSmoothing.customSpeed), nameof(VAPSmoothing.splitSmoothing));
             drop = new Factor(this, nameof(VAPSmoothing.decreaseSmoothing), nameof(VAPSmoothing.decreaseCustomSpeed), null);
             smoothingSection.Add(rise.Root);
@@ -69,7 +69,7 @@ namespace VAP.Editor {
             smoothingSection.Add(Field(nameof(VAPSmoothing.passes), PassesLabel));
             output = Text(nameof(VAPSmoothing.outputParameter), OutputLabel);
             outputPlaceholder = VAPUI.Placeholder(output, () => Single ? ContactSmoothingBuild.Output((VAPSmoothing)target, ContactSmoothingBuild.Input((VAPSmoothing)target)) : null);
-            VAPUI.Section(content, "Output", "The parameter that receives the smoothed value.", true).Add(output);
+            VAPUI.DividedSection(content, "Output").Add(output);
 
             timerBody = new VisualElement();
             timerParameter = Text(nameof(VAPSmoothing.timerParameter), TimerParameterLabel);
@@ -114,7 +114,6 @@ namespace VAP.Editor {
         VAPBox EnabledBox(string path, GUIContent label, VisualElement body, string[] paths, out System.Action refresh) {
             var box = new VAPBox("VAP.Smoothing." + path, label.text, false, false, false);
             box.Root.Q<UnityEngine.UIElements.Toggle>().tooltip = label.tooltip;
-            box.Description = "Counts how many seconds the input stays above a value.";
             box.Body.Add(body);
             refresh = box.AddEnabled(() => Prop(path).boolValue, on => {
                 VAPEditorGUI.Store(serializedObject, path, property => property.boolValue = on);

@@ -19,7 +19,6 @@ namespace VAP.Editor {
         internal Dictionary<string, string> Labels;
         internal Func<VRCAvatarDescriptor, bool> Missing;
         internal string MissingText;
-        internal string Description;
         internal string EnabledTooltip;
 
         static HashSet<OldPrefab> Kinds(VAPExpressions expressions) {
@@ -49,7 +48,6 @@ namespace VAP.Editor {
             Missing = descriptor => descriptor.GetComponentInChildren<VAPEyeLook>(true) == null,
             MissingText = "This avatar has no VRC Eye Look, so these won't do anything.",
             EnabledTooltip = "Uses the parameters picked here for VRC Eye Look.",
-            Description = "Existing parameters to use for each Eye Look parameter.",
         };
     }
 
@@ -114,7 +112,6 @@ namespace VAP.Editor {
             this.editor = editor;
             this.specification = specification;
             box = new VAPBox("VAP.Expressions." + editor.target.GetInstanceID() + "." + specification.Id, specification.Title, false);
-            box.Description = specification.Description;
             box.Overrides = () => {
                 Serialized.Update();
                 return new[] { Serialized.FindProperty(specification.EnabledField), Serialized.FindProperty(specification.ArrayField) };
