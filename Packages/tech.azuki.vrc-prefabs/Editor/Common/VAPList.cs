@@ -48,6 +48,35 @@ namespace VAP.Editor {
             Root.Insert(0, header);
         }
 
+        internal static ListView View(System.Collections.IList items, Func<VisualElement> make, Action<VisualElement, int> bind) => new ListView(items) {
+            makeItem = () => {
+                var root = make();
+                root.style.paddingLeft = root.style.paddingRight = RowPadding;
+                root.Query(className: BaseField<string>.ussClassName).ForEach(field => field.style.marginTop = field.style.marginBottom = 0f);
+                return root;
+            },
+            bindItem = (element, index) => {
+                for (var parent = element.parent; parent != null && !(parent is ListView); parent = parent.parent) {
+                    parent.style.paddingLeft = parent.style.paddingRight = 0f;
+                    parent.style.marginLeft = 0f;
+                }
+                bind(element, index);
+            },
+            reorderable = true,
+            reorderMode = ListViewReorderMode.Animated,
+            selectionType = SelectionType.None,
+            showBorder = true,
+            virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight,
+        };
+
+        internal static Button AddButton(Action click) => VAPUI.MiniButton("+", click, 28f);
+
+        internal static VisualElement FooterRow(Button add) {
+            var footer = VAPUI.Row(VAPUI.Grow(new VisualElement()), add);
+            footer.style.minHeight = VAPUI.Line;
+            return footer;
+        }
+
         internal VAPList(SerializedObject serializedObject, string array, Func<VAPListRow> make, Action<VAPListRow, SerializedProperty, bool> bind,
             Action<SerializedProperty> fill, Action changed, bool canAdd = true) {
             this.serializedObject = serializedObject;
@@ -56,15 +85,7 @@ namespace VAP.Editor {
             this.bind = bind;
             this.changed = changed;
             this.fill = fill;
-            view = new ListView(items) {
-                makeItem = MakeItem,
-                bindItem = BindItem,
-                reorderable = true,
-                reorderMode = ListViewReorderMode.Animated,
-                selectionType = SelectionType.None,
-                showBorder = true,
-                virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight,
-            };
+            view = View(items, MakeItem, BindItem);
             view.selectedIndicesChanged += _ => Stripes();
             view.itemIndexChanged += (from, to) => {
                 if (from < Pinned || to < Pinned) {
@@ -86,7 +107,7 @@ namespace VAP.Editor {
                 pointerDown.StopImmediatePropagation();
             }, TrickleDown.TrickleDown);
             Root.Add(view);
-            add = VAPUI.MiniButton("+", () => {
+            add = AddButton(() => {
                 if (Picker != null) {
                     Picker(add);
                     return;
@@ -96,9 +117,8 @@ namespace VAP.Editor {
                 fill?.Invoke(list.GetArrayElementAtIndex(list.arraySize - 1));
                 serializedObject.ApplyModifiedProperties();
                 changed?.Invoke();
-            }, 28f);
-            footer = VAPUI.Row(VAPUI.Grow(new VisualElement()), add);
-            footer.style.minHeight = VAPUI.Line;
+            });
+            footer = FooterRow(add);
             this.canAdd = canAdd;
             Root.Add(footer);
             UpdateFooter();
@@ -143,8 +163,6 @@ namespace VAP.Editor {
         VisualElement MakeItem() {
             var row = make();
             row.Root.userData = row;
-            row.Root.style.paddingLeft = row.Root.style.paddingRight = RowPadding;
-            row.Root.Query(className: BaseField<string>.ussClassName).ForEach(field => field.style.marginTop = field.style.marginBottom = 0f);
             rows.Add(row);
             VAPUI.ContextMenu(row.Root, menu => {
                 var list = VAPEditorGUI.Fresh(serializedObject, array);
@@ -163,10 +181,6 @@ namespace VAP.Editor {
         void BindItem(VisualElement element, int index) {
             var row = (VAPListRow)element.userData;
             row.Index = index;
-            for (var parent = element.parent; parent != null && !(parent is ListView); parent = parent.parent) {
-                parent.style.paddingLeft = parent.style.paddingRight = 0f;
-                parent.style.marginLeft = 0f;
-            }
             Update(row);
             Stripe(row);
         }

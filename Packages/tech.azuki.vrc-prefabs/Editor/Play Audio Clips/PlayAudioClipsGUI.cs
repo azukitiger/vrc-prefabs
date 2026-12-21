@@ -97,54 +97,42 @@ namespace VAP.Editor {
             var clips = Clips(key);
             if (clips == null) {
                 var values = PlayAudioClipsBuild.Clips(behaviour);
-                var box = new ListView(values) {
-                    reorderable = true,
-                    reorderMode = ListViewReorderMode.Animated,
-                    selectionType = SelectionType.None,
-                    showBorder = true,
-                    virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight,
-                    makeItem = () => {
-                        var field = new ObjectField { objectType = typeof(AudioClip), allowSceneObjects = false };
-                        field.style.marginTop = field.style.marginBottom = 1f;
-                        field.RegisterValueChangedCallback(change => {
-                            values[(int)field.userData] = (AudioClip)change.newValue;
-                            Store(key, values);
-                            serializedObject.ApplyModifiedProperties();
-                        });
-                        return field;
-                    },
-                    bindItem = (element, index) => {
-                        var field = (ObjectField)element;
-                        field.userData = index;
-                        for (var parent = element.parent; parent != null && !(parent is ListView); parent = parent.parent) {
-                            parent.style.paddingLeft = 0f;
-                            parent.style.marginLeft = 0f;
-                        }
-                        field.SetValueWithoutNotify(values[index]);
-                    },
-                };
+                var box = VAPList.View(values, () => {
+                    var row = new VisualElement();
+                    var field = ClipField();
+                    field.RegisterValueChangedCallback(change => {
+                        values[(int)field.userData] = (AudioClip)change.newValue;
+                        Store(key, values);
+                        serializedObject.ApplyModifiedProperties();
+                    });
+                    row.Add(field);
+                    return row;
+                }, (element, index) => {
+                    var field = element.Q<ObjectField>();
+                    field.userData = index;
+                    field.SetValueWithoutNotify(values[index]);
+                });
                 box.itemIndexChanged += (from, to) => {
                     Store(key, values);
                     serializedObject.ApplyModifiedProperties();
                 };
-                var add = VAPUI.MiniButton("+", () => {
+                var add = VAPList.AddButton(() => {
                     values.Add(null);
                     Store(key, values);
                     serializedObject.ApplyModifiedProperties();
-                }, 28f);
+                });
                 add.SetEnabled(values.Count < max);
                 root.Add(header);
                 root.Add(box);
-                root.Add(VAPUI.Row(VAPUI.Grow(new VisualElement()), add));
+                root.Add(VAPList.FooterRow(add));
                 side.text = title + "  " + (max == int.MaxValue ? values.Count.ToString() : values.Count + "/" + max);
                 return root;
             }
             string arrayPath = clips.propertyPath;
             var list = new VAPList(serializedObject, arrayPath, () => {
                 var row = new VAPListRow();
-                var field = new ObjectField { objectType = typeof(AudioClip), allowSceneObjects = false };
+                var field = ClipField();
                 VAPUI.Grow(field);
-                field.style.marginLeft = field.style.marginRight = 0f;
                 var warning = VAPUI.StatusIcon();
                 field.RegisterValueChangedCallback(change => {
                     var array = VAPEditorGUI.Fresh(serializedObject, arrayPath);
@@ -181,6 +169,12 @@ namespace VAP.Editor {
                 list.Refresh(count < max);
             });
             return root;
+        }
+
+        static ObjectField ClipField() {
+            var field = new ObjectField { objectType = typeof(AudioClip), allowSceneObjects = false };
+            field.style.marginLeft = field.style.marginRight = 0f;
+            return field;
         }
 
         SerializedProperty Clips(string key) {
