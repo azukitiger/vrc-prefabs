@@ -42,7 +42,7 @@ namespace VAP.Editor {
             return row;
         }
 
-        internal static VisualElement Hint(string text) => new Label(text) { style = { fontSize = 10f, unityTextAlign = TextAnchor.MiddleRight } };
+        internal static VisualElement Hint(string text) => new Label(text) { style = { paddingTop = VAPBox.Spacing, fontSize = 10f, unityTextAlign = TextAnchor.MiddleRight } };
 
         internal static VisualElement PathField(Func<SerializedObject> serializedObject, string path, Func<string> defaultPath, bool allowRoot) {
             var field = new TextField("Menu Path");

@@ -719,6 +719,8 @@ namespace VAP.Editor {
     }
 
     internal class VAPBox {
+        internal const float Spacing = 6f;
+
         readonly string key;
         readonly bool persistent;
         readonly bool openByDefault;
@@ -747,7 +749,7 @@ namespace VAP.Editor {
         }
 
         internal static void Style(VisualElement root, Foldout foldout) {
-            root.style.marginTop = 6f;
+            root.style.marginTop = Spacing;
             VAPUI.Frame(root.style, 1f, VAPUI.Separator, 3f);
             var body = foldout.contentContainer.style;
             body.marginLeft = 0f;
