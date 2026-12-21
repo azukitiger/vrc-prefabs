@@ -9,7 +9,6 @@ using VRC.SDK3.Avatars.ScriptableObjects;
 namespace VAP.Editor {
     internal class SubMenusSection {
         const string RootLabel = "Main Menu";
-        const float ChildIndent = 16f, HeaderHeight = 22f;
 
         class Entry {
             public VRCExpressionsMenu menu;
@@ -119,6 +118,7 @@ namespace VAP.Editor {
             updates.Clear();
             if (entries.Count == 1) {
                 var single = Section(entries[0].menu);
+                single.SetFrame(true);
                 single.RestoreSection = null;
                 Root.Add(single.Root);
                 updates.Add(single.Refresh);
@@ -127,22 +127,28 @@ namespace VAP.Editor {
             foreach (var currentEntry in entries) {
                 var entry = currentEntry;
                 var menu = currentEntry.menu;
-                var box = VAPUI.Box();
-                VAPFoldout.SetBorderColor(box);
-                box.style.marginBottom = 2f;
+                var box = new VisualElement();
                 string openKey = "VAP.SubMenu." + menu.GetInstanceID();
                 var foldout = new Foldout { value = SessionState.GetBool(openKey, false), tooltip = menu.name };
                 var toggle = foldout.Q<Toggle>();
-                toggle.style.height = HeaderHeight;
-                toggle.style.marginLeft = 2f;
-                toggle.style.marginTop = toggle.style.marginBottom = 0f;
+                VAPFoldout.Style(box, foldout);
+                box.style.overflow = Overflow.Hidden;
+                toggle.style.backgroundColor = VAPFoldout.Border;
+                var body = foldout.contentContainer.style;
+                body.paddingLeft = body.paddingRight = body.paddingTop = body.paddingBottom = 0f;
                 var steps = VAPMenuUI.Steps(currentEntry.steps);
                 steps.SetEnabled(!currentEntry.Removed);
                 VAPUI.Grow(steps);
                 steps.style.justifyContent = Justify.FlexStart;
-                VAPBox.GrowInput(toggle).Add(steps);
-                foldout.contentContainer.style.marginLeft = ChildIndent;
+                steps.style.marginLeft = -VAPUI.Indent;
+                var input = VAPBox.GrowInput(toggle);
+                input.Add(steps);
+                var icon = VAPMenuUI.SubMenuIcon();
+                icon.style.marginRight = VAPMenuUI.Pad;
+                icon.style.alignSelf = Align.Center;
+                input.Add(icon);
                 var section = Section(menu);
+                section.SetFrame(false);
                 section.RestoreSection = currentEntry.Removed ? Restore(currentEntry) : null;
                 foldout.Add(section.Root);
                 foldout.RegisterValueChangedCallback(changeEvent => {
@@ -166,7 +172,7 @@ namespace VAP.Editor {
                 updates.Add(() => {
                     bool changed = ExpressionsOverrides.MenuChanged(owner, menu);
                     bool parentRemoved = entry.parent != null && owner.IsRemoved(entry.parent, entry.control);
-                    VAPMenuUI.SetEdge(box, changed, parentRemoved ? VAPMenuUI.RemovedBar : ExpressionsOverrides.Bar, false);
+                    VAPMenuUI.SetEdge(toggle, changed, parentRemoved ? VAPMenuUI.RemovedBar : ExpressionsOverrides.Bar, false);
                     if (foldout.value) {
                         section.Refresh();
                     }

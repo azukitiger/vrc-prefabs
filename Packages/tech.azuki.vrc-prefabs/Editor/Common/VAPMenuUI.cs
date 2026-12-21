@@ -198,8 +198,7 @@ namespace VAP.Editor {
         internal static VisualElement SubMenuIcon() {
             var icon = new VisualElement { style = { width = CheckWidth, height = VAPUI.Line, alignItems = Align.Center, justifyContent = Justify.Center, flexShrink = 0f } };
             var lines = new VisualElement { style = { width = 12f, height = 10f } };
-            var color = EditorStyles.label.normal.textColor;
-            color.a = 0.6f;
+            var color = VAPUI.SkinColor(new Color(0.77f, 0.77f, 0.77f, 0.6f), new Color(0.04f, 0.04f, 0.04f, 0.6f));
             for (int index = 0; index < 3; index++) {
                 var line = VAPUI.Row();
                 line.style.position = Position.Absolute;

@@ -29,9 +29,19 @@ namespace VAP.Editor {
             this.owner = owner;
             this.subMenu = subMenu;
             list = VAPMenuUI.List();
+            list.style.backgroundColor = Color.clear;
             warning = new HelpBox($"VRChat menus show at most {VRCExpressionsMenu.MAX_CONTROLS} controls.", HelpBoxMessageType.Warning) { style = { display = DisplayStyle.None } };
             Root.Add(list);
             Root.Add(warning);
+        }
+
+        internal void SetFrame(bool on) {
+            float width = on ? 1f : 0f;
+            float radius = on ? 3f : 0f;
+            var style = list.style;
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = width;
+            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = radius;
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = VAPFoldout.Border;
         }
 
         VRCExpressionsMenu Asset => !ReferenceEquals(subMenu, null) ? subMenu : owner.menuAsset;
@@ -119,6 +129,8 @@ namespace VAP.Editor {
 
         VisualElement Control(VRCExpressionsMenu menu, VRCExpressionsMenu.Control control, int index, bool divider) {
             var row = VAPMenuUI.Row(index, divider);
+            row.style.backgroundColor = Color.clear;
+            row.style.borderBottomColor = VAPFoldout.Border;
             var type = control.type;
             var axes = Axes(control);
             var related = Related(control);

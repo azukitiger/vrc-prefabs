@@ -652,7 +652,6 @@ namespace VAP.Editor {
         VisualElement error;
         Label disabledLabel;
         bool allowed = true;
-        Color? background;
 
         internal VisualElement Root { get; }
         internal VisualElement Body => foldout.contentContainer;
@@ -670,7 +669,6 @@ namespace VAP.Editor {
         internal static VAPBox Flat(string key, string text) {
             var box = new VAPBox(key, text, false, true, false);
             box.SetExpanded(true);
-            box.SetBackground(Color.clear);
             var style = box.Root.style;
             box.Root.RegisterCallback<GeometryChangedEvent>(_ => {
                 var parent = box.Root.parent;
@@ -712,19 +710,9 @@ namespace VAP.Editor {
             this.collapsible = collapsible;
             Root = new VisualElement();
             foldout = new Foldout { text = text, value = collapsible && IsOpen() };
-            VAPFoldout.StyleBox(Root, foldout.contentContainer, true);
-            Body.style.marginLeft = 0f;
+            VAPFoldout.Style(Root, foldout);
             Body.style.paddingLeft = 10f;
-            Body.style.paddingTop = 4f;
-            Body.style.borderTopWidth = 1f;
-            Body.style.borderTopColor = VAPFoldout.Border;
             var toggle = foldout.Q<Toggle>();
-            toggle.style.height = 26f;
-            toggle.style.marginLeft = 0f;
-            toggle.style.marginRight = 0f;
-            toggle.style.marginTop = 0f;
-            toggle.style.marginBottom = 0f;
-            toggle.style.paddingLeft = 4f;
             if (!collapsible) {
                 var arrow = toggle.Q(className: Foldout.checkmarkUssClassName);
                 if (arrow != null) {
@@ -761,12 +749,29 @@ namespace VAP.Editor {
                 }
                 SetOpen(change.newValue);
             });
+            toggle.RegisterCallback<PointerDownEvent>(BlockDisabled, TrickleDown.TrickleDown);
+            toggle.RegisterCallback<MouseDownEvent>(BlockDisabled, TrickleDown.TrickleDown);
             VAPUI.ContextMenu(toggle, menu => {
                 if (Overrides != null) {
                     VAPUI.ApplyRevertItems(menu, Overrides() ?? Array.Empty<SerializedProperty>(), AfterRevert);
                 }
             });
             Root.Add(foldout);
+        }
+
+        void BlockDisabled(PointerDownEvent pointerDown) => BlockDisabled(pointerDown, pointerDown.button, pointerDown.ctrlKey);
+
+        void BlockDisabled(MouseDownEvent mouseDown) => BlockDisabled(mouseDown, mouseDown.button, mouseDown.ctrlKey);
+
+        void BlockDisabled(EventBase down, int button, bool control) {
+            if (allowed || button != 0 || control) {
+                return;
+            }
+            var target = down.target as VisualElement;
+            bool onControl = target != rightBox && target != right && target != disabledLabel && rightBox.Contains(target);
+            if (!onControl) {
+                down.StopImmediatePropagation();
+            }
         }
 
         internal void FlushBody() => Body.style.paddingLeft = 0f;
@@ -777,11 +782,6 @@ namespace VAP.Editor {
             element.RegisterCallback<ClickEvent>(click => click.StopPropagation());
             element.style.marginLeft = 4f;
             rightBox.Add(element);
-        }
-
-        internal void SetBackground(Color color) {
-            background = color;
-            Root.style.backgroundColor = color;
         }
 
         internal void SetExpanded(bool open) {
@@ -843,8 +843,13 @@ namespace VAP.Editor {
                 return;
             }
             allowed = on;
-            Root.style.backgroundColor = background ?? VAPFoldout.Background(on);
-            var title = foldout.Q<Toggle>().Q<Label>(className: Toggle.textUssClassName);
+            var toggle = foldout.Q<Toggle>();
+            var arrow = toggle.Q(className: Foldout.checkmarkUssClassName);
+            if (arrow != null) {
+                arrow.style.opacity = on ? 1f : 0.4f;
+            }
+            toggle.focusable = on && collapsible;
+            var title = toggle.Q<Label>(className: Toggle.textUssClassName);
             if (title != null) {
                 title.style.color = on ? StyleKeyword.Null : (StyleColor)VAPFoldout.DisabledText;
             }
