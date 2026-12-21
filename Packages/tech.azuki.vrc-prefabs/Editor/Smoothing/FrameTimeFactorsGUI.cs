@@ -38,9 +38,7 @@ namespace VAP.Editor {
                 element.style.marginLeft = 0f;
             }
             value.style.marginRight = 0f;
-            var row = VAPUI.Row(name, kind, value);
-            row.style.marginTop = row.style.marginBottom = 1f;
-            return row;
+            return VAPUI.Row(name, kind, value);
         }
 
         internal VisualElement Build() {
@@ -119,7 +117,7 @@ namespace VAP.Editor {
             warningsKey = key;
             warnings.Clear();
             foreach (var problem in problems) {
-                warnings.Add(new HelpBox(problem, HelpBoxMessageType.Warning));
+                warnings.Add(new HelpBox(problem, HelpBoxMessageType.Warning) { style = { marginLeft = 0f, marginRight = 0f } });
             }
         }
     }

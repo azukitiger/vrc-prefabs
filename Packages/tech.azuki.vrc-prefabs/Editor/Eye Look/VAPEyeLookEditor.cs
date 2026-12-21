@@ -822,9 +822,6 @@ namespace VAP.Editor {
         }
 
         EntryRow NewRow(string array, string nameField, Button search, EntryRow row) {
-            row.Root.style.paddingTop = 3f;
-            row.Root.style.paddingLeft = 5f;
-            row.Root.style.paddingBottom = 4f;
             row.First = VAPUI.Row();
             row.First.style.height = VAPUI.Line;
             row.Name = new TextField();
@@ -856,6 +853,8 @@ namespace VAP.Editor {
 
         EntryRow MakeFade() {
             var row = BlendshapeRow(FadesName, nameof(VAPEyeLook.Fade.blendshape));
+            row.Root.style.paddingTop = 3f;
+            row.Root.style.paddingBottom = 4f;
             row.Test = VAPUI.IconButton(VAPUI.EyeIcon, "Preview this blendshape", () => {
                 ClickTest(row.Index);
             });

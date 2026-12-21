@@ -13,6 +13,8 @@ namespace VAP.Editor {
     }
 
     internal class VAPList {
+        const float RowPadding = 3f;
+
         readonly SerializedObject serializedObject;
         readonly string array;
         readonly Func<VAPListRow> make;
@@ -41,7 +43,8 @@ namespace VAP.Editor {
         internal Action<DropdownMenu, int> ExtraMenu { get; set; }
 
         internal void Header(VisualElement header) {
-            header.style.paddingLeft = 20f;
+            header.style.paddingLeft = 16f + RowPadding;
+            header.style.paddingRight = 1f + RowPadding;
             Root.Insert(0, header);
         }
 
@@ -95,7 +98,6 @@ namespace VAP.Editor {
                 changed?.Invoke();
             }, 28f);
             footer = VAPUI.Row(VAPUI.Grow(new VisualElement()), add);
-            footer.style.marginTop = 2f;
             footer.style.minHeight = VAPUI.Line;
             this.canAdd = canAdd;
             Root.Add(footer);
@@ -141,6 +143,8 @@ namespace VAP.Editor {
         VisualElement MakeItem() {
             var row = make();
             row.Root.userData = row;
+            row.Root.style.paddingLeft = row.Root.style.paddingRight = RowPadding;
+            row.Root.Query(className: BaseField<string>.ussClassName).ForEach(field => field.style.marginTop = field.style.marginBottom = 0f);
             rows.Add(row);
             VAPUI.ContextMenu(row.Root, menu => {
                 var list = VAPEditorGUI.Fresh(serializedObject, array);
@@ -160,7 +164,7 @@ namespace VAP.Editor {
             var row = (VAPListRow)element.userData;
             row.Index = index;
             for (var parent = element.parent; parent != null && !(parent is ListView); parent = parent.parent) {
-                parent.style.paddingLeft = 0f;
+                parent.style.paddingLeft = parent.style.paddingRight = 0f;
                 parent.style.marginLeft = 0f;
             }
             Update(row);

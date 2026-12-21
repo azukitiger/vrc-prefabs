@@ -144,7 +144,7 @@ namespace VAP.Editor {
                 var row = new VAPListRow();
                 var field = new ObjectField { objectType = typeof(AudioClip), allowSceneObjects = false };
                 VAPUI.Grow(field);
-                field.style.marginTop = field.style.marginBottom = 1f;
+                field.style.marginLeft = field.style.marginRight = 0f;
                 var warning = VAPUI.StatusIcon();
                 field.RegisterValueChangedCallback(change => {
                     var array = VAPEditorGUI.Fresh(serializedObject, arrayPath);
@@ -171,7 +171,7 @@ namespace VAP.Editor {
                 }
                 VAPUI.SetStatus(row.Root.Q<Image>(VAPUI.StatusIconName), status);
             }, element => element.objectReferenceValue = null, () => Schedule(key, behaviour));
-            list.Header(header);
+            root.Add(header);
             root.Add(list.Root);
             updates.Add(() => {
                 var current = Clips(key);

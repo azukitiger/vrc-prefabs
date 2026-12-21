@@ -94,7 +94,7 @@ namespace VAP.Editor {
 
         internal static VisualElement Section(VisualElement root, string text, string tooltip = null) {
             root.Add(new Label(text) { tooltip = tooltip, style = { unityFontStyleAndWeight = FontStyle.Bold, marginTop = root.childCount > 0 ? 8f : 0f } });
-            var body = new VisualElement { style = { marginLeft = Indent, marginRight = 6f } };
+            var body = new VisualElement();
             root.Add(body);
             return body;
         }

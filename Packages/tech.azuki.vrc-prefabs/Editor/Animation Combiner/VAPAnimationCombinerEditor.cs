@@ -44,9 +44,7 @@ namespace VAP.Editor {
             mode.style.flexShrink = 0f;
             left.style.marginLeft = right.style.marginRight = 0f;
             mode.style.marginLeft = mode.style.marginRight = 4f;
-            var row = VAPUI.Row(left, mode, right);
-            row.style.marginTop = row.style.marginBottom = 2f;
-            return row;
+            return VAPUI.Row(left, mode, right);
         }
 
         public override VisualElement CreateInspectorGUI() {
@@ -83,6 +81,8 @@ namespace VAP.Editor {
             var animation = new ObjectField { objectType = typeof(AnimationClip), allowSceneObjects = false };
             var mode = new EnumField(VAPAnimationCombiner.Mode.Combine);
             var combine = new ObjectField { objectType = typeof(AnimationClip), allowSceneObjects = false };
+            VAPUI.Margin(animation.style, 0f);
+            VAPUI.Margin(combine.style, 0f);
             var animationIcon = VAPUI.StatusIcon();
             var combineIcon = VAPUI.StatusIcon();
             animation.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation)).objectReferenceValue = change.newValue));

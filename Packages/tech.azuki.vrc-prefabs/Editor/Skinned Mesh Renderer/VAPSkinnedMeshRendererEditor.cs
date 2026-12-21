@@ -358,8 +358,7 @@ namespace VAP.Editor {
                 var row = new VAPListRow();
                 var field = new ObjectField { objectType = typeof(Material), allowSceneObjects = false };
                 field.AddToClassList(BaseField<Object>.alignedFieldUssClassName);
-                field.style.marginTop = 1f;
-                field.style.marginBottom = 1f;
+                field.style.marginLeft = field.style.marginRight = 0f;
                 field.RegisterValueChangedCallback(change => {
                     var element = VAPEditorGUI.Fresh(rendererObject, "m_Materials").GetArrayElementAtIndex(row.Index);
                     element.objectReferenceValue = change.newValue;
@@ -735,12 +734,13 @@ namespace VAP.Editor {
                 var row = new VAPListRow();
                 var field = new TextField();
                 VAPUI.Grow(field);
-                field.style.marginTop = field.style.marginBottom = 1f;
                 field.style.marginLeft = 0f;
                 field.RegisterValueChangedCallback(change => SetName(row.Index, change.newValue));
                 VAPUI.FieldStatus(field);
                 var search = VAPUI.SearchButton("Pick a blendshape from the avatar", "Blendshape", "No blendshapes on this avatar", MeshBlendshapes, value => SetName(row.Index, value));
-                row.Root.Add(VAPUI.Row(field, search));
+                var line = VAPUI.Row(field, search);
+                line.style.height = VAPUI.Line;
+                row.Root.Add(line);
                 return row;
             }, (row, element, added) => {
                 var field = row.Root.Q<TextField>();

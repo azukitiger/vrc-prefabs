@@ -188,9 +188,7 @@ namespace VAP.Editor {
             value.style.width = ValueWidth + 44f;
             value.style.flexShrink = 0f;
             value.style.marginLeft = value.style.marginRight = 0f;
-            var line = VAPUI.Row(parameter, value);
-            line.style.marginTop = line.style.marginBottom = 1f;
-            return line;
+            return VAPUI.Row(parameter, value);
         }
 
         void BindOutput(VAPListRow row, SerializedProperty element, bool added) {

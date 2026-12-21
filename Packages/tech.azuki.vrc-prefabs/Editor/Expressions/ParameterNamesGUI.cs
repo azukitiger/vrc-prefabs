@@ -173,6 +173,7 @@ namespace VAP.Editor {
                     type.style.width = TypeWidth;
                     type.style.flexShrink = 0f;
                     var label = VAPUI.Text(specification.Labels.TryGetValue(key, out var text) ? text : currentField.name);
+                    label.style.paddingLeft = 2f;
                     label.style.width = Length.Percent(38f);
                     label.style.flexShrink = 0f;
                     label.style.overflow = Overflow.Hidden;
