@@ -209,7 +209,7 @@ namespace VAP.Editor {
         }
 
         void BuildBlinking(VisualElement root) {
-            var box = VAPBox.Flat("VAP.EyeLook.Blinking", "Blinking");
+            var box = VAPBox.Flat("Blinking");
             box.Overrides = () => BlinkPaths.Select(Prop).ToArray();
             box.AfterRevert = Rehide;
             blinkingRefreshers.Clear();
@@ -367,7 +367,7 @@ namespace VAP.Editor {
             foreach (var list in new[] { fades, pupilBlinks }) {
                 list.Root.Query<Label>().ForEach(label => {
                     if (!InControl(label)) {
-                        label.style.color = VAPFoldout.DisabledText;
+                        label.style.color = VAPUI.DisabledText;
                     }
                 });
             }
@@ -598,7 +598,7 @@ namespace VAP.Editor {
             VAPUI.Toggled(previewButton, Previewing);
             previewButton.AddToClassList(PreviewClass);
             previewButton.SetEnabled(human && !EditorApplication.isPlayingOrWillChangePlaymode);
-            var box = VAPBox.Flat("VAP.EyeLook.Rotations." + target.GetInstanceID(), "Eye Rotations");
+            var box = VAPBox.Flat("Eye Rotations");
             box.AddRight(previewButton);
             middle.Add(box.Root);
             previewAngles = null;

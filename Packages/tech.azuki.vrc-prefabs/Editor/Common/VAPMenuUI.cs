@@ -7,14 +7,8 @@ using UnityEngine.UIElements;
 namespace VAP.Editor {
     internal static class VAPMenuUI {
         internal const float RowHeight = 26f, IconSize = 24f, IconPad = 4f, DefaultWidth = 200f, CheckWidth = 16f, Indent = 20f, Pad = 6f;
-        static readonly Color RowTint = new Color(1f, 1f, 1f, 0.035f);
-        static readonly Color Divider = new Color(0f, 0f, 0f, 0.45f);
-        static readonly Color LightRowFill = new Color(0.6f, 0.6f, 0.6f);
-        static readonly Color LightRowTint = new Color(0f, 0f, 0f, 0.05f);
         static readonly Color SlashColor = new Color(0.6f, 0.6f, 0.6f);
         internal static readonly Color RemovedBar = new Color(0.9f, 0.3f, 0.25f);
-        internal static Color BoxFill => VAPUI.SkinColor(new Color(0.17f, 0.17f, 0.17f), new Color(0.72f, 0.72f, 0.72f));
-        static Color BoxBorder => VAPUI.SkinColor(new Color(0.1f, 0.1f, 0.1f), new Color(0.55f, 0.55f, 0.55f));
 
         internal static VisualElement Box() {
             var box = new VisualElement();
@@ -23,9 +17,8 @@ namespace VAP.Editor {
             style.paddingLeft = style.paddingRight = 8f;
             style.paddingTop = 6f;
             style.paddingBottom = 4f;
-            style.backgroundColor = BoxFill;
-            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 1f;
-            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = BoxBorder;
+            style.backgroundColor = VAPUI.SkinColor(new Color(0.17f, 0.17f, 0.17f), new Color(0.72f, 0.72f, 0.72f));
+            VAPUI.Frame(style, 1f, VAPUI.SkinColor(new Color(0.1f, 0.1f, 0.1f), new Color(0.55f, 0.55f, 0.55f)));
             return box;
         }
 
@@ -43,14 +36,9 @@ namespace VAP.Editor {
             return row;
         }
 
-        internal static VisualElement Header(List<string> steps, string title, string bits) {
-            var left = steps != null ? Steps(steps) : VAPUI.Text(title, true);
-            VAPUI.Grow(left);
-            var row = VAPUI.Row(left);
+        internal static VisualElement Header(List<string> steps, string bits) {
+            var row = VAPUI.Row(VAPUI.Grow(Steps(steps)), new Label(bits) { style = { fontSize = 10f, unityTextAlign = TextAnchor.MiddleRight, flexShrink = 0f } });
             row.style.height = VAPUI.Line;
-            if (bits != null) {
-                row.Add(new Label(bits) { style = { fontSize = 10f, unityTextAlign = TextAnchor.MiddleRight, flexShrink = 0f } });
-            }
             return row;
         }
 
@@ -130,56 +118,25 @@ namespace VAP.Editor {
         }
 
         internal static VisualElement List() {
-            var box = new VisualElement();
-            box.style.borderTopWidth = box.style.borderBottomWidth = box.style.borderLeftWidth = box.style.borderRightWidth = 1f;
-            var border = VAPUI.SkinColor(new Color(0.1f, 0.1f, 0.1f), new Color(0.5f, 0.5f, 0.5f));
-            box.style.borderTopColor = box.style.borderBottomColor = box.style.borderLeftColor = box.style.borderRightColor = border;
-            box.style.borderTopLeftRadius = box.style.borderTopRightRadius = box.style.borderBottomLeftRadius = box.style.borderBottomRightRadius = 3f;
-            box.style.backgroundColor = VAPUI.SkinColor(new Color(0.25f, 0.25f, 0.25f), new Color(0.8f, 0.8f, 0.8f));
-            box.style.overflow = Overflow.Hidden;
-            return box;
+            var list = new VisualElement { style = { overflow = Overflow.Hidden } };
+            VAPUI.Frame(list.style, 1f, VAPUI.Separator, 3f);
+            return list;
         }
 
-        internal static VisualElement Row(int index, bool divider) {
-            var row = new VisualElement { style = { paddingLeft = Pad, paddingRight = Pad, paddingTop = 2f, paddingBottom = 2f } };
-            if (!EditorGUIUtility.isProSkin) {
-                row.style.backgroundColor = LightRowFill;
-            }
-            if (index % 2 == 1) {
-                row.style.backgroundColor = VAPUI.SkinColor(RowTint, LightRowTint);
-            }
-            if (divider) {
-                row.style.borderBottomWidth = 1f;
-                row.style.borderBottomColor = Divider;
-            }
-            return row;
-        }
+        internal static VisualElement Row(bool divider) => new VisualElement {
+            style = { paddingLeft = Pad, paddingRight = Pad, paddingTop = 2f, paddingBottom = 2f, borderBottomWidth = divider ? 1f : 0f, borderBottomColor = VAPUI.Separator },
+        };
 
         internal static void SetEdge(VisualElement row, bool on, Color color, bool right) {
-            string name = right ? "vap-right-edge" : "vap-left-edge";
-            VisualElement bar = null;
-            foreach (var child in row.hierarchy.Children()) {
-                if (child.name == name) {
-                    bar = child;
-                }
-            }
+            var bar = VAPUI.ToggleOverrideBar(row, right ? "vap-right-edge" : "vap-left-edge", on, 0f);
             if (bar == null) {
-                if (!on) {
-                    return;
-                }
-                bar = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
-                bar.style.position = Position.Absolute;
-                bar.style.top = bar.style.bottom = 0f;
-                bar.style.width = 2f;
-                if (right) {
-                    bar.style.right = 0f;
-                } else {
-                    bar.style.left = 0f;
-                }
-                row.hierarchy.Add(bar);
+                return;
+            }
+            if (right) {
+                bar.style.left = StyleKeyword.Auto;
+                bar.style.right = 0f;
             }
             bar.style.backgroundColor = color;
-            VAPUI.SetVisible(bar, on);
         }
 
         internal static VisualElement Name(Texture2D icon, string text, string tooltip) {

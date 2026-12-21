@@ -42,8 +42,7 @@ namespace VAP.Editor {
 
         void Build(string title, string empty) {
             var root = rootVisualElement;
-            root.style.borderLeftWidth = root.style.borderRightWidth = root.style.borderTopWidth = root.style.borderBottomWidth = 1f;
-            root.style.borderLeftColor = root.style.borderRightColor = root.style.borderTopColor = root.style.borderBottomColor = VAPUI.Separator;
+            VAPUI.Frame(root.style, 1f, VAPUI.Separator);
             var heading = VAPUI.Text(title, true);
             heading.style.unityTextAlign = TextAnchor.MiddleCenter;
             heading.style.paddingTop = heading.style.paddingBottom = 3f;

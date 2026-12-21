@@ -15,7 +15,6 @@ namespace VAP.Editor {
         static readonly GUIContent RootBoneLabel = new GUIContent("Root Bone", "The bone the bounds follow.");
         static readonly GUIContent CenterLabel = new GUIContent("Center");
         static readonly GUIContent ExtentLabel = new GUIContent("Extent");
-        static readonly GUIContent BoundsLabel = new GUIContent("Bounds", "Relative to the Root Bone. The mesh is hidden when this box is off screen, so it should fit the mesh in every pose.");
         static readonly GUIContent CastShadowsLabel = new GUIContent("Cast Shadows");
         static readonly GUIContent AnchorLabel = new GUIContent("Anchor Override", "Where light and reflection probes are sampled. Use the same transform on every mesh of the avatar so they are lit the same.");
         static readonly string[] ShadowNames = { "Off", "On", "Two Sided", "Shadows Only" };

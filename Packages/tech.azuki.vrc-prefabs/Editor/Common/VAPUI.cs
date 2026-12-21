@@ -20,6 +20,22 @@ namespace VAP.Editor {
             element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
+        internal static void BorderWidth(IStyle style, float width) => style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = width;
+
+        internal static void BorderColor(IStyle style, Color color) => style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = color;
+
+        internal static void Radius(IStyle style, float radius) => style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = radius;
+
+        internal static void Padding(IStyle style, float padding) => style.paddingLeft = style.paddingRight = style.paddingTop = style.paddingBottom = padding;
+
+        internal static void Margin(IStyle style, float margin) => style.marginLeft = style.marginRight = style.marginTop = style.marginBottom = margin;
+
+        internal static void Frame(IStyle style, float width, Color color, float radius = 0f) {
+            BorderWidth(style, width);
+            BorderColor(style, color);
+            Radius(style, radius);
+        }
+
         internal static VisualElement ToggleOverrideBar(VisualElement owner, string name, bool on, float left = -2f) {
             var bar = owner.hierarchy.Children().FirstOrDefault(element => element.name == name);
             if (bar == null) {
@@ -40,6 +56,7 @@ namespace VAP.Editor {
         }
 
         internal static Color Separator => SkinColor(new Color(1f, 1f, 1f, 0.12f), new Color(0f, 0f, 0f, 0.15f));
+        internal static Color DisabledText => SkinColor(new Color(0.6f, 0.6f, 0.6f), new Color(1f, 1f, 1f, 0.45f));
         internal static Color Shade => SkinColor(new Color(1f, 1f, 1f, 0.04f), new Color(0f, 0f, 0f, 0.05f));
         internal static Color Selected => SkinColor(new Color(0.27f, 0.38f, 0.49f), new Color(0.55f, 0.7f, 0.86f));
         internal static Texture EyeIcon => EditorGUIUtility.IconContent(Pro ? "d_scenevis_visible_hover" : "scenevis_visible_hover").image;
@@ -97,9 +114,7 @@ namespace VAP.Editor {
             var style = box.style;
             style.paddingLeft = style.paddingRight = 6f;
             style.paddingTop = style.paddingBottom = 4f;
-            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 2f;
-            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = ErrorBorder;
-            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 4f;
+            Frame(style, 2f, ErrorBorder, 4f);
             var label = new Label(text);
             label.style.whiteSpace = WhiteSpace.Normal;
             box.Add(label);
@@ -192,9 +207,9 @@ namespace VAP.Editor {
             button.style.width = 18f;
             button.style.height = Line;
             button.style.backgroundColor = Color.clear;
-            button.style.borderTopWidth = button.style.borderBottomWidth = button.style.borderLeftWidth = button.style.borderRightWidth = 0f;
-            button.style.paddingLeft = button.style.paddingRight = button.style.paddingTop = button.style.paddingBottom = 0f;
-            button.style.marginLeft = button.style.marginRight = button.style.marginTop = button.style.marginBottom = 0f;
+            BorderWidth(button.style, 0f);
+            Padding(button.style, 0f);
+            Margin(button.style, 0f);
             button.RegisterCallback<PointerDownEvent>(pointerDown => pointerDown.StopPropagation());
             button.RegisterCallback<MouseDownEvent>(mouseDown => mouseDown.StopPropagation());
             return button;
@@ -641,12 +656,77 @@ namespace VAP.Editor {
 
     }
 
+    internal class VAPPill : Toggle {
+        const float Width = 28f, Height = 16f, Border = 1f, Gap = 1f;
+        const float KnobSize = Height - 2f * (Border + Gap);
+        const float Travel = Width - Height;
+
+        readonly VisualElement track;
+        readonly VisualElement knob;
+
+        static Color OffColor => VAPUI.SkinColor(new Color(0.16f, 0.16f, 0.16f), new Color(0.58f, 0.58f, 0.58f));
+        static Color FocusColor => VAPUI.SkinColor(new Color(0.5f, 0.7f, 0.95f), new Color(0.05f, 0.25f, 0.5f));
+
+        internal VAPPill() {
+            VAPUI.Margin(style, 0f);
+            style.flexShrink = 0f;
+            track = this.Q(className: inputUssClassName);
+            VAPUI.SetVisible(this.Q(className: checkmarkUssClassName), false);
+            var trackStyle = track.style;
+            trackStyle.width = trackStyle.minWidth = Width;
+            trackStyle.height = trackStyle.minHeight = Height;
+            trackStyle.flexGrow = trackStyle.flexShrink = 0f;
+            VAPUI.Padding(trackStyle, 0f);
+            VAPUI.Frame(trackStyle, Border, Color.clear, Height / 2f);
+            Animate(trackStyle, "background-color");
+            knob = new VisualElement { pickingMode = PickingMode.Ignore };
+            var knobStyle = knob.style;
+            knobStyle.position = Position.Absolute;
+            knobStyle.left = knobStyle.top = Gap;
+            knobStyle.width = knobStyle.height = KnobSize;
+            VAPUI.Radius(knobStyle, KnobSize / 2f);
+            knobStyle.backgroundColor = VAPUI.SkinColor(new Color(0.85f, 0.85f, 0.85f), Color.white);
+            Animate(knobStyle, "translate");
+            track.Add(knob);
+            RegisterCallback<FocusInEvent>(_ => VAPUI.BorderColor(track.style, FocusColor));
+            RegisterCallback<FocusOutEvent>(_ => VAPUI.BorderColor(track.style, Color.clear));
+            Show();
+        }
+
+        static void Animate(IStyle target, string property) {
+            target.transitionProperty = new List<StylePropertyName> { property };
+            target.transitionDuration = new List<TimeValue> { new TimeValue(100f, TimeUnit.Millisecond) };
+        }
+
+        void Show() {
+            if (knob == null) {
+                return;
+            }
+            float position = value ? Travel : 0f;
+            if (showMixedValue) {
+                position = Travel / 2f;
+            }
+            track.style.backgroundColor = value && !showMixedValue ? VAPUI.LinkColor : OffColor;
+            knob.style.translate = new Translate(position, 0f);
+        }
+
+        public override void SetValueWithoutNotify(bool newValue) {
+            base.SetValueWithoutNotify(newValue);
+            Show();
+        }
+
+        protected override void UpdateMixedValueContent() => Show();
+    }
+
     internal class VAPBox {
         readonly string key;
         readonly bool persistent;
         readonly bool openByDefault;
         readonly bool collapsible;
         readonly Foldout foldout;
+        readonly Toggle toggle;
+        readonly VisualElement arrow;
+        readonly Label title;
         readonly Label right;
         readonly VisualElement rightBox;
         VisualElement error;
@@ -666,40 +746,38 @@ namespace VAP.Editor {
             return input;
         }
 
-        internal static VAPBox Flat(string key, string text) {
-            var box = new VAPBox(key, text, false, true, false);
+        internal static void Style(VisualElement root, Foldout foldout) {
+            root.style.marginTop = 6f;
+            VAPUI.Frame(root.style, 1f, VAPUI.Separator, 3f);
+            var body = foldout.contentContainer.style;
+            body.marginLeft = 0f;
+            VAPUI.Padding(body, 4f);
+            body.borderTopWidth = 1f;
+            body.borderTopColor = VAPUI.Separator;
+            var header = foldout.Q<Toggle>().style;
+            header.height = 26f;
+            VAPUI.Margin(header, 0f);
+            header.paddingLeft = 4f;
+        }
+
+        internal static VAPBox Flat(string text) {
+            var box = new VAPBox(null, text, collapsible: false);
             box.SetExpanded(true);
             var style = box.Root.style;
             box.Root.RegisterCallback<GeometryChangedEvent>(_ => {
-                var parent = box.Root.parent;
-                bool first = true;
-                for (int index = parent == null ? 0 : parent.IndexOf(box.Root) - 1; parent != null && index >= 0; index--) {
-                    var sibling = parent[index];
-                    if (sibling.resolvedStyle.display != DisplayStyle.None && sibling.layout.height > 0f) {
-                        first = false;
-                        break;
-                    }
-                }
-                float margin = first ? 0f : 12f;
-                if (box.Root.resolvedStyle.marginTop != margin) {
-                    box.Root.style.marginTop = margin;
-                }
+                var before = box.Root.parent?.Children().TakeWhile(sibling => sibling != box.Root);
+                bool spaced = before != null && before.Any(sibling => sibling.resolvedStyle.display != DisplayStyle.None && sibling.layout.height > 0f);
+                style.marginTop = spaced ? 12f : 0f;
             });
             style.marginTop = 12f;
-            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 0f;
-            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 0f;
-            var toggle = box.foldout.Q<Toggle>();
-            toggle.style.paddingLeft = 0f;
-            toggle.style.height = 20f;
-            var title = toggle.Q<Label>(className: Toggle.textUssClassName);
-            if (title != null) {
-                title.style.marginLeft = 0f;
-            }
+            VAPUI.BorderWidth(style, 0f);
+            VAPUI.Radius(style, 0f);
+            box.toggle.style.paddingLeft = 0f;
+            box.toggle.style.height = 20f;
+            box.title.style.marginLeft = 0f;
             box.rightBox.style.marginRight = 0f;
             box.Body.style.marginTop = 2f;
-            box.Body.style.borderTopColor = VAPUI.Separator;
-            box.Body.style.paddingLeft = 0f;
-            box.Body.style.paddingRight = 0f;
+            box.Body.style.paddingLeft = box.Body.style.paddingRight = 0f;
             return box;
         }
 
@@ -710,31 +788,23 @@ namespace VAP.Editor {
             this.collapsible = collapsible;
             Root = new VisualElement();
             foldout = new Foldout { text = text, value = collapsible && IsOpen() };
-            VAPFoldout.Style(Root, foldout);
+            Style(Root, foldout);
             Body.style.paddingLeft = 10f;
-            var toggle = foldout.Q<Toggle>();
+            toggle = foldout.Q<Toggle>();
+            arrow = toggle.Q(className: Foldout.checkmarkUssClassName);
+            title = toggle.Q<Label>(className: Toggle.textUssClassName);
+            title.style.unityFontStyleAndWeight = FontStyle.Bold;
+            title.style.flexShrink = title.style.flexGrow = 0f;
+            title.style.marginRight = 8f;
             if (!collapsible) {
-                var arrow = toggle.Q(className: Foldout.checkmarkUssClassName);
-                if (arrow != null) {
-                    arrow.style.display = DisplayStyle.None;
-                }
+                VAPUI.SetVisible(arrow, false);
                 toggle.focusable = false;
+                title.style.marginLeft = 4f;
             }
-            var input = GrowInput(toggle);
-            var title = toggle.Q<Label>(className: Toggle.textUssClassName);
-            if (title != null) {
-                title.style.unityFontStyleAndWeight = FontStyle.Bold;
-                title.style.flexShrink = 0f;
-                title.style.flexGrow = 0f;
-                title.style.marginRight = 8f;
-                if (!collapsible) {
-                    title.style.marginLeft = 4f;
-                }
-            }
-            rightBox = new VisualElement { style = { flexGrow = 1f, flexShrink = 1f, minWidth = 0f, maxWidth = Length.Percent(60f), marginLeft = StyleKeyword.Auto, marginRight = 8f, flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.FlexEnd } };
-            right = new Label { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f, flexShrink = 1f, minWidth = 0f, overflow = Overflow.Hidden, whiteSpace = WhiteSpace.NoWrap, textOverflow = TextOverflow.Ellipsis } };
+            rightBox = new VisualElement { pickingMode = PickingMode.Ignore, style = { flexGrow = 1f, flexShrink = 1f, minWidth = 0f, maxWidth = Length.Percent(60f), marginLeft = StyleKeyword.Auto, marginRight = 8f, flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.FlexEnd } };
+            right = new Label { pickingMode = PickingMode.Ignore, style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f, flexShrink = 1f, minWidth = 0f, overflow = Overflow.Hidden, whiteSpace = WhiteSpace.NoWrap, textOverflow = TextOverflow.Ellipsis } };
             rightBox.Add(right);
-            input.Add(rightBox);
+            GrowInput(toggle).Add(rightBox);
             foldout.RegisterValueChangedCallback(change => {
                 if (change.target != foldout) {
                     return;
@@ -749,8 +819,8 @@ namespace VAP.Editor {
                 }
                 SetOpen(change.newValue);
             });
-            toggle.RegisterCallback<PointerDownEvent>(BlockDisabled, TrickleDown.TrickleDown);
-            toggle.RegisterCallback<MouseDownEvent>(BlockDisabled, TrickleDown.TrickleDown);
+            toggle.RegisterCallback<PointerDownEvent>(down => BlockDisabled(down, down.button, down.ctrlKey), TrickleDown.TrickleDown);
+            toggle.RegisterCallback<MouseDownEvent>(down => BlockDisabled(down, down.button, down.ctrlKey), TrickleDown.TrickleDown);
             VAPUI.ContextMenu(toggle, menu => {
                 if (Overrides != null) {
                     VAPUI.ApplyRevertItems(menu, Overrides() ?? Array.Empty<SerializedProperty>(), AfterRevert);
@@ -759,17 +829,8 @@ namespace VAP.Editor {
             Root.Add(foldout);
         }
 
-        void BlockDisabled(PointerDownEvent pointerDown) => BlockDisabled(pointerDown, pointerDown.button, pointerDown.ctrlKey);
-
-        void BlockDisabled(MouseDownEvent mouseDown) => BlockDisabled(mouseDown, mouseDown.button, mouseDown.ctrlKey);
-
         void BlockDisabled(EventBase down, int button, bool control) {
-            if (allowed || button != 0 || control) {
-                return;
-            }
-            var target = down.target as VisualElement;
-            bool onControl = target != rightBox && target != right && target != disabledLabel && rightBox.Contains(target);
-            if (!onControl) {
+            if (!allowed && button == 0 && !control && !rightBox.Contains(down.target as VisualElement)) {
                 down.StopImmediatePropagation();
             }
         }
@@ -791,26 +852,20 @@ namespace VAP.Editor {
         }
 
         internal Action AddEnabled(Func<bool> get, Action<bool> set, Func<bool> locked, Func<bool> mixed = null, string tooltip = null) {
-            var label = new Label { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f } };
-            var check = new Toggle();
-            check.style.marginLeft = check.style.marginRight = 0f;
-            check.RegisterValueChangedCallback(change => {
-                if (change.target == check) {
+            var pill = new VAPPill();
+            pill.RegisterValueChangedCallback(change => {
+                if (change.target == pill) {
                     set(change.newValue);
                 }
             });
-            AddRight(label);
-            AddRight(check);
+            AddRight(pill);
             return () => {
                 bool on = get();
                 bool isLocked = locked();
-                label.text = on ? "Enabled" : "Disabled";
-                label.tooltip = isLocked ? "Use Edit in Prefab to change it." : tooltip ?? "";
-                check.tooltip = label.tooltip;
-                check.SetValueWithoutNotify(on);
-                check.showMixedValue = mixed != null && mixed();
-                check.SetEnabled(!isLocked);
-                label.SetEnabled(!isLocked);
+                pill.tooltip = isLocked ? "Use Edit in Prefab to change it." : tooltip ?? "";
+                pill.SetValueWithoutNotify(on);
+                pill.showMixedValue = mixed != null && mixed();
+                pill.SetEnabled(!isLocked);
             };
         }
 
@@ -830,7 +885,7 @@ namespace VAP.Editor {
 
         internal void SetDependencyDisabled(bool disabled) {
             if (disabledLabel == null) {
-                disabledLabel = new Label("Disabled") { style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f } };
+                disabledLabel = new Label("Disabled") { pickingMode = PickingMode.Ignore, style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f } };
                 rightBox.Add(disabledLabel);
             }
             VAPUI.SetVisible(disabledLabel, disabled);
@@ -843,16 +898,9 @@ namespace VAP.Editor {
                 return;
             }
             allowed = on;
-            var toggle = foldout.Q<Toggle>();
-            var arrow = toggle.Q(className: Foldout.checkmarkUssClassName);
-            if (arrow != null) {
-                arrow.style.opacity = on ? 1f : 0.4f;
-            }
+            arrow.style.opacity = on ? 1f : 0.4f;
             toggle.focusable = on && collapsible;
-            var title = toggle.Q<Label>(className: Toggle.textUssClassName);
-            if (title != null) {
-                title.style.color = on ? StyleKeyword.Null : (StyleColor)VAPFoldout.DisabledText;
-            }
+            title.style.color = on ? StyleKeyword.Null : (StyleColor)VAPUI.DisabledText;
             if (!collapsible) {
                 return;
             }

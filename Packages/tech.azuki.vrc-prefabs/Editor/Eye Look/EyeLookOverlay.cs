@@ -54,23 +54,12 @@ namespace VAP.Editor {
 
         VisualElement Pad(bool left, out VisualElement dot) {
             var column = new VisualElement { style = { alignItems = Align.Center, marginLeft = 2f, marginRight = 2f } };
-            var pad = new VisualElement {
-                style = {
-                    width = Size, height = Size, backgroundColor = new Color(0f, 0f, 0f, 0.25f),
-                    borderTopLeftRadius = Size / 2f, borderTopRightRadius = Size / 2f, borderBottomLeftRadius = Size / 2f, borderBottomRightRadius = Size / 2f,
-                    borderTopWidth = 1f, borderBottomWidth = 1f, borderLeftWidth = 1f, borderRightWidth = 1f,
-                    borderTopColor = VAPUI.Separator, borderBottomColor = VAPUI.Separator, borderLeftColor = VAPUI.Separator, borderRightColor = VAPUI.Separator,
-                },
-            };
+            var pad = new VisualElement { style = { width = Size, height = Size, backgroundColor = new Color(0f, 0f, 0f, 0.25f) } };
+            VAPUI.Frame(pad.style, 1f, VAPUI.Separator, Size / 2f);
             var cross = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, left = Size / 2f - 1f, top = 4f, bottom = 4f, width = 1f, backgroundColor = VAPUI.Separator } };
             var across = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = Size / 2f - 1f, left = 4f, right = 4f, height = 1f, backgroundColor = VAPUI.Separator } };
-            dot = new VisualElement {
-                pickingMode = PickingMode.Ignore,
-                style = {
-                    position = Position.Absolute, width = Dot, height = Dot, backgroundColor = VAPUI.Selected,
-                    borderTopLeftRadius = Dot / 2f, borderTopRightRadius = Dot / 2f, borderBottomLeftRadius = Dot / 2f, borderBottomRightRadius = Dot / 2f,
-                },
-            };
+            dot = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, width = Dot, height = Dot, backgroundColor = VAPUI.Selected } };
+            VAPUI.Radius(dot.style, Dot / 2f);
             pad.Add(cross);
             pad.Add(across);
             pad.Add(dot);

@@ -26,7 +26,6 @@ namespace VAP.Editor {
         readonly VisualElement footer;
         readonly bool canAdd;
         bool editable = true, deletable = true;
-        Action<int> selectionChanged;
 
         internal VisualElement Root { get; } = new VisualElement();
         internal Action Moved { get; set; }
@@ -40,27 +39,6 @@ namespace VAP.Editor {
             set => view.reorderable = value;
         }
         internal Action<DropdownMenu, int> ExtraMenu { get; set; }
-        internal int Selected => view.selectedIndex;
-
-        internal Action<int> SelectionChanged {
-            get => selectionChanged;
-            set {
-                selectionChanged = value;
-                view.selectionType = value != null ? SelectionType.Single : SelectionType.None;
-            }
-        }
-
-        internal void Select(int index) {
-            if (view.selectedIndex == index) {
-                return;
-            }
-            if (index < 0) {
-                view.ClearSelection();
-            } else {
-                view.SetSelectionWithoutNotify(new[] { index });
-            }
-            Stripes();
-        }
 
         internal void Header(VisualElement header) {
             header.style.paddingLeft = 20f;
@@ -84,10 +62,7 @@ namespace VAP.Editor {
                 showBorder = true,
                 virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight,
             };
-            view.selectedIndicesChanged += _ => {
-                Stripes();
-                selectionChanged?.Invoke(view.selectedIndex);
-            };
+            view.selectedIndicesChanged += _ => Stripes();
             view.itemIndexChanged += (from, to) => {
                 if (from < Pinned || to < Pinned) {
                     Sync(true);

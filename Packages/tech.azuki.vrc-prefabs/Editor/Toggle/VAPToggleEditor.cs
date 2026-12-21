@@ -40,8 +40,10 @@ namespace VAP.Editor {
             path.style.marginBottom = 2f;
             root.Add(path);
             var list = VAPMenuUI.List();
+            VAPUI.BorderColor(list.style, VAPUI.SkinColor(new Color(0.1f, 0.1f, 0.1f), new Color(0.5f, 0.5f, 0.5f)));
+            list.style.backgroundColor = VAPUI.SkinColor(new Color(0.25f, 0.25f, 0.25f), new Color(0.6f, 0.6f, 0.6f));
             root.Add(list);
-            var row = VAPMenuUI.Row(0, false);
+            var row = VAPMenuUI.Row(false);
             list.Add(row);
             var line = VAPUI.Row();
             line.style.height = VAPMenuUI.RowHeight;
@@ -91,7 +93,7 @@ namespace VAP.Editor {
                 if (next != key) {
                     key = next;
                     header.Clear();
-                    header.Add(VAPMenuUI.Header(steps, null, SyncedBits(isSlider) + " synced bits"));
+                    header.Add(VAPMenuUI.Header(steps, SyncedBits(isSlider) + " synced bits"));
                     line.Clear();
                     name = VAPMenuUI.Name(icon, shortName.Length == 0 ? "No menu path" : shortName, full.Length == 0 ? parameterInfo : full + "\n" + parameterInfo);
                     name.style.marginRight = 8f;

@@ -58,7 +58,7 @@ namespace VAP.Editor {
 
             var box = new VisualElement();
             box.AddToClassList("unity-box");
-            box.style.paddingLeft = box.style.paddingRight = box.style.paddingTop = box.style.paddingBottom = 10f;
+            VAPUI.Padding(box.style, 10f);
             var copy = new Button(() => EditorGUIUtility.systemCopyBuffer = FaceTrackingClipboard.SerializeBlendshapesSets(new[] { ((VAPBlendshapeSetBase)target).blendshapesSet })) {
                 text = CopyContent.text,
                 tooltip = CopyContent.tooltip,

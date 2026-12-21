@@ -10,11 +10,11 @@ namespace VAP.Editor {
         string syncedBits;
 
         protected void Group(VisualElement parent, int start, VisualElement[] configured, VisualElement[] menus, VisualElement audio) {
-            var configuration = VAPBox.Flat("VAP.Expressions.Configuration", "Configuration");
+            var configuration = VAPBox.Flat("Configuration");
             foreach (var element in configured) {
                 configuration.Body.Add(element);
             }
-            var menu = VAPBox.Flat("VAP.Expressions.Menu", "Customize Menu");
+            var menu = VAPBox.Flat("Customize Menu");
             foreach (var element in menus) {
                 menu.Body.Add(element);
             }
@@ -57,36 +57,29 @@ namespace VAP.Editor {
             var root = new VisualElement();
             SubMenusSection section = null;
             VAPExpressions current = null;
-            var menu = new VisualElement();
             var path = MenuPath();
             if (path != null) {
                 path.style.marginBottom = 2f;
-                menu.Add(path);
+                root.Add(path);
             }
             var body = new VisualElement();
-            menu.Add(body);
-            menu.Add(VAPMenuUI.Hint(MenuHint));
-            root.Add(menu);
+            root.Add(body);
+            root.Add(VAPMenuUI.Hint(MenuHint));
             void Refresh() {
                 var expressions = component();
-                if (expressions == null) {
-                    syncedBits = null;
-                    root.style.display = DisplayStyle.None;
+                bool hasMenu = expressions != null && expressions.RootMenus().Count > 0;
+                syncedBits = expressions != null && expressions.ParameterAssets().Count > 0 ? SyncedBits(expressions, expressions.UnsyncedParameters()) : null;
+                VAPUI.SetVisible(root, hasMenu);
+                if (!hasMenu) {
                     return;
                 }
-                root.style.display = DisplayStyle.Flex;
                 if (expressions != current) {
                     current = expressions;
                     section = new SubMenusSection(expressions);
                     body.Clear();
                     body.Add(section.Root);
                 }
-                syncedBits = expressions.ParameterAssets().Count > 0 ? SyncedBits(expressions, expressions.UnsyncedParameters()) : null;
-                bool hasMenu = expressions.RootMenus().Count > 0;
-                VAPUI.SetVisible(menu, hasMenu);
-                if (hasMenu) {
-                    section.Refresh();
-                }
+                section.Refresh();
             }
             Refresh();
             VAPUI.Every(root, 250, Refresh);

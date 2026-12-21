@@ -12,8 +12,6 @@ using nadena.dev.ndmf;
 
 namespace VAP.Editor {
     internal static class FaceTrackingDebugBuild {
-        internal const string ErrorTitle = "VAP BlendShape Set";
-
         internal static string Process(GameObject avatarRoot) {
             var components = avatarRoot.GetComponentsInChildren<VAPFaceTrackingDebug>(true);
             if (components.Length == 0) {

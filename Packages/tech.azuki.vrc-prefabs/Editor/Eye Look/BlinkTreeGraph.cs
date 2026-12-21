@@ -251,8 +251,6 @@ namespace VAP.Editor {
             element.style.width = box.Rect.width;
             element.style.height = box.Rect.height;
             element.style.backgroundColor = Color.Lerp(Ground, box.Color, 0.55f);
-            element.style.borderTopLeftRadius = element.style.borderTopRightRadius = element.style.borderBottomLeftRadius = element.style.borderBottomRightRadius = 4f;
-            element.style.borderTopWidth = element.style.borderBottomWidth = element.style.borderLeftWidth = element.style.borderRightWidth = 1f;
             element.style.paddingTop = PaddingTop;
             element.style.paddingLeft = 6f;
             element.style.paddingRight = 10f;
@@ -288,8 +286,7 @@ namespace VAP.Editor {
             } else if (box.Key == selected) {
                 (color, width) = (SelectedOutline, 2f);
             }
-            element.style.borderTopColor = element.style.borderBottomColor = element.style.borderLeftColor = element.style.borderRightColor = color;
-            element.style.borderTopWidth = element.style.borderBottomWidth = element.style.borderLeftWidth = element.style.borderRightWidth = width;
+            VAPUI.Frame(element.style, width, color, 4f);
         }
 
         void PaintGrid(MeshGenerationContext context) {

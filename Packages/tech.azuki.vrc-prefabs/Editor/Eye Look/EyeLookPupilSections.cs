@@ -29,7 +29,7 @@ namespace VAP.Editor {
         System.Action refreshPupilEnabled;
 
         void BuildPupil(VisualElement root) {
-            pupilRangeBox = VAPBox.Flat("VAP.EyeLook.PupilRange", "Dilation Range");
+            pupilRangeBox = VAPBox.Flat("Dilation Range");
             pupilRangeBox.Overrides = () => PupilRanges.Select(row => Prop(row.field)).Append(Prop(PupilNeutralName)).Append(Prop(PupilDilationName)).ToArray();
             pupilRangeBox.AfterRevert = Rehide;
             refreshPupilEnabled = pupilRangeBox.AddEnabled(() => Prop(PupilDilationName).boolValue, on => {
