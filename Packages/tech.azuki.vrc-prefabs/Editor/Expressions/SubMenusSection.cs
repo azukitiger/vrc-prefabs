@@ -116,48 +116,21 @@ namespace VAP.Editor {
         void Rebuild(List<Entry> entries) {
             Root.Clear();
             updates.Clear();
-            if (entries.Count == 1) {
-                var single = Section(entries[0].menu);
-                single.SetFrame(true);
-                single.RestoreSection = null;
-                Root.Add(single.Root);
-                updates.Add(single.Refresh);
-                return;
-            }
             foreach (var currentEntry in entries) {
                 var entry = currentEntry;
                 var menu = currentEntry.menu;
                 var box = new VisualElement();
-                string openKey = "VAP.SubMenu." + menu.GetInstanceID();
-                var foldout = new Foldout { value = SessionState.GetBool(openKey, false), tooltip = menu.name };
+                var foldout = VAPMenuUI.MenuFoldout(box, currentEntry.steps, "VAP.SubMenu." + menu.GetInstanceID(), entries.Count == 1, !currentEntry.Removed);
+                foldout.tooltip = menu.name;
                 var toggle = foldout.Q<Toggle>();
-                VAPBox.Style(box, foldout);
-                box.style.overflow = Overflow.Hidden;
-                toggle.style.backgroundColor = VAPUI.Separator;
-                VAPUI.Padding(foldout.contentContainer.style, 0f);
-                var steps = VAPMenuUI.Steps(currentEntry.steps);
-                steps.SetEnabled(!currentEntry.Removed);
-                steps.style.justifyContent = Justify.FlexStart;
-                steps.style.marginLeft = -VAPUI.Indent;
-                var input = VAPBox.GrowInput(toggle);
-                input.Add(VAPUI.Grow(steps));
-                var icon = VAPMenuUI.SubMenuIcon();
-                icon.style.marginRight = VAPMenuUI.Pad;
-                icon.style.alignSelf = Align.Center;
-                input.Add(icon);
                 var section = Section(menu);
-                section.SetFrame(false);
                 section.RestoreSection = currentEntry.Removed ? Restore(currentEntry) : null;
                 foldout.Add(section.Root);
                 foldout.RegisterValueChangedCallback(changeEvent => {
-                    if (changeEvent.target == foldout) {
-                        SessionState.SetBool(openKey, changeEvent.newValue);
-                        if (changeEvent.newValue) {
-                            section.Refresh();
-                        }
+                    if (changeEvent.target == foldout && changeEvent.newValue) {
+                        section.Refresh();
                     }
                 });
-                box.Add(foldout);
                 if (currentEntry.parent != null) {
                     VAPUI.ContextMenu(toggle, context => {
                         if (entry.Removed && !owner.IsRemoved(entry.parent, entry.control)) {

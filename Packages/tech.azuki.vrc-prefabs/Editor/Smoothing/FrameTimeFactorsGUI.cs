@@ -9,19 +9,13 @@ using UnityEngine.UIElements;
 
 namespace VAP.Editor {
     internal class FrameTimeFactorsGUI {
-        static readonly GUIContent DefaultsLabel = new GUIContent("Defaults", "Values every avatar with frame time gets.");
-        static readonly GUIContent FactorsLabel = new GUIContent("Custom Factors",
-            "Smoothing gives a smoothing factor for the given speed. Linear gives the value multiplied by the frame time, like StepSizeOne. " +
-            "The parameter name the animators use. At build time it is renamed by its value (like VAP/Smooth/Speed2.5 or VAP/Smooth/Linear2) " +
-            "in the animators here and made global, so equal values share one parameter and different values never clash.");
         const float KindWidth = 80f;
         const float ValueWidth = 50f;
 
         readonly SerializedObject serializedObject;
         readonly string property;
         VAPList list;
-        VisualElement warnings;
-        string warningsKey;
+        readonly List<(string name, string value)> problems = new List<(string, string)>();
 
         internal FrameTimeFactorsGUI(SerializedObject serializedObject, string property) {
             this.serializedObject = serializedObject;
@@ -41,15 +35,7 @@ namespace VAP.Editor {
             return VAPUI.Row(name, kind, value);
         }
 
-        internal VisualElement Build() {
-            var root = new VisualElement();
-            var defaults = VAPUI.Section(root, DefaultsLabel.text, DefaultsLabel.tooltip);
-            foreach (var factor in ContactSmoothingBuild.Defaults()) {
-                var row = Line(new TextField { value = factor.parameter }, new EnumField(factor.kind), new TextField { value = factor.value.ToString(CultureInfo.InvariantCulture) });
-                row.SetEnabled(false);
-                defaults.Add(row);
-            }
-            root.Add(VAPUI.Space(8f));
+        internal void Build(VAPBox box) {
             list = new VAPList(serializedObject, property, () => {
                 var row = new VAPListRow();
                 var parameter = new TextField();
@@ -58,6 +44,8 @@ namespace VAP.Editor {
                 parameter.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter)).stringValue = change.newValue));
                 kind.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)(VAPFrameTime.Kind)change.newValue));
                 value.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)).floatValue = change.newValue));
+                VAPUI.FieldStatus(parameter);
+                VAPUI.FieldStatus(value);
                 row.Root.Add(Line(parameter, kind, value));
                 return row;
             }, (row, element, added) => {
@@ -75,15 +63,20 @@ namespace VAP.Editor {
                 VAPUI.SetOverride(parameter, !added && property.prefabOverride);
                 VAPUI.SetOverride(kind, !added && kindProperty.prefabOverride);
                 VAPUI.SetOverride(value, !added && valueProperty.prefabOverride);
+                var problem = row.Index < problems.Count ? problems[row.Index] : default;
+                VAPUI.SetStatus(parameter.Q<Image>(VAPUI.StatusIconName), problem.name);
+                VAPUI.SetStatus(value.Q<Image>(VAPUI.StatusIconName), problem.value);
             }, element => {
                 element.FindPropertyRelative(nameof(VAPFrameTime.Factor.parameter)).stringValue = "";
                 element.FindPropertyRelative(nameof(VAPFrameTime.Factor.kind)).enumValueIndex = (int)VAPFrameTime.Kind.Smoothing;
                 element.FindPropertyRelative(nameof(VAPFrameTime.Factor.value)).floatValue = 8f;
             }, null);
-            VAPUI.Section(root, FactorsLabel.text, FactorsLabel.tooltip).Add(list.Root);
-            warnings = new VisualElement();
-            root.Add(warnings);
-            return root;
+            foreach (var factor in ContactSmoothingBuild.Defaults()) {
+                var row = Line(new TextField { value = factor.parameter }, new EnumField(factor.kind), new TextField { value = factor.value.ToString(CultureInfo.InvariantCulture) });
+                row.SetEnabled(false);
+                list.AddFixed(row);
+            }
+            list.FillBox(box);
         }
 
         void Write(int index, Action<SerializedProperty> set) {
@@ -96,29 +89,24 @@ namespace VAP.Editor {
         }
 
         internal void Refresh(List<VAPFrameTime.Factor> factors, bool locked) {
-            list.Root.SetEnabled(!locked);
-            list.Refresh(!locked, !locked);
+            var defaults = ContactSmoothingBuild.Defaults().ToList();
             var seen = new HashSet<string>();
-            var problems = new List<string>();
+            problems.Clear();
             foreach (var factor in factors) {
                 string problem = ContactSmoothingBuild.FactorProblem(factor);
+                bool named = !string.IsNullOrEmpty(factor.parameter) && !defaults.Any(candidate => candidate.parameter == factor.parameter);
                 if (problem == null && !seen.Add(factor.parameter)) {
                     problem = $"\"{factor.parameter}\" is already in the list; only the first one is used.";
+                    named = false;
                 }
-
-                if (problem != null) {
-                    problems.Add(problem);
+                if (problem != null && named) {
+                    problems.Add((null, problem));
+                } else {
+                    problems.Add((problem, null));
                 }
             }
-            string key = string.Join("|", problems);
-            if (key == warningsKey) {
-                return;
-            }
-            warningsKey = key;
-            warnings.Clear();
-            foreach (var problem in problems) {
-                warnings.Add(new HelpBox(problem, HelpBoxMessageType.Warning) { style = { marginLeft = 0f, marginRight = 0f } });
-            }
+            list.Root.SetEnabled(!locked);
+            list.Refresh(!locked, !locked);
         }
     }
 }

@@ -33,16 +33,15 @@ namespace VAP.Editor {
               (Owner.overrideDefault && (Owner.defaultOn != source.defaultOn || !Mathf.Approximately(Owner.defaultValue, source.defaultValue)));
 
         VisualElement Top() {
-            var root = VAPMenuUI.Box();
-            var header = new VisualElement();
-            root.Add(header);
+            var menu = VAPBox.Flat("Customize Menu");
+            var root = menu.Root;
             var path = VAPMenuUI.PathField(() => serializedObject, "menuPath", () => Wrapped != null ? MenuPaths.Folder(VRCFuryToggleDefaults.MenuName(Wrapped)) : "", true);
             path.style.marginBottom = 2f;
-            root.Add(path);
+            menu.Body.Add(path);
+            var holder = new VisualElement();
+            menu.Body.Add(holder);
+            menu.Body.Add(VAPMenuUI.Hint("Right-click the item to revert it"));
             var list = VAPMenuUI.List();
-            VAPUI.BorderColor(list.style, VAPUI.SkinColor(new Color(0.1f, 0.1f, 0.1f), new Color(0.5f, 0.5f, 0.5f)));
-            list.style.backgroundColor = VAPUI.SkinColor(new Color(0.25f, 0.25f, 0.25f), new Color(0.6f, 0.6f, 0.6f));
-            root.Add(list);
             var row = VAPMenuUI.Row(false);
             list.Add(row);
             var line = VAPUI.Row();
@@ -92,8 +91,11 @@ namespace VAP.Editor {
                 string next = string.Join("/", steps) + "|" + SyncedBits(isSlider) + "|" + full + "|" + (icon != null ? icon.GetInstanceID() : 0) + "|" + parameterInfo + "|" + isSlider;
                 if (next != key) {
                     key = next;
-                    header.Clear();
-                    header.Add(VAPMenuUI.Header(steps, SyncedBits(isSlider) + " synced bits"));
+                    holder.Clear();
+                    var box = new VisualElement();
+                    VAPMenuUI.MenuFoldout(box, steps, "VAP.Toggle.Menu", true, true).Add(list);
+                    holder.Add(box);
+                    menu.SetHeader("Customize Menu", SyncedBits(isSlider) + " synced bits", false);
                     line.Clear();
                     name = VAPMenuUI.Name(icon, shortName.Length == 0 ? "No menu path" : shortName, full.Length == 0 ? parameterInfo : full + "\n" + parameterInfo);
                     name.style.marginRight = 8f;
@@ -105,7 +107,7 @@ namespace VAP.Editor {
                 } else {
                     toggle.SetValueWithoutNotify(on);
                 }
-                VAPMenuUI.SetEdge(row, Changed(PrefabUtility.GetCorrespondingObjectFromSource(Owner)), ExpressionsOverrides.Bar, true);
+                VAPMenuUI.SetEdge(row, Changed(PrefabUtility.GetCorrespondingObjectFromSource(Owner)), ExpressionsOverrides.Bar, false);
             }
             Refresh();
             VAPUI.Every(root, 250, Refresh);

@@ -34,7 +34,7 @@ namespace VAP.Editor {
                 VAPEditorGUI.Store(Serialized, nameof(VAPExpressions.frameTime), property => property.boolValue = on);
             }, () => Locked, null, "Adds the Frame Time parameters to the avatar.");
             var factors = new FrameTimeFactorsGUI(Serialized, nameof(VAPExpressions.frameTimeFactors));
-            frame.Body.Add(factors.Build());
+            factors.Build(frame);
             var audioSection = VAPBox.Flat("Customize Animator");
             var audio = new VAPBox(key + ".Audio", "Play Audio Clips", false);
             audioSection.Body.Add(audio.Root);

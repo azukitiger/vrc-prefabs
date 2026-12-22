@@ -34,11 +34,6 @@ namespace VAP.Editor {
             Root.Add(warning);
         }
 
-        internal void SetFrame(bool on) {
-            VAPUI.BorderWidth(list.style, on ? 1f : 0f);
-            VAPUI.Radius(list.style, on ? 3f : 0f);
-        }
-
         internal void Refresh() {
             if (asset == null || asset.controls == null) {
                 Root.style.display = DisplayStyle.None;

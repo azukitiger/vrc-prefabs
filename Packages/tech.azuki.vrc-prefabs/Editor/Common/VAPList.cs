@@ -14,6 +14,7 @@ namespace VAP.Editor {
 
     internal class VAPList {
         const float RowPadding = 3f;
+        const float HandleWidth = 15f;
 
         readonly SerializedObject serializedObject;
         readonly string array;
@@ -28,6 +29,7 @@ namespace VAP.Editor {
         readonly VisualElement footer;
         readonly bool canAdd;
         bool editable = true, deletable = true;
+        int fixedCount;
 
         internal VisualElement Root { get; } = new VisualElement();
         internal Action Moved { get; set; }
@@ -43,7 +45,7 @@ namespace VAP.Editor {
         internal Action<DropdownMenu, int> ExtraMenu { get; set; }
 
         internal void Header(VisualElement header) {
-            header.style.paddingLeft = 16f + RowPadding;
+            header.style.paddingLeft = 1f + HandleWidth + RowPadding;
             header.style.paddingRight = 1f + RowPadding;
             Root.Insert(0, header);
         }
@@ -136,13 +138,37 @@ namespace VAP.Editor {
             changed?.Invoke();
         }
 
-        internal void Footer(VisualElement left) {
-            footer.Insert(footer.childCount - 2, left);
+        internal void AddFixed(VisualElement content) {
+            var row = new VisualElement { style = { paddingLeft = HandleWidth + RowPadding, paddingRight = RowPadding, paddingTop = 1f, paddingBottom = 1f } };
+            if (fixedCount % 2 == 1) {
+                row.style.backgroundColor = VAPUI.Stripe;
+            }
+            row.Add(content);
+            Root.Insert(Root.IndexOf(view), row);
+            fixedCount++;
+        }
+
+        internal void FillBox(VAPBox box) {
+            view.showBorder = false;
+            VAPUI.Padding(box.Body.style, 0f);
+            box.Body.Add(Root);
+            footer.Insert(0, new Label("Right-click for more options") {
+                pickingMode = PickingMode.Ignore,
+                style = { fontSize = 10f, opacity = 0.7f, marginLeft = 2f, height = 18f, unityTextAlign = TextAnchor.MiddleLeft },
+            });
+            UpdateFooter();
+            box.Footer().Add(VAPUI.Grow(footer));
+        }
+
+        internal void FooterButtons(VisualElement buttons) {
+            buttons.style.marginRight = 4f;
+            footer.Insert(footer.IndexOf(add), buttons);
             UpdateFooter();
         }
 
         void UpdateFooter() {
-            VAPUI.SetVisible(add, canAdd && editable);
+            VAPUI.SetVisible(add, canAdd);
+            add.SetEnabled(editable);
             VAPUI.SetVisible(footer, canAdd || footer.childCount > 2);
         }
 
@@ -196,7 +222,7 @@ namespace VAP.Editor {
             bool selected = view.selectedIndices.Contains(row.Index);
             if (selected) {
                 item.style.backgroundColor = StyleKeyword.Null;
-            } else if (row.Index % 2 == 1) {
+            } else if ((row.Index + fixedCount) % 2 == 1) {
                 item.style.backgroundColor = VAPUI.Stripe;
             } else {
                 item.style.backgroundColor = Color.clear;
@@ -225,6 +251,7 @@ namespace VAP.Editor {
 
         internal void Sync(bool force) {
             var list = serializedObject.FindProperty(array);
+            VAPUI.SetVisible(view, list != null && list.arraySize > 0);
             if (list == null || !force && items.Count == list.arraySize) {
                 return;
             }

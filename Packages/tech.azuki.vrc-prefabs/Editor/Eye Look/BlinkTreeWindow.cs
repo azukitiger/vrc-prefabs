@@ -133,7 +133,8 @@ namespace VAP.Editor {
             notice.text = Notice(data, locked);
             VAPUI.SetVisible(notice, notice.text.Length > 0);
             VAPUI.SetVisible(editInPrefab, locked);
-            VAPUI.SetVisible(add, eyeLook != null && !locked);
+            VAPUI.SetVisible(add, eyeLook != null);
+            add.SetEnabled(!locked);
             if (eyeLook == null) {
                 graph.Show(new List<BlinkTreeGraph.GraphBox>());
             } else {

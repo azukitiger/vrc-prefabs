@@ -10,18 +10,6 @@ namespace VAP.Editor {
         static readonly Color SlashColor = new Color(0.6f, 0.6f, 0.6f);
         internal static readonly Color RemovedBar = new Color(0.9f, 0.3f, 0.25f);
 
-        internal static VisualElement Box() {
-            var box = new VisualElement();
-            var style = box.style;
-            style.marginTop = 6f;
-            style.paddingLeft = style.paddingRight = 8f;
-            style.paddingTop = 6f;
-            style.paddingBottom = 4f;
-            style.backgroundColor = VAPUI.SkinColor(new Color(0.17f, 0.17f, 0.17f), new Color(0.72f, 0.72f, 0.72f));
-            VAPUI.Frame(style, 1f, VAPUI.SkinColor(new Color(0.1f, 0.1f, 0.1f), new Color(0.55f, 0.55f, 0.55f)));
-            return box;
-        }
-
         internal static VisualElement Steps(List<string> steps) {
             var row = VAPUI.Row();
             row.style.overflow = Overflow.Hidden;
@@ -36,10 +24,30 @@ namespace VAP.Editor {
             return row;
         }
 
-        internal static VisualElement Header(List<string> steps, string bits) {
-            var row = VAPUI.Row(VAPUI.Grow(Steps(steps)), new Label(bits) { style = { fontSize = 10f, unityTextAlign = TextAnchor.MiddleRight, flexShrink = 0f } });
-            row.style.height = VAPUI.Line;
-            return row;
+        internal static Foldout MenuFoldout(VisualElement box, List<string> steps, string openKey, bool openByDefault, bool enabled) {
+            var foldout = new Foldout { value = SessionState.GetBool(openKey, openByDefault) };
+            var toggle = foldout.Q<Toggle>();
+            VAPBox.Style(box, foldout);
+            box.style.overflow = Overflow.Hidden;
+            toggle.style.backgroundColor = VAPUI.Separator;
+            VAPUI.Padding(foldout.contentContainer.style, 0f);
+            var path = Steps(steps);
+            path.SetEnabled(enabled);
+            path.style.justifyContent = Justify.FlexStart;
+            path.style.marginLeft = -VAPUI.Indent;
+            var input = VAPBox.GrowInput(toggle);
+            input.Add(VAPUI.Grow(path));
+            var icon = SubMenuIcon();
+            icon.style.marginRight = Pad;
+            icon.style.alignSelf = Align.Center;
+            input.Add(icon);
+            foldout.RegisterValueChangedCallback(change => {
+                if (change.target == foldout) {
+                    SessionState.SetBool(openKey, change.newValue);
+                }
+            });
+            box.Add(foldout);
+            return foldout;
         }
 
         internal static VisualElement Hint(string text) => new Label(text) { style = { paddingTop = VAPBox.Spacing, fontSize = 10f, unityTextAlign = TextAnchor.MiddleRight } };
@@ -117,11 +125,7 @@ namespace VAP.Editor {
             return sourceObject.FindProperty(property.propertyPath)?.stringValue ?? "";
         }
 
-        internal static VisualElement List() {
-            var list = new VisualElement { style = { overflow = Overflow.Hidden } };
-            VAPUI.Frame(list.style, 1f, VAPUI.Separator, 3f);
-            return list;
-        }
+        internal static VisualElement List() => new VisualElement { style = { overflow = Overflow.Hidden } };
 
         internal static VisualElement Row(bool divider) => new VisualElement {
             style = { paddingLeft = Pad, paddingRight = Pad, paddingTop = 2f, paddingBottom = 2f, borderBottomWidth = divider ? 1f : 0f, borderBottomColor = VAPUI.Separator },

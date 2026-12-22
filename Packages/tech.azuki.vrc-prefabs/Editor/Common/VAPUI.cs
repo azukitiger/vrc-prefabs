@@ -343,11 +343,11 @@ namespace VAP.Editor {
             }
         }
 
-        internal static Image FieldStatus(TextField field) {
+        internal static Image FieldStatus(VisualElement field) {
             var icon = StatusIcon();
             icon.style.position = Position.Absolute;
             icon.style.marginLeft = 0f;
-            var input = field.Q(className: TextField.inputUssClassName);
+            var input = field.Q(className: BaseField<string>.inputUssClassName);
             field.Add(icon);
             if (input != null) {
                 icon.userData = input;
@@ -732,6 +732,8 @@ namespace VAP.Editor {
         readonly Label right;
         readonly VisualElement rightBox;
         VisualElement error;
+        VisualElement footer;
+        bool footerShown = true;
         Label disabledLabel;
         bool allowed = true;
 
@@ -821,6 +823,7 @@ namespace VAP.Editor {
                 }
                 SetOpen(change.newValue);
             });
+            foldout.RegisterValueChangedCallback(_ => SyncFooter());
             toggle.RegisterCallback<PointerDownEvent>(down => BlockDisabled(down, down.button, down.ctrlKey), TrickleDown.TrickleDown);
             toggle.RegisterCallback<MouseDownEvent>(down => BlockDisabled(down, down.button, down.ctrlKey), TrickleDown.TrickleDown);
             VAPUI.ContextMenu(toggle, menu => {
@@ -834,6 +837,32 @@ namespace VAP.Editor {
         void BlockDisabled(EventBase down, int button, bool control) {
             if (!allowed && button == 0 && !control && !rightBox.Contains(down.target as VisualElement)) {
                 down.StopImmediatePropagation();
+            }
+        }
+
+        internal VisualElement Footer() {
+            if (footer == null) {
+                footer = VAPUI.Row();
+                footer.style.height = 26f;
+                footer.style.paddingLeft = 4f;
+                footer.style.paddingRight = 8f;
+                footer.style.borderTopWidth = 1f;
+                footer.style.borderTopColor = VAPUI.Separator;
+                footer.style.borderBottomLeftRadius = footer.style.borderBottomRightRadius = 2f;
+                foldout.hierarchy.Add(footer);
+                SyncFooter();
+            }
+            return footer;
+        }
+
+        internal void ShowFooter(bool shown) {
+            footerShown = shown;
+            SyncFooter();
+        }
+
+        void SyncFooter() {
+            if (footer != null) {
+                VAPUI.SetVisible(footer, footerShown && foldout.value);
             }
         }
 
@@ -851,6 +880,7 @@ namespace VAP.Editor {
             if (foldout.value != open) {
                 foldout.SetValueWithoutNotify(open);
             }
+            SyncFooter();
         }
 
         internal Action AddEnabled(Func<bool> get, Action<bool> set, Func<bool> locked, Func<bool> mixed = null, string tooltip = null) {
@@ -914,6 +944,7 @@ namespace VAP.Editor {
             } else if (on && keepOpenState && IsOpen()) {
                 foldout.SetValueWithoutNotify(true);
             }
+            SyncFooter();
         }
 
         internal void SetHeader(string left, string rightText, bool changed) {
