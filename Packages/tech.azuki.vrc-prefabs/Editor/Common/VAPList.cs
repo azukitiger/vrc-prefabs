@@ -31,6 +31,10 @@ namespace VAP.Editor {
         bool editable = true, deletable = true;
         int fixedCount;
 
+        internal Func<int, SerializedProperty, bool> Changed { get; set; }
+
+        internal Action<int> Revert { get; set; }
+
         internal VisualElement Root { get; } = new VisualElement();
         internal Action Moved { get; set; }
         internal Action<int> Deleted { get; set; }
@@ -149,14 +153,15 @@ namespace VAP.Editor {
         }
 
         internal void FillBox(VAPBox box) {
+            FillBox(box, view, Root, footer);
+            UpdateFooter();
+        }
+
+        internal static void FillBox(VAPBox box, ListView view, VisualElement content, VisualElement footer) {
             view.showBorder = false;
             VAPUI.Padding(box.Body.style, 0f);
-            box.Body.Add(Root);
-            footer.Insert(0, new Label("Right-click for more options") {
-                pickingMode = PickingMode.Ignore,
-                style = { fontSize = 10f, opacity = 0.7f, marginLeft = 2f, height = 18f, unityTextAlign = TextAnchor.MiddleLeft },
-            });
-            UpdateFooter();
+            box.Body.Add(content);
+            footer.Insert(0, VAPUI.FooterHint());
             box.Footer().Add(VAPUI.Grow(footer));
         }
 
@@ -174,7 +179,7 @@ namespace VAP.Editor {
 
         internal void Delete(int index) {
             var list = VAPEditorGUI.Fresh(serializedObject, array);
-            if (index < 0 || index >= list.arraySize) {
+            if (list == null || index < 0 || index >= list.arraySize) {
                 return;
             }
             Deleted?.Invoke(index);
@@ -192,12 +197,18 @@ namespace VAP.Editor {
             rows.Add(row);
             VAPUI.ContextMenu(row.Root, menu => {
                 var list = VAPEditorGUI.Fresh(serializedObject, array);
-                if (row.Index < 0 || row.Index >= list.arraySize) {
+                if (list == null || row.Index < 0 || row.Index >= list.arraySize) {
                     return;
                 }
-                VAPUI.ApplyRevertItems(menu, new[] { list.GetArrayElementAtIndex(row.Index) }, AfterRevert, row.Index < VAPEditorGUI.SourceArraySize(list));
-                ExtraMenu?.Invoke(menu, row.Index);
                 int index = row.Index;
+                if (Changed != null) {
+                    if (Revert != null && Changed(index, list.GetArrayElementAtIndex(index))) {
+                        menu.AppendAction("Revert", _ => Revert(index), editable ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+                    }
+                } else {
+                    VAPUI.ApplyRevertItems(menu, new[] { list.GetArrayElementAtIndex(index) }, AfterRevert, index < VAPEditorGUI.SourceArraySize(list));
+                }
+                ExtraMenu?.Invoke(menu, index);
                 bool can = deletable && (CanDelete == null || CanDelete()) && (CanDeleteAt == null || CanDeleteAt(index));
                 menu.AppendAction("Delete", _ => Delete(index), can ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
             }, false);
@@ -239,12 +250,20 @@ namespace VAP.Editor {
 
         void Update(VAPListRow row) {
             var list = serializedObject.FindProperty(array);
-            if (row.Index < 0 || row.Index >= list.arraySize) {
+            if (list == null || row.Index < 0 || row.Index >= list.arraySize) {
                 return;
             }
-            bool added = row.Index >= VAPEditorGUI.SourceArraySize(list);
             var element = list.GetArrayElementAtIndex(row.Index);
-            VAPUI.SetBar(row.Root, added || element.prefabOverride);
+            bool added;
+            bool changed;
+            if (Changed != null) {
+                added = false;
+                changed = Changed(row.Index, element);
+            } else {
+                added = row.Index >= VAPEditorGUI.SourceArraySize(list);
+                changed = added || element.prefabOverride;
+            }
+            VAPUI.SetBar(row.Root, changed);
             row.Editable = editable;
             bind(row, element, added);
         }

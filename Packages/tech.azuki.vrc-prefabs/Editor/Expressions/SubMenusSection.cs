@@ -12,6 +12,7 @@ namespace VAP.Editor {
 
         class Entry {
             public VRCExpressionsMenu menu;
+            public VRCExpressionsMenu root;
             public List<string> steps;
             public VRCExpressionsMenu parent;
             public int control = -1;
@@ -25,6 +26,7 @@ namespace VAP.Editor {
         string key;
 
         internal VisualElement Root { get; } = new VisualElement();
+        internal VisualElement Lead { get; set; }
 
         internal SubMenusSection(VAPExpressions owner) {
             this.owner = owner;
@@ -39,15 +41,16 @@ namespace VAP.Editor {
                 string label = at ?? (roots.Count == 1 ? RootLabel : $"{RootLabel} ({root.name})");
                 var entry = new Entry {
                     menu = root,
+                    root = root,
                     steps = at != null ? at.Split('/').ToList() : new List<string> { label },
                 };
                 result.Add(entry);
-                Walk(root, at != null ? entry : null, seen, result);
+                Walk(root, root, at != null ? entry : null, seen, result);
             }
             return result;
         }
 
-        void Walk(VRCExpressionsMenu menu, Entry parent, HashSet<VRCExpressionsMenu> seen, List<Entry> result) {
+        void Walk(VRCExpressionsMenu root, VRCExpressionsMenu menu, Entry parent, HashSet<VRCExpressionsMenu> seen, List<Entry> result) {
             if (menu.controls == null) {
                 return;
             }
@@ -66,6 +69,7 @@ namespace VAP.Editor {
 
                 var entry = new Entry {
                     menu = subMenu,
+                    root = root,
                     parent = menu,
                     control = index,
                     steps = parent == null ? new List<string>() : new List<string>(parent.steps),
@@ -80,7 +84,7 @@ namespace VAP.Editor {
                 }
 
                 result.Add(entry);
-                Walk(subMenu, entry, seen, result);
+                Walk(root, subMenu, entry, seen, result);
             }
         }
 
@@ -116,6 +120,20 @@ namespace VAP.Editor {
         void Rebuild(List<Entry> entries) {
             Root.Clear();
             updates.Clear();
+            var groups = entries.GroupBy(entry => entry.root).ToList();
+            var holders = new Dictionary<VRCExpressionsMenu, VisualElement>();
+            foreach (var group in groups) {
+                var root = group.Key;
+                var members = group.ToList();
+                var outer = VAPBox.Group("VAP.Menu." + root.GetInstanceID(), "Menu", "VAP Expressions Menu Icon", groups.Count == 1);
+                holders[root] = outer.Body;
+                if (Lead != null && holders.Count == 1) {
+                    outer.Body.Add(Lead);
+                }
+                outer.Footer().Add(VAPUI.FooterHint());
+                updates.Add(() => outer.SetHeader("Menu", VAPUI.Count(members.Count, "Menu", "Menus"), members.Any(member => ExpressionsOverrides.MenuChanged(owner, member.menu))));
+                Root.Add(outer.Root);
+            }
             foreach (var currentEntry in entries) {
                 var entry = currentEntry;
                 var menu = currentEntry.menu;
@@ -148,7 +166,7 @@ namespace VAP.Editor {
                         section.Refresh();
                     }
                 });
-                Root.Add(box);
+                holders[currentEntry.root].Add(box);
             }
         }
     }

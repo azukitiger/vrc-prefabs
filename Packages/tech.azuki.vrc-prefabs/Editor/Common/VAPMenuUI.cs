@@ -14,6 +14,8 @@ namespace VAP.Editor {
             var row = VAPUI.Row();
             row.style.overflow = Overflow.Hidden;
             row.style.paddingLeft = VAPUI.Indent;
+            row.style.flexShrink = 1f;
+            row.style.minWidth = 0f;
             for (int index = 0; index < steps.Count; index++) {
                 if (index > 0) {
                     row.Add(new Label("/") { style = { color = SlashColor, width = 10f, unityTextAlign = TextAnchor.MiddleCenter, marginLeft = 4f, marginRight = 4f, paddingLeft = 0f, paddingRight = 0f } });
@@ -28,18 +30,19 @@ namespace VAP.Editor {
             var foldout = new Foldout { value = SessionState.GetBool(openKey, openByDefault) };
             var toggle = foldout.Q<Toggle>();
             VAPBox.Style(box, foldout);
-            box.style.overflow = Overflow.Hidden;
-            toggle.style.backgroundColor = VAPUI.Separator;
+            FillTitle(box, toggle);
             VAPUI.Padding(foldout.contentContainer.style, 0f);
             var path = Steps(steps);
             path.SetEnabled(enabled);
             path.style.justifyContent = Justify.FlexStart;
             path.style.marginLeft = -VAPUI.Indent;
             var input = VAPBox.GrowInput(toggle);
-            input.Add(VAPUI.Grow(path));
+            input.Add(path);
             var icon = SubMenuIcon();
             icon.style.marginRight = Pad;
             icon.style.alignSelf = Align.Center;
+            icon.style.marginLeft = StyleKeyword.Auto;
+            icon.style.flexShrink = 0f;
             input.Add(icon);
             foldout.RegisterValueChangedCallback(change => {
                 if (change.target == foldout) {
@@ -50,7 +53,10 @@ namespace VAP.Editor {
             return foldout;
         }
 
-        internal static VisualElement Hint(string text) => new Label(text) { style = { paddingTop = VAPBox.Spacing, fontSize = 10f, unityTextAlign = TextAnchor.MiddleRight } };
+        internal static void FillTitle(VisualElement box, Toggle toggle) {
+            box.style.overflow = Overflow.Hidden;
+            toggle.style.backgroundColor = VAPUI.Separator;
+        }
 
         internal static VisualElement PathField(Func<SerializedObject> serializedObject, string path, Func<string> defaultPath, bool allowRoot) {
             var field = new TextField("Menu Path");

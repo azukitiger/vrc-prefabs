@@ -33,15 +33,16 @@ namespace VAP.Editor {
               (Owner.overrideDefault && (Owner.defaultOn != source.defaultOn || !Mathf.Approximately(Owner.defaultValue, source.defaultValue)));
 
         VisualElement Top() {
-            var menu = VAPBox.Flat("Customize Menu");
+            var menu = VAPBox.Flat("Customize");
             var root = menu.Root;
             var path = VAPMenuUI.PathField(() => serializedObject, "menuPath", () => Wrapped != null ? MenuPaths.Folder(VRCFuryToggleDefaults.MenuName(Wrapped)) : "", true);
             path.style.marginBottom = 2f;
             menu.Body.Add(path);
-            var holder = new VisualElement();
-            menu.Body.Add(holder);
-            menu.Body.Add(VAPMenuUI.Hint("Right-click the item to revert it"));
             var list = VAPMenuUI.List();
+            list.style.marginTop = VAPBox.Spacing;
+            VAPUI.Frame(list.style, 1f, VAPUI.Separator, 3f);
+            list.style.backgroundColor = VAPUI.Separator;
+            menu.Body.Add(list);
             var row = VAPMenuUI.Row(false);
             list.Add(row);
             var line = VAPUI.Row();
@@ -78,24 +79,13 @@ namespace VAP.Editor {
                 bool on = Owner.overrideDefault ? Owner.defaultOn : ownOn;
                 float value = Owner.overrideDefault ? Owner.defaultValue : ownValue;
                 var (fullPath, icon, parameter) = Info();
-                var steps = MenuSection.CleanName(fullPath).Split('/').Select(itemName => itemName.Trim()).Where(itemName => itemName.Length > 0).ToList();
-                if (steps.Count > 0) {
-                    steps.RemoveAt(steps.Count - 1);
-                }
-                if (steps.Count == 0) {
-                    steps.Add("Main Menu");
-                }
                 string full = MenuSection.CleanName(fullPath);
                 string shortName = full.Substring(full.LastIndexOf('/') + 1).Trim();
                 string parameterInfo = MenuSection.ParamInfo(string.IsNullOrEmpty(parameter) ? "VRCFury parameter" : parameter, isSlider ? "Float" : "Bool", SyncedBits(isSlider), true);
-                string next = string.Join("/", steps) + "|" + SyncedBits(isSlider) + "|" + full + "|" + (icon != null ? icon.GetInstanceID() : 0) + "|" + parameterInfo + "|" + isSlider;
+                string next = SyncedBits(isSlider) + "|" + full + "|" + (icon != null ? icon.GetInstanceID() : 0) + "|" + parameterInfo + "|" + isSlider;
                 if (next != key) {
                     key = next;
-                    holder.Clear();
-                    var box = new VisualElement();
-                    VAPMenuUI.MenuFoldout(box, steps, "VAP.Toggle.Menu", true, true).Add(list);
-                    holder.Add(box);
-                    menu.SetHeader("Customize Menu", SyncedBits(isSlider) + " synced bits", false);
+                    menu.SetHeader("Customize", SyncedBits(isSlider) + " synced bits", false);
                     line.Clear();
                     name = VAPMenuUI.Name(icon, shortName.Length == 0 ? "No menu path" : shortName, full.Length == 0 ? parameterInfo : full + "\n" + parameterInfo);
                     name.style.marginRight = 8f;

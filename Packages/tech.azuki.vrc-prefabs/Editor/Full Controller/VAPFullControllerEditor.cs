@@ -49,6 +49,7 @@ namespace VAP.Editor {
                 var section = root.ElementAt(root.IndexOf(top) + 1);
                 Group(root, root.IndexOf(top), new[] { section, extra }, new[] { top }, sections.Audio);
             }
+            root.Add(sections.Preview);
             return VAPPrefabLock.AddEditButton(root, this);
         }
     }

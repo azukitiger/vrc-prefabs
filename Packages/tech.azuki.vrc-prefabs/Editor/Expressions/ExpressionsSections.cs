@@ -21,6 +21,8 @@ namespace VAP.Editor {
         VAPExpressions Owner => editor.target as VAPExpressions;
         SerializedObject Serialized => editor.serializedObject;
         bool Locked => VAPPrefabLock.IsFromPrefab(Owner);
+        internal VisualElement Preview => Clips.Preview.Root;
+
         PlayAudioClipsGUI Clips => clips ??= new PlayAudioClipsGUI(Serialized, nameof(VAPExpressions.audioClips));
 
         List<AnimatorController> AudioControllers() =>
@@ -35,18 +37,15 @@ namespace VAP.Editor {
             }, () => Locked, null, "Adds the Frame Time parameters to the avatar.");
             var factors = new FrameTimeFactorsGUI(Serialized, nameof(VAPExpressions.frameTimeFactors));
             factors.Build(frame);
-            var audioSection = VAPBox.Flat("Customize Animator");
-            var audio = new VAPBox(key + ".Audio", "Play Audio Clips", false);
-            audioSection.Body.Add(audio.Root);
-            audio.Body.Add(Clips.Build(() => {
+            var audio = Clips.Build(() => {
                 var list = AudioControllers();
                 return list.Select(controller => (controller, list.Count > 1));
-            }));
+            });
             void Refresh() {
                 bool show = Owner != null && (visible == null || visible());
                 VAPUI.SetVisible(frame.Root, show);
                 var list = show ? AudioControllers() : new List<AnimatorController>();
-                VAPUI.SetVisible(audioSection.Root, list.Count > 0);
+                VAPUI.SetVisible(audio, list.Count > 0);
                 if (!show) {
                     return;
                 }
@@ -55,12 +54,10 @@ namespace VAP.Editor {
                 enabled();
                 frame.SetHeader("Frame Time", null, VRCFuryWrap.Changed(frameTime) || VRCFuryWrap.Changed(Serialized.FindProperty(nameof(VAPExpressions.frameTimeFactors))));
                 factors.Refresh(Owner.frameTimeFactors, Locked);
-                int count = list.Sum(controller => Clips.Found(controller).Count);
-                audio.SetHeader("Play Audio Clips", VAPUI.Count(count, "Play Audio", "Play Audios"), list.Any(controller => Clips.AnyChanged(controller, PlayAudioClipsBuild.Prefix(controller))));
             }
             Refresh();
             VAPUI.Every(root, 500, Refresh);
-            Audio = audioSection.Root;
+            Audio = audio;
             root.Add(Audio);
             root.Add(frame.Root);
             root.Add(new ParameterNamesGUI(editor, ParameterNamesSpec.EyeLook).Root);

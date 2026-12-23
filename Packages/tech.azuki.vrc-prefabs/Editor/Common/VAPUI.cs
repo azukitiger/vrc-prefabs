@@ -177,6 +177,14 @@ namespace VAP.Editor {
 
         internal static readonly Color IconRed = new Color32(205, 65, 48, 255);
 
+        internal static Label FooterHint() => new Label("Right-click for more options") {
+            pickingMode = PickingMode.Ignore,
+            style = { fontSize = 10f, opacity = 0.7f, marginLeft = 2f, height = Line, unityTextAlign = TextAnchor.MiddleLeft },
+        };
+
+        internal static Texture2D PackageIcon(string name) =>
+            AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/tech.azuki.vrc-prefabs/Editor/Icons/" + (Pro ? "d_" : "") + name + ".png");
+
         internal static Color LinkColor => SkinColor(new Color(0.3f, 0.7f, 1f), new Color(0.1f, 0.45f, 0.9f));
 
         internal static Button LinkButton(Action click) {
@@ -736,6 +744,7 @@ namespace VAP.Editor {
         bool footerShown = true;
         Label disabledLabel;
         bool allowed = true;
+        bool filled;
 
         internal VisualElement Root { get; }
         internal VisualElement Body => foldout.contentContainer;
@@ -785,6 +794,12 @@ namespace VAP.Editor {
             return box;
         }
 
+        internal static VAPBox Group(string key, string text, string icon, bool open) {
+            var box = new VAPBox(key, text, false, open);
+            box.AddRight(new Image { image = VAPUI.PackageIcon(icon), pickingMode = PickingMode.Ignore, style = { width = 16f, height = 16f, flexShrink = 0f } });
+            return box;
+        }
+
         internal VAPBox(string key, string text, bool persistent = true, bool openByDefault = false, bool collapsible = true) {
             this.key = key;
             this.persistent = persistent;
@@ -805,7 +820,7 @@ namespace VAP.Editor {
                 toggle.focusable = false;
                 title.style.marginLeft = 4f;
             }
-            rightBox = new VisualElement { pickingMode = PickingMode.Ignore, style = { flexGrow = 1f, flexShrink = 1f, minWidth = 0f, maxWidth = Length.Percent(60f), marginLeft = StyleKeyword.Auto, marginRight = 8f, flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.FlexEnd } };
+            rightBox = new VisualElement { pickingMode = PickingMode.Ignore, style = { flexGrow = 1f, flexShrink = 1000f, minWidth = 0f, maxWidth = Length.Percent(60f), marginLeft = StyleKeyword.Auto, marginRight = 8f, flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.FlexEnd } };
             right = new Label { pickingMode = PickingMode.Ignore, style = { unityTextAlign = TextAnchor.MiddleRight, fontSize = 10f, flexShrink = 1f, minWidth = 0f, overflow = Overflow.Hidden, whiteSpace = WhiteSpace.NoWrap, textOverflow = TextOverflow.Ellipsis } };
             rightBox.Add(right);
             GrowInput(toggle).Add(rightBox);
@@ -830,6 +845,7 @@ namespace VAP.Editor {
                 if (Overrides != null) {
                     VAPUI.ApplyRevertItems(menu, Overrides() ?? Array.Empty<SerializedProperty>(), AfterRevert);
                 }
+                Menu?.Invoke(menu);
             });
             Root.Add(foldout);
         }
@@ -838,6 +854,21 @@ namespace VAP.Editor {
             if (!allowed && button == 0 && !control && !rightBox.Contains(down.target as VisualElement)) {
                 down.StopImmediatePropagation();
             }
+        }
+
+        internal void Steps(List<string> steps) {
+            VAPUI.SetVisible(title, false);
+            var path = VAPMenuUI.Steps(steps);
+            path.style.justifyContent = Justify.FlexStart;
+            path.style.marginLeft = -VAPUI.Indent;
+            rightBox.parent.Insert(rightBox.parent.IndexOf(rightBox), path);
+        }
+
+        internal Action<DropdownMenu> Menu { get; set; }
+
+        internal void FillTitle() {
+            filled = true;
+            VAPMenuUI.FillTitle(Root, toggle);
         }
 
         internal VisualElement Footer() {
@@ -952,7 +983,11 @@ namespace VAP.Editor {
                 foldout.text = left;
             }
             right.text = rightText ?? "";
-            VAPUI.SetBar(Root, changed);
+            if (filled) {
+                VAPMenuUI.SetEdge(toggle, changed, ExpressionsOverrides.Bar, false);
+            } else {
+                VAPUI.SetBar(Root, changed);
+            }
         }
 
         bool IsOpen() => persistent ? EditorPrefs.GetBool(key, openByDefault) : SessionState.GetBool(key, openByDefault);

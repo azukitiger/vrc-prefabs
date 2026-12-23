@@ -46,6 +46,7 @@ namespace VAP.Editor {
             }));
             root.Add(clips.Build(() => ((VAPPlayAudioClips)target).controller is AnimatorController animatorController && clips.Found(animatorController).Count > 0
                 ? new[] { (animatorController, false) } : Enumerable.Empty<(AnimatorController, bool)>()));
+            root.Add(clips.Preview.Root);
             VAPInspectorHeader.Attach(root, "VRC Animator Play Audio Clips", this);
             return root;
         }

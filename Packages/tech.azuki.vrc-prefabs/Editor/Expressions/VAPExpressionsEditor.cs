@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine.UIElements;
 
 namespace VAP.Editor {
     public abstract class VAPExpressionsEditor : UnityEditor.Editor {
-        const string MenuHint = "Right-click an item to remove, restore or revert it";
-
         string syncedBits;
 
         protected void Group(VisualElement parent, int start, VisualElement[] configured, VisualElement[] menus, VisualElement audio) {
@@ -14,19 +13,21 @@ namespace VAP.Editor {
             foreach (var element in configured) {
                 configuration.Body.Add(element);
             }
-            var menu = VAPBox.Flat("Customize Menu");
+            var menu = VAPBox.Flat("Customize");
             foreach (var element in menus) {
                 menu.Body.Add(element);
             }
+            menu.Body.Add(audio);
             bool? arranged = null;
             void Arrange() {
-                menu.SetHeader("Customize Menu", syncedBits, false);
+                menu.SetHeader("Customize", syncedBits, false);
+                VAPUI.SetVisible(menu.Root, menu.Body.Children().Any(child => child.style.display.value != DisplayStyle.None));
                 bool locked = VAPPrefabLock.IsFromPrefab(target);
                 if (arranged == locked) {
                     return;
                 }
                 arranged = locked;
-                var order = locked ? new[] { menu.Root, audio, configuration.Root } : new[] { configuration.Root, menu.Root, audio };
+                var order = locked ? new[] { menu.Root, configuration.Root } : new[] { configuration.Root, menu.Root };
                 for (int index = 0; index < order.Length; index++) {
                     parent.Insert(start + index, order[index]);
                 }
@@ -58,13 +59,8 @@ namespace VAP.Editor {
             SubMenusSection section = null;
             VAPExpressions current = null;
             var path = MenuPath();
-            if (path != null) {
-                path.style.marginBottom = 2f;
-                root.Add(path);
-            }
             var body = new VisualElement();
             root.Add(body);
-            root.Add(VAPMenuUI.Hint(MenuHint));
             void Refresh() {
                 var expressions = component();
                 bool hasMenu = expressions != null && expressions.RootMenus().Count > 0;
@@ -75,7 +71,7 @@ namespace VAP.Editor {
                 }
                 if (expressions != current) {
                     current = expressions;
-                    section = new SubMenusSection(expressions);
+                    section = new SubMenusSection(expressions) { Lead = path };
                     body.Clear();
                     body.Add(section.Root);
                 }

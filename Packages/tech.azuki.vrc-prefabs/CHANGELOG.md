@@ -1,3 +1,6 @@
+# Version 3.10.0
+- Update UI for many components.
+
 # Version 3.9.6
 - UI improvements.
 - Better component layouts.
