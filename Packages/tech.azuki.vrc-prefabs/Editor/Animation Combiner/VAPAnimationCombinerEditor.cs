@@ -51,7 +51,7 @@ namespace VAP.Editor {
             var root = new VisualElement();
             var content = new VisualElement();
             root.Add(content);
-            var start = new PropertyField(serializedObject.FindProperty(nameof(VAPAnimationCombiner.startingPoint)), StartLabel.text) { tooltip = StartLabel.tooltip };
+            var start = VAPUI.Field(serializedObject.FindProperty(nameof(VAPAnimationCombiner.startingPoint)), StartLabel);
             content.Add(start);
             list = new VAPList(serializedObject, nameof(VAPAnimationCombiner.entries), MakeRow, BindRow, property => {
                 property.FindPropertyRelative(nameof(VAPAnimationCombiner.Entry.animation)).objectReferenceValue = null;

@@ -52,7 +52,6 @@ namespace VAP.Editor {
         TextField output, timerParameter;
         System.Action outputPlaceholder, timerPlaceholder;
         Button timerLink;
-        string messagesKey;
 
         public override VisualElement CreateInspectorGUI() {
             var root = new VisualElement();
@@ -66,7 +65,7 @@ namespace VAP.Editor {
             drop = new Factor(this, nameof(VAPSmoothing.decreaseSmoothing), nameof(VAPSmoothing.decreaseCustomSpeed), null);
             smoothingSection.Add(rise.Root);
             smoothingSection.Add(drop.Root);
-            smoothingSection.Add(Field(nameof(VAPSmoothing.passes), PassesLabel));
+            smoothingSection.Add(VAPUI.Field(nameof(VAPSmoothing.passes), PassesLabel));
             output = Text(nameof(VAPSmoothing.outputParameter), OutputLabel);
             outputPlaceholder = VAPUI.Placeholder(output, () => Single ? ContactSmoothingBuild.Output((VAPSmoothing)target, ContactSmoothingBuild.Input((VAPSmoothing)target)) : null);
             VAPUI.DividedSection(content, "Output").Add(output);
@@ -103,7 +102,6 @@ namespace VAP.Editor {
             return VAPPrefabLock.AddEditButton(root, this);
         }
 
-        static PropertyField Field(string path, GUIContent label) => new PropertyField { bindingPath = path, label = label.text, tooltip = label.tooltip };
 
         static TextField Text(string path, GUIContent label) {
             var field = new TextField(label.text) { bindingPath = path, tooltip = label.tooltip };
@@ -326,15 +324,7 @@ namespace VAP.Editor {
                     }
                 }
             }
-            string key = string.Join("|", list.Select(item => item.type + item.text));
-            if (key == messagesKey) {
-                return;
-            }
-            messagesKey = key;
-            messages.Clear();
-            foreach (var (text, type) in list) {
-                messages.Add(new HelpBox(text, type));
-            }
+            VAPUI.SetMessages(messages, list);
         }
 
         static string Display(string value) {

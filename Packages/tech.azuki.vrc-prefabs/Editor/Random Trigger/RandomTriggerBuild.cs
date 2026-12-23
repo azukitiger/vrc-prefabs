@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -207,7 +206,6 @@ namespace VAP.Editor {
         internal static VRC_AvatarParameterDriver.Parameter Add(string name, float value) =>
             new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Add, name = name, value = value };
 
-        static string Number(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
         class Builder {
             readonly VAPRandomTrigger trigger;
@@ -371,20 +369,21 @@ namespace VAP.Editor {
 
             Motion TriggerMotion(int index) {
                 var on = outputs[index];
-                string name = "Trigger " + on.parameter + " " + Number(on.value);
+                string name = "Trigger " + on.parameter + " " + AnimatorAssets.Number(on.value);
                 var curve = new AnimationClip { name = name + " Curve" };
                 AnimationUtility.SetEditorCurve(curve, EditorCurveBinding.FloatCurve("", typeof(Animator), Curve(trigger)), PhaseCurve(trigger.phaseTransition == VAPRandomTrigger.PhaseTransition.Linear, Duration, trigger.phaseUpEnd, trigger.phaseStayEnd));
                 made.Add(curve);
                 var line = Tree(name + " Value", BlendTreeType.Simple1D, Curve(trigger),
-                    new ChildMotion { threshold = 0f, motion = Clip(name + " Off", null, null), timeScale = 1f },
-                    new ChildMotion { threshold = 1f, motion = Clip(name + " On", null, on), timeScale = 1f });
+                    AnimatorAssets.Child(Clip(name + " Off", null, null), null, 0f),
+                    AnimatorAssets.Child(Clip(name + " On", null, on), null, 1f));
                 return Tree(name, BlendTreeType.Direct, null,
-                    new ChildMotion { motion = curve, timeScale = 1f, directBlendParameter = ControllerCopy.DirectWeight },
-                    new ChildMotion { motion = line, timeScale = 1f, directBlendParameter = ControllerCopy.DirectWeight });
+                    AnimatorAssets.Child(curve, ControllerCopy.DirectWeight),
+                    AnimatorAssets.Child(line, ControllerCopy.DirectWeight));
             }
 
             BlendTree Tree(string name, BlendTreeType type, string parameter, params ChildMotion[] children) {
-                var tree = new BlendTree { name = name, blendType = type, blendParameter = parameter ?? "", useAutomaticThresholds = false, hideFlags = HideFlags.HideInHierarchy, children = children };
+                var tree = AnimatorAssets.Tree(name, type, parameter ?? "", children);
+                tree.hideFlags = HideFlags.HideInHierarchy;
                 made.Add(tree);
                 return tree;
             }
@@ -400,50 +399,19 @@ namespace VAP.Editor {
                 return clip;
             }
 
-            AnimatorState State(string name, Motion motion, Vector3 position) {
-                var state = machine.AddState(name, position);
-                state.motion = motion;
-                state.writeDefaultValues = true;
-                made.Add(state);
-                return state;
-            }
+            AnimatorState State(string name, Motion motion, Vector3 position) => AnimatorAssets.State(machine, name, motion, position, made);
 
-            AnimatorStateTransition Transition(AnimatorState from, AnimatorState to, float? exitTime, params (AnimatorConditionMode mode, float threshold, string parameter)[] conditions) {
-                var transition = from.AddTransition(to);
-                transition.duration = 0f;
-                transition.hasFixedDuration = true;
-                transition.hasExitTime = exitTime.HasValue;
-                transition.exitTime = exitTime ?? 0f;
-                foreach (var (mode, threshold, parameter) in conditions) {
-                    transition.AddCondition(mode, threshold, parameter);
-                }
-                made.Add(transition);
-                return transition;
-            }
+            AnimatorStateTransition Transition(AnimatorState from, AnimatorState to, float? exitTime, params (AnimatorConditionMode mode, float threshold, string parameter)[] conditions) =>
+                AnimatorAssets.Transition(from, to, exitTime, conditions, made);
 
             static VRC_AvatarParameterDriver.Parameter Copy(string source, string name, bool flip) =>
                 new VRC_AvatarParameterDriver.Parameter { type = VRC_AvatarParameterDriver.ChangeType.Copy, source = source, name = name, convertRange = flip, sourceMin = 0f, sourceMax = 1f, destMin = flip ? 1f : 0f, destMax = flip ? 0f : 1f };
 
-            void Driver(AnimatorState state, List<VRC_AvatarParameterDriver.Parameter> parameters, bool localOnly = true) {
-                var driver = ScriptableObject.CreateInstance<VRCAvatarParameterDriver>();
-                driver.hideFlags = HideFlags.HideInHierarchy;
-                driver.localOnly = synced && localOnly;
-                driver.parameters = parameters;
-                state.behaviours = new StateMachineBehaviour[] { driver };
-                made.Add(driver);
-            }
+            void Driver(AnimatorState state, List<VRC_AvatarParameterDriver.Parameter> parameters, bool localOnly = true) =>
+                AnimatorAssets.Driver(state, parameters, made).localOnly = synced && localOnly;
 
-            static void Parameter(AnimatorController controller, string name, AnimatorControllerParameterType type, float value) {
-                if (controller.parameters.Any(parameter => parameter.name == name)) {
-                    return;
-                }
-                controller.AddParameter(new AnimatorControllerParameter {
-                    name = name,
-                    type = type,
-                    defaultFloat = value,
-                    defaultBool = value > 0.5f,
-                });
-            }
+            static void Parameter(AnimatorController controller, string name, AnimatorControllerParameterType type, float value) =>
+                AnimatorAssets.Parameter(controller, name, type, value, 0, value > 0.5f);
         }
     }
 

@@ -193,15 +193,14 @@ namespace VAP.Editor {
                     var subtree = data.Tree(child.tree);
                     return subtree != null ? TreeTitle(subtree) : ValueText(kind, child);
                 case VAPEyeLook.BlinkTreeType.Cartesian2D:
-                    return "(" + Number(child.position.x) + ", " + Number(child.position.y) + ")";
+                    return "(" + AnimatorAssets.Number(child.position.x) + ", " + AnimatorAssets.Number(child.position.y) + ")";
                 default:
-                    return Number(child.threshold);
+                    return AnimatorAssets.Number(child.threshold);
             }
         }
 
-        internal static string Number(float value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
-        internal static string ValueText(BlinkTreeKind kind, VAPEyeLook.BlinkChild child) => kind.ValueName + " " + Number(child.blink);
+        internal static string ValueText(BlinkTreeKind kind, VAPEyeLook.BlinkChild child) => kind.ValueName + " " + AnimatorAssets.Number(child.blink);
 
         internal static Color TypeColor(VAPEyeLook.BlinkTreeType type) => type switch {
             VAPEyeLook.BlinkTreeType.Direct => BlinkTreeGraph.DirectColor,

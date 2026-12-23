@@ -80,12 +80,7 @@ namespace VAP.Editor {
         }
 
         void Write(int index, Action<SerializedProperty> set) {
-            var items = VAPEditorGUI.Fresh(serializedObject, property);
-            if (index < 0 || index >= items.arraySize) {
-                return;
-            }
-            set(items.GetArrayElementAtIndex(index));
-            serializedObject.ApplyModifiedProperties();
+            VAPEditorGUI.WriteElement(serializedObject, property, index, set);
         }
 
         internal void Refresh(List<VAPFrameTime.Factor> factors, bool locked) {

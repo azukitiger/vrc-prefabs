@@ -777,13 +777,9 @@ namespace VAP.Editor {
 
 
         void Write(string array, int index, Action<SerializedProperty> set) {
-            var list = VAPEditorGUI.Fresh(serializedObject, array);
-            if (index < 0 || index >= list.arraySize) {
-                return;
+            if (VAPEditorGUI.WriteElement(serializedObject, array, index, set)) {
+                Refresh();
             }
-            set(list.GetArrayElementAtIndex(index));
-            serializedObject.ApplyModifiedProperties();
-            Refresh();
         }
 
         void Sides(string array, int index, int side) {

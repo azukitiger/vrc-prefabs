@@ -99,40 +99,6 @@ namespace VAP.Editor {
             return filled;
         }
 
-        public static int FillEmpty(SerializedProperty target, SerializedProperty source) {
-            EnsureArrays(target);
-            EnsureArrays(source);
-            int filled = 0;
-            foreach (var (namesPath, multipliersPath) in new[] {
-                         ("faceTrackingBlendshapeNames", "faceTrackingBlendshapeMultipliers"),
-                         ("visemeBlendshapeNames", "visemeBlendshapeMultipliers") }) {
-                var targetNames = target.FindPropertyRelative(namesPath);
-                var targetMultipliers = target.FindPropertyRelative(multipliersPath);
-                var sourceNames = source.FindPropertyRelative(namesPath);
-                var sourceMultipliers = source.FindPropertyRelative(multipliersPath);
-                if (targetNames == null || sourceNames == null) {
-                    continue;
-                }
-
-                int count = Math.Min(targetNames.arraySize, sourceNames.arraySize);
-                for (int index = 0; index < count; index++) {
-                    var property = targetNames.GetArrayElementAtIndex(index);
-                    string text = sourceNames.GetArrayElementAtIndex(index).stringValue;
-                    if (!string.IsNullOrEmpty(property.stringValue) || string.IsNullOrEmpty(text)) {
-                        continue;
-                    }
-
-                    property.stringValue = text;
-                    if (targetMultipliers != null && sourceMultipliers != null && index < targetMultipliers.arraySize && index < sourceMultipliers.arraySize) {
-                        targetMultipliers.GetArrayElementAtIndex(index).floatValue = sourceMultipliers.GetArrayElementAtIndex(index).floatValue;
-                    }
-
-                    filled++;
-                }
-            }
-            return filled;
-        }
-
         public static void Clear(SerializedProperty set) {
             EnsureArrays(set);
             foreach (var property in new[] { "faceTrackingBlendshapeNames", "visemeBlendshapeNames" }) {
@@ -216,12 +182,7 @@ namespace VAP.Editor {
                 result.warnings.Add("\"Use All Tracking Keys\" is off, so only the basic keys are used in game.");
             }
 
-            if (recordUndo) {
-                serializedObject.ApplyModifiedProperties();
-            } else {
-                serializedObject.ApplyModifiedPropertiesWithoutUndo();
-            }
-
+            VAPEditorGUI.ApplyProperties(serializedObject, recordUndo);
             return result;
         }
 

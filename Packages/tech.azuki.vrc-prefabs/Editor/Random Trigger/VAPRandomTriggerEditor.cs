@@ -18,7 +18,6 @@ namespace VAP.Editor {
         readonly List<Action> linkRefreshers = new List<Action>();
         readonly List<VisualElement> repeatFields = new List<VisualElement>();
         VAPList outputs;
-        string messagesKey;
 
         public override VisualElement CreateInspectorGUI() {
             var root = new VisualElement();
@@ -203,12 +202,7 @@ namespace VAP.Editor {
         }
 
         void Write(int index, Action<SerializedProperty> set) {
-            var items = VAPEditorGUI.Fresh(serializedObject, nameof(VAPRandomTrigger.outputs));
-            if (index < 0 || index >= items.arraySize) {
-                return;
-            }
-            set(items.GetArrayElementAtIndex(index));
-            serializedObject.ApplyModifiedProperties();
+            VAPEditorGUI.WriteElement(serializedObject, nameof(VAPRandomTrigger.outputs), index, set);
         }
 
         void Refresh() {
@@ -245,15 +239,7 @@ namespace VAP.Editor {
                     list.Add(($"Uses {synced.Count} synced bit{(synced.Count == 1 ? "" : "s")}: " + string.Join(", ", synced) + ".", HelpBoxMessageType.Info));
                 }
             }
-            string key = string.Join("|", list.Select(item => item.type + item.text));
-            if (key == messagesKey) {
-                return;
-            }
-            messagesKey = key;
-            messages.Clear();
-            foreach (var (text, type) in list) {
-                messages.Add(new HelpBox(text, type));
-            }
+            VAPUI.SetMessages(messages, list);
         }
     }
 }

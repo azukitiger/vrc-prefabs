@@ -144,7 +144,7 @@ namespace VAP.Editor {
         }
 
         static PropertyField Field(string path, GUIContent label) {
-            var field = new PropertyField { bindingPath = path, label = label.text, tooltip = label.tooltip };
+            var field = VAPUI.Field(path, label);
             field.AddToClassList(BaseField<int>.alignedFieldUssClassName);
             return field;
         }
@@ -784,12 +784,7 @@ namespace VAP.Editor {
         }
 
         void SetName(int index, string value) {
-            var list = NormalNames();
-            if (index < 0 || index >= list.arraySize) {
-                return;
-            }
-            list.GetArrayElementAtIndex(index).stringValue = value;
-            serializedObject.ApplyModifiedProperties();
+            VAPEditorGUI.WriteElement(serializedObject, nameof(VAPSkinnedMeshRenderer.normalBlendShapes), index, element => element.stringValue = value);
         }
 
         HashSet<string> Added() {

@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 using VRC.SDK3.Avatars.Components;
@@ -24,7 +23,7 @@ namespace VAP.Editor {
         public override VisualElement CreateInspectorGUI() {
             var root = new VisualElement();
             var fields = new VisualElement();
-            fields.Add(new PropertyField(serializedObject.FindProperty("meshes"), MeshesLabel.text) { tooltip = MeshesLabel.tooltip });
+            fields.Add(VAPUI.Field(serializedObject.FindProperty("meshes"), MeshesLabel));
             fields.Add(VAPUI.PickerField(TargetLabel.text, TargetLabel.tooltip, "blendshapesSet.setName", () => VAPEditorGUI.AvatarSets(Descriptor).Keys, "No Blendshapes Sets on this avatar", () => serializedObject));
             var format = new TextField(FormatLabel.text) { bindingPath = "nameFormat", tooltip = FormatLabel.tooltip };
             format.AddToClassList(TextField.alignedFieldUssClassName);

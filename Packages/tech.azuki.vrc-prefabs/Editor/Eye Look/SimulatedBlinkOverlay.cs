@@ -51,12 +51,7 @@ namespace VAP.Editor {
                     SimulatedBlink.Changed += Refresh;
                     TrackingSimulation.Changed += Refresh;
                     Refresh();
-                    for (var element = parent; element != null; element = element.parent) {
-                        if (element.ClassListContains("unity-overlay")) {
-                            element.Query<Label>(className: "overlay-header__title").ForEach(label => label.style.display = DisplayStyle.None);
-                            break;
-                        }
-                    }
+                    VRCGizmos.HideOverlayTitle(this);
                 });
                 RegisterCallback<DetachFromPanelEvent>(_ => {
                     SimulatedBlink.Changed -= Refresh;
@@ -107,17 +102,13 @@ namespace VAP.Editor {
             }
         }
 
-        class EyesPopup : PopupWindowContent {
+        class EyesPopup : VAPPopup {
             VisualElement leftDot, rightDot;
             VisualElement sliders;
 
             public override Vector2 GetWindowSize() => new Vector2(380f, 370f);
 
-            public override void OnGUI(Rect rect) { }
-
-            public override void OnOpen() {
-                var root = editorWindow.rootVisualElement;
-                VAPUI.Padding(root.style, 4f);
+            protected override void Build(VisualElement root) {
                 var eyes = new VisualElement { style = { alignSelf = Align.Center } };
                 root.Add(eyes);
                 eyes.Add(EyeLookOverlay.Labels(() => TrackingSimulation.Linked, value => TrackingSimulation.Linked = value));
@@ -273,14 +264,10 @@ namespace VAP.Editor {
             return sliders;
         }
 
-        class FacePopup : PopupWindowContent {
+        class FacePopup : VAPPopup {
             public override Vector2 GetWindowSize() => new Vector2(380f, 420f);
 
-            public override void OnGUI(Rect rect) { }
-
-            public override void OnOpen() {
-                var root = editorWindow.rootVisualElement;
-                VAPUI.Padding(root.style, 4f);
+            protected override void Build(VisualElement root) {
                 root.Add(Sliders(Enumerable.Range(TrackingSimulation.EyeKeyCount, TrackingSimulation.KeyCount - TrackingSimulation.EyeKeyCount).ToList(), true));
                 TrackingSimulation.Changed += CloseWhenOff;
             }

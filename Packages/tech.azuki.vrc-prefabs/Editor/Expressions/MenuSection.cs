@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEditor;
@@ -229,7 +228,7 @@ namespace VAP.Editor {
             string name = parameter.name;
             if (control != null && parameter.valueType != VRCExpressionParameters.ValueType.Bool) {
                 float value = control.value;
-                name += " = " + (parameter.valueType == VRCExpressionParameters.ValueType.Int ? Mathf.RoundToInt(value).ToString() : value.ToString("0.###", CultureInfo.InvariantCulture));
+                name += " = " + (parameter.valueType == VRCExpressionParameters.ValueType.Int ? Mathf.RoundToInt(value).ToString() : AnimatorAssets.Number(value));
             }
             return ParamInfo(name, parameter.valueType.ToString(), synced ? VAPExpressions.SyncedBits(parameter) : 0, synced);
         }

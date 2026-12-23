@@ -110,18 +110,16 @@ namespace VAP.Editor {
                 if (motion == null || written.Count == 0) {
                     return motion;
                 }
-                var reset = new AnimationClip { name = "VAP Reset " + (written.Count == 1 ? written.First() : label), hideFlags = HideFlags.HideInHierarchy };
-                foreach (string parameter in written.OrderBy(name => name)) {
-                    AnimationUtility.SetEditorCurve(reset, EditorCurveBinding.FloatCurve("", typeof(Animator), parameter), new AnimationCurve(new Keyframe(0f, 0f)));
-                }
+                var reset = AnimatorAssets.ParameterClip("VAP Reset " + (written.Count == 1 ? written.First() : label), written.OrderBy(name => name).Select(parameter => (parameter, 0f)));
+                reset.hideFlags = HideFlags.HideInHierarchy;
                 saveAsset?.Invoke(reset);
-                var resetChild = new ChildMotion { motion = reset, timeScale = 1f, directBlendParameter = Weight };
+                var resetChild = AnimatorAssets.Child(reset, Weight);
                 if (motion is BlendTree tree && tree.blendType == BlendTreeType.Direct) {
                     tree.children = new[] { resetChild }.Concat(tree.children).ToArray();
                     return tree;
                 }
                 var wrap = new BlendTree { name = motion.name, blendType = BlendTreeType.Direct, hideFlags = HideFlags.HideInHierarchy };
-                wrap.children = new[] { resetChild, new ChildMotion { motion = motion, timeScale = 1f, directBlendParameter = Weight } };
+                wrap.children = new[] { resetChild, AnimatorAssets.Child(motion, Weight) };
                 saveAsset?.Invoke(wrap);
                 return wrap;
             }

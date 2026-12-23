@@ -247,16 +247,9 @@ namespace VAP.Editor {
         static Motion StepTree(VAPEyeLook eyeLook, int sideIndex, bool blink, List<Object> made) {
             string side = SideName(sideIndex) + " Pupil";
             T Hidden<T>(T item) where T : Object => ControllerCopy.AddHidden(made, item);
-            AnimationClip Clip(string name, float value) {
-                var clip = Hidden(new AnimationClip { name = name });
-                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), Pass(sideIndex)), new AnimationCurve(new Keyframe(0f, value)));
-                return clip;
-            }
-            Motion Line(string name, string parameter, params (float threshold, Motion motion)[] children) {
-                var tree = Hidden(new BlendTree { name = name, blendType = BlendTreeType.Simple1D, blendParameter = parameter, useAutomaticThresholds = false });
-                tree.children = children.Select(child => new ChildMotion { motion = child.motion, threshold = child.threshold, timeScale = 1f }).ToArray();
-                return tree;
-            }
+            AnimationClip Clip(string name, float value) => Hidden(AnimatorAssets.ParameterClip(name, new[] { (Pass(sideIndex), value) }));
+            Motion Line(string name, string parameter, params (float threshold, Motion motion)[] children) =>
+                Hidden(AnimatorAssets.Tree(name, BlendTreeType.Simple1D, parameter, children.Select(child => AnimatorAssets.Child(child.motion, null, child.threshold))));
             var shut = Clip("VAP " + side + " Blink", 1f);
             var open = Clip("VAP " + side + " Open", 0f);
             Motion rest = open;
@@ -402,27 +395,13 @@ namespace VAP.Editor {
 
             T Made<T>(T item) where T : Object => ControllerCopy.AddHidden(made, item);
 
-            AnimationClip Aap(string name, IEnumerable<(string parameter, float value)> values) {
-                var clip = Made(new AnimationClip { name = name });
-                foreach (var (parameter, value) in values) {
-                    AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), parameter), new AnimationCurve(new Keyframe(0f, value)));
-                }
-                return clip;
-            }
+            AnimationClip Aap(string name, IEnumerable<(string parameter, float value)> values) => Made(AnimatorAssets.ParameterClip(name, values));
 
             AnimationClip Aap(string name, string parameter, float value) => Aap(name, new[] { (parameter, value) });
 
-            static ChildMotion Child(Motion motion, string weight = Weight, float threshold = 0f) =>
-                new ChildMotion { motion = motion, directBlendParameter = weight, threshold = threshold, timeScale = 1f };
+            static ChildMotion Child(Motion motion, string weight = Weight, float threshold = 0f) => AnimatorAssets.Child(motion, weight, threshold);
 
-            BlendTree Tree(string name, BlendTreeType type, string parameter, IEnumerable<ChildMotion> children) {
-                var tree = Made(new BlendTree { name = name, blendType = type, useAutomaticThresholds = false });
-                if (parameter != null) {
-                    tree.blendParameter = parameter;
-                }
-                tree.children = children.ToArray();
-                return tree;
-            }
+            BlendTree Tree(string name, BlendTreeType type, string parameter, IEnumerable<ChildMotion> children) => Made(AnimatorAssets.Tree(name, type, parameter, children));
 
             BlendTree Direct(string name, params ChildMotion[] children) => Tree(name, BlendTreeType.Direct, null, children);
 

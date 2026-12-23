@@ -547,6 +547,18 @@ namespace VAP.Editor {
             return row;
         }
 
+        internal static void SetMessages(VisualElement messages, List<(string text, HelpBoxMessageType type)> list) {
+            string key = string.Join("|", list.Select(item => item.type + item.text));
+            if (messages.userData as string == key) {
+                return;
+            }
+            messages.userData = key;
+            messages.Clear();
+            foreach (var (text, type) in list) {
+                messages.Add(new HelpBox(text, type));
+            }
+        }
+
         internal static HelpBoxMessageType Type(MessageType type) {
             if (type == MessageType.Error) {
                 return HelpBoxMessageType.Error;
@@ -602,6 +614,12 @@ namespace VAP.Editor {
             field.RegisterCallback<FocusOutEvent>(_ => Update());
             return Update;
         }
+
+        internal static UnityEditor.UIElements.PropertyField Field(string path, GUIContent label) =>
+            new UnityEditor.UIElements.PropertyField { bindingPath = path, label = label.text, tooltip = label.tooltip };
+
+        internal static UnityEditor.UIElements.PropertyField Field(SerializedProperty property, GUIContent label) =>
+            new UnityEditor.UIElements.PropertyField(property, label.text) { tooltip = label.tooltip };
 
         internal static UnityEditor.UIElements.ToolbarSearchField Search(Action<string> changed) {
             var field = new UnityEditor.UIElements.ToolbarSearchField();

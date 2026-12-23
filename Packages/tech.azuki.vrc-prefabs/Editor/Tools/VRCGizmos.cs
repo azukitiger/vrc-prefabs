@@ -658,21 +658,14 @@ namespace VAP.Editor {
             return list;
         }
 
-        class ListPopup : PopupWindowContent {
+        class ListPopup : VAPPopup {
             public override Vector2 GetWindowSize() {
                 var items = Listed();
                 float label = items.Count == 0 ? 180f : items.Max(component => EditorStyles.label.CalcSize(new GUIContent(component.name)).x + 20f);
                 return new Vector2(Mathf.Clamp(label + 90f, 240f, 700f), Mathf.Clamp(items.Count, 1, 20) * 20f + 38f);
             }
 
-            public override void OnGUI(Rect rect) { }
-
-            public override void OnOpen() {
-                var root = editorWindow.rootVisualElement;
-                root.style.paddingLeft = 4f;
-                root.style.paddingRight = 4f;
-                root.style.paddingTop = 4f;
-                root.style.paddingBottom = 4f;
+            protected override void Build(VisualElement root) {
                 var scroll = new ScrollView(ScrollViewMode.Vertical);
                 scroll.Add(ListView());
                 root.Add(scroll);
@@ -695,12 +688,7 @@ namespace VAP.Editor {
                 }
                 EditorToolbarUtility.SetupChildrenAsButtonStrip(this);
                 RegisterCallback<AttachToPanelEvent>(_ => {
-                    for (var element = parent; element != null; element = element.parent) {
-                        if (element.ClassListContains("unity-overlay")) {
-                            element.Query<Label>(className: "overlay-header__title").ForEach(label => label.style.display = DisplayStyle.None);
-                            break;
-                        }
-                    }
+                    HideOverlayTitle(this);
                 });
             }
         }
@@ -756,6 +744,15 @@ namespace VAP.Editor {
                 base.Refresh();
                 if (!selectedOnly) {
                     this.Query<Image>().ForEach(image => image.tintColor = new Color(IconOff.r, IconOff.g, IconOff.b, 0.4f));
+                }
+            }
+        }
+
+        internal static void HideOverlayTitle(VisualElement element) {
+            for (var ancestor = element.parent; ancestor != null; ancestor = ancestor.parent) {
+                if (ancestor.ClassListContains("unity-overlay")) {
+                    ancestor.Query<Label>(className: "overlay-header__title").ForEach(label => label.style.display = DisplayStyle.None);
+                    break;
                 }
             }
         }

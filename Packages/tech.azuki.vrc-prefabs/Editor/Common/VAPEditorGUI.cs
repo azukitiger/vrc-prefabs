@@ -17,6 +17,16 @@ namespace VAP.Editor {
             serializedObject.ApplyModifiedProperties();
         }
 
+        internal static bool WriteElement(SerializedObject serializedObject, string path, int index, Action<SerializedProperty> write) {
+            var array = Fresh(serializedObject, path);
+            if (index < 0 || index >= array.arraySize) {
+                return false;
+            }
+            write(array.GetArrayElementAtIndex(index));
+            serializedObject.ApplyModifiedProperties();
+            return true;
+        }
+
         internal static string MenuName(string name) => name.Replace("/", "\u2215");
 
         internal const string NotInAvatar = "This VAP component is not inside an avatar, so it won't do anything.";

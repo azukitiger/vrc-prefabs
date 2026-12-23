@@ -52,7 +52,7 @@ namespace VAP.Editor {
             root.Add(multi);
             single = new VisualElement();
             root.Add(single);
-            meshes = new PropertyField(serializedObject.FindProperty("meshes"), MeshesLabel.text) { tooltip = MeshesLabel.tooltip };
+            meshes = VAPUI.Field(serializedObject.FindProperty("meshes"), MeshesLabel);
             single.Add(meshes);
             single.Add(VAPUI.Space(4f));
 

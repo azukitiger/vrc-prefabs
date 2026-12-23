@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
@@ -154,16 +153,15 @@ namespace VAP.Editor {
 
         internal static bool IsCustom(string smoothing) => string.IsNullOrEmpty(smoothing);
 
-        static string Number(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
         static string DefaultFor(VAPFrameTime.Kind kind, float value) =>
-            Defaults().FirstOrDefault(factor => factor.kind == kind && Number(factor.value) == Number(value))?.parameter;
+            Defaults().FirstOrDefault(factor => factor.kind == kind && AnimatorAssets.Number(factor.value) == AnimatorAssets.Number(value))?.parameter;
 
         internal static string CustomParameter(float speed) =>
-            DefaultFor(VAPFrameTime.Kind.Smoothing, speed) ?? Prefix + "Speed" + Number(speed);
+            DefaultFor(VAPFrameTime.Kind.Smoothing, speed) ?? Prefix + "Speed" + AnimatorAssets.Number(speed);
 
         internal static string ValueName(VAPFrameTime.Factor factor) =>
-            factor.kind == VAPFrameTime.Kind.Linear ? DefaultFor(factor.kind, factor.value) ?? Prefix + "Linear" + Number(factor.value) : CustomParameter(factor.value);
+            factor.kind == VAPFrameTime.Kind.Linear ? DefaultFor(factor.kind, factor.value) ?? Prefix + "Linear" + AnimatorAssets.Number(factor.value) : CustomParameter(factor.value);
 
         internal static string SpeedParameter(string smoothing, float customSpeed) {
             if (smoothing == VAPSmoothing.None) {
@@ -579,7 +577,7 @@ namespace VAP.Editor {
             }
 
             var made = new List<Object>();
-            var controller = FrameTimeController(speeds, linear, contacts, made);
+            var controller = new FrameTimeBuilder(made).Controller(speeds, linear, contacts);
             foreach (var asset in made) {
                 saveAsset?.Invoke(asset);
             }
@@ -643,192 +641,175 @@ namespace VAP.Editor {
                 && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(source, out string guid, out long _) && guid == FrameTimePrefabGuid;
         }
 
-        static AnimatorController FrameTimeController(Dictionary<string, float> speeds, Dictionary<string, float> linear,
-            List<(VAPSmoothing smoothing, Contact contact)> contacts, List<Object> made) {
-            var controller = new AnimatorController { name = "VAP Frame Time Controller" };
-            made.Add(controller);
-            AddFloat(controller, Weight, 1f);
-            AddFloat(controller, TimeName, 0f);
-            AddFloat(controller, LastTimeName, 0f);
-            AddFloat(controller, FrameTime, 0f);
-            foreach (var parameter in linear.Keys) {
-                AddFloat(controller, parameter, 0f);
+        class FrameTimeBuilder {
+            readonly List<Object> made;
+
+            internal FrameTimeBuilder(List<Object> made) {
+                this.made = made;
             }
 
-            var groups = speeds.GroupBy(pair => pair.Value, pair => pair.Key).Select(group => (speed: group.Key, parameters: group.ToArray())).ToList();
-            var rates = groups.ToDictionary(group => group.parameters[0], group => group.parameters[0] + "K");
-            foreach (var parameter in speeds.Keys) {
-                AddFloat(controller, parameter, 0f);
+            internal AnimatorController Controller(Dictionary<string, float> speeds, Dictionary<string, float> linear, List<(VAPSmoothing smoothing, Contact contact)> contacts) {
+                var controller = new AnimatorController { name = "VAP Frame Time Controller" };
+                made.Add(controller);
+                AddFloat(controller, Weight, 1f);
+                AddFloat(controller, TimeName, 0f);
+                AddFloat(controller, LastTimeName, 0f);
+                AddFloat(controller, FrameTime, 0f);
+                foreach (var parameter in linear.Keys) {
+                    AddFloat(controller, parameter, 0f);
+                }
+
+                var groups = speeds.GroupBy(pair => pair.Value, pair => pair.Key).Select(group => (speed: group.Key, parameters: group.ToArray())).ToList();
+                var rates = groups.ToDictionary(group => group.parameters[0], group => group.parameters[0] + "K");
+                foreach (var parameter in speeds.Keys) {
+                    AddFloat(controller, parameter, 0f);
+                }
+
+                foreach (var root in rates.Values) {
+                    AddFloat(controller, root, 0f);
+                }
+
+                var time = new AnimationClip { name = "Time" };
+                AnimationUtility.SetEditorCurve(time, EditorCurveBinding.FloatCurve("", typeof(Animator), TimeName),
+                    AnimationCurve.Linear(0f, 0f, 10000000f, 10000000f));
+                made.Add(time);
+
+                var reset = new List<string> { TimeName, LastTimeName, FrameTime };
+                reset.AddRange(speeds.Keys.Concat(rates.Values).Concat(linear.Keys));
+                var children = new List<ChildMotion>
+                {
+                    Child(time, Weight),
+                    Child(Clip("Frame Time & Last Time", new[] { FrameTime, LastTimeName }, 1f), TimeName),
+                    Child(Clip("Frame Time -1", new[] { FrameTime }, -1f), LastTimeName),
+                    Child(Clip("Smoothing Values", groups.Select(group => (rates[group.parameters[0]], group.speed)).Concat(linear.Select(pair => (pair.Key, pair.Value)))), FrameTime),
+                };
+                foreach (var (_, parameters) in groups) {
+                    string parameter = parameters[0];
+                    var steps = new ChildMotion[SpeedSteps.Length];
+                    for (int index = 0; index < steps.Length; index++) {
+                        steps[index] = Child(Clip(parameter + " " + AnimatorAssets.Number(SpeedValues[index]),
+                            parameters, SpeedValues[index]), Weight, SpeedSteps[index]);
+                    }
+
+                    children.Add(Child(Tree(string.Join(", ", parameters), BlendTreeType.Simple1D, rates[parameter], steps), Weight));
+                }
+                var single = SingleFrame();
+                foreach (var (smoothing, contact) in contacts) {
+                    children.AddRange(ContactTree(smoothing, contact, controller, reset, single));
+                }
+
+                children.Insert(0, Child(Clip("Reset AAP", reset.Distinct(), 0f), Weight));
+                Layer(controller, "VAP Smoothing", Tree("VAP Smoothing", BlendTreeType.Direct, null, children.ToArray()));
+                return controller;
             }
 
-            foreach (var root in rates.Values) {
-                AddFloat(controller, root, 0f);
+            void Layer(AnimatorController controller, string name, Motion motion) {
+                var machine = new AnimatorStateMachine { name = name, hideFlags = HideFlags.HideInHierarchy };
+                var state = machine.AddState(name);
+                state.motion = motion;
+                state.writeDefaultValues = true;
+                machine.defaultState = state;
+                made.Add(machine);
+                made.Add(state);
+                controller.layers = new[] { new AnimatorControllerLayer { name = name, defaultWeight = 1f, stateMachine = machine } };
             }
 
-            var time = new AnimationClip { name = "Time" };
-            AnimationUtility.SetEditorCurve(time, EditorCurveBinding.FloatCurve("", typeof(Animator), TimeName),
-                AnimationCurve.Linear(0f, 0f, 10000000f, 10000000f));
-            made.Add(time);
+            IEnumerable<ChildMotion> ContactTree(VAPSmoothing smoothing, Contact contact, AnimatorController controller, List<string> reset, AnimationClip single) {
+                bool split = smoothing != null && smoothing.splitSmoothing;
+                string increase = smoothing == null ? contact.speed : SpeedParameter(smoothing.smoothing, smoothing.customSpeed);
+                string decrease = split ? SpeedParameter(smoothing.decreaseSmoothing, smoothing.decreaseCustomSpeed) : null;
+                foreach (string parameter in new[] { contact.input, contact.output, contact.pass, contact.delta, increase, decrease }.Where(parameterName => parameterName != null).Distinct()) {
+                    AddFloat(controller, parameter, 0f);
+                }
+                foreach (var (name, value) in contact.reads ?? Array.Empty<(string, float)>()) {
+                    AddFloat(controller, name, value);
+                }
 
-            var reset = new List<string> { TimeName, LastTimeName, FrameTime };
-            reset.AddRange(speeds.Keys.Concat(rates.Values).Concat(linear.Keys));
-            var children = new List<ChildMotion>
+                if (contact.timer != null) {
+                    AddFloat(controller, contact.timer, 0f);
+                    AddFloat(controller, StepSize, 0f);
+                }
+
+                reset.AddRange(new[] { contact.output, contact.pass, contact.delta, contact.timer }.Where(parameter => parameter != null));
+                string N(string label) => contact.output + " " + label;
+                var outClip = Clip(contact.output, new[] { contact.output }, 1f);
+                var passClip = contact.pass == null ? null : Clip(contact.pass, new[] { contact.pass }, 1f);
+                ChildMotion[] Write(string pass, string output) => passClip == null
+                    ? new[] { Child(outClip, output) }
+                    : new[] { Child(passClip, pass), Child(outClip, output) };
+                BlendTree keep = null, step = null, snap = null;
+                Motion Follow(string speed, string label) {
+                    if (speed == null) {
+                        return snap ??= Tree(N("Direct"), BlendTreeType.Direct, null, Write(contact.input, contact.input));
+                    }
+
+                    keep ??= Tree(N("Output"), BlendTreeType.Direct, null, Write(contact.pass, contact.output));
+                    step ??= contact.target != null
+                        ? Tree(N("Input"), BlendTreeType.Direct, null, Child(contact.target(made), Weight), Child(outClip, contact.pass))
+                        : Tree(N("Input"), BlendTreeType.Direct, null, Write(contact.input, contact.pass ?? contact.input));
+                    return Tree(N(label), BlendTreeType.Simple1D, speed, Child(keep, Weight, 0f), Child(step, Weight, 1f));
+                }
+
+                var children = new List<ChildMotion>();
+                if (!split) {
+                    children.Add(Child(Follow(increase, "Smooth Setup"), Weight));
+                } else {
+                    children.Add(Child(Clip(N("Delta 1"), new[] { contact.delta }, 1f), contact.input));
+                    children.Add(Child(Clip(N("Delta -1"), new[] { contact.delta }, -1f), contact.output));
+                    children.Add(Child(Tree(N("Direction"), BlendTreeType.Simple1D, contact.delta,
+                        Child(Follow(decrease, "Drop"), Weight, 0.00001f),
+                        Child(Follow(increase, "Rise"), Weight, 0.00002f)), Weight));
+                }
+                if (contact.timer != null) {
+                    var timerClip = Clip(contact.timer, new[] { contact.timer }, 1f);
+                    var count = Tree(N("Timer Count"), BlendTreeType.Direct, null, Child(timerClip, contact.timer), Child(timerClip, StepSize));
+                    float start = smoothing.timerStart;
+                    var steps = !smoothing.splitTimer || smoothing.timerReset + 0.00001f >= start
+                        ? new[] { Child(single, Weight, start), Child(count, Weight, start + 0.00001f) }
+                        : TimerSplit(smoothing, start, single, Tree(N("Timer Continue"), BlendTreeType.Simple1D, contact.timer,
+                            Child(single, Weight, 0f), Child(count, Weight, 0.00001f)), count);
+                    children.Add(Child(Tree(N("Timer"), BlendTreeType.Simple1D, contact.input, steps), Weight));
+                }
+                return children;
+            }
+
+            static ChildMotion[] TimerSplit(VAPSmoothing smoothing, float start, Motion reset, Motion between, Motion count) => new[]
             {
-                Child(time, Weight),
-                Child(Clip("Frame Time & Last Time", new[] { FrameTime, LastTimeName }, 1f, made), TimeName),
-                Child(Clip("Frame Time -1", new[] { FrameTime }, -1f, made), LastTimeName),
-                Child(Clip("Smoothing Values", groups.Select(group => (rates[group.parameters[0]], group.speed)).Concat(linear.Select(pair => (pair.Key, pair.Value))), made), FrameTime),
+                Child(reset, Weight, smoothing.timerReset),
+                Child(between, Weight, smoothing.timerReset + 0.00001f),
+                Child(between, Weight, start),
+                Child(count, Weight, start + 0.00001f),
             };
-            foreach (var (_, parameters) in groups) {
-                string parameter = parameters[0];
-                var steps = new ChildMotion[SpeedSteps.Length];
-                for (int index = 0; index < steps.Length; index++) {
-                    steps[index] = Child(Clip(parameter + " " + SpeedValues[index].ToString("0.###", CultureInfo.InvariantCulture),
-                        parameters, SpeedValues[index], made), Weight, SpeedSteps[index]);
-                }
 
-                children.Add(Child(Tree(string.Join(", ", parameters), BlendTreeType.Simple1D, rates[parameter], made, steps), Weight));
-            }
-            var single = SingleFrame(made);
-            foreach (var (smoothing, contact) in contacts) {
-                children.AddRange(ContactTree(smoothing, contact, controller, reset, single, made));
+            AnimationClip SingleFrame() {
+                var clip = new AnimationClip { name = "Ignore" };
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("_ignored", typeof(GameObject), "m_IsActive"),
+                    new AnimationCurve(new Keyframe(0f, 0f)));
+                made.Add(clip);
+                return clip;
             }
 
-            children.Insert(0, Child(Clip("Reset AAP", reset.Distinct(), 0f, made), Weight));
-            Layer(controller, "VAP Smoothing", Tree("VAP Smoothing", BlendTreeType.Direct, null, made, children.ToArray()), made);
-            return controller;
+            static void AddFloat(AnimatorController controller, string name, float value) =>
+                AnimatorAssets.Parameter(controller, name, AnimatorControllerParameterType.Float, value);
+
+            AnimationClip Clip(string name, IEnumerable<string> parameters, float value) =>
+                Clip(name, parameters.Select(parameter => (parameter, value)));
+
+            AnimationClip Clip(string name, IEnumerable<(string parameter, float value)> values) {
+                var clip = AnimatorAssets.ParameterClip(name, values);
+                made.Add(clip);
+                return clip;
+            }
+
+            BlendTree Tree(string name, BlendTreeType type, string parameter, params ChildMotion[] children) {
+                var tree = AnimatorAssets.Tree(name, type, parameter, children);
+                tree.hideFlags = HideFlags.HideInHierarchy;
+                made.Add(tree);
+                return tree;
+            }
+
+            static ChildMotion Child(Motion motion, string weight, float threshold = 0f) => AnimatorAssets.Child(motion, weight, threshold);
         }
-
-        static void Layer(AnimatorController controller, string name, Motion motion, List<Object> made) {
-            var machine = new AnimatorStateMachine { name = name, hideFlags = HideFlags.HideInHierarchy };
-            var state = machine.AddState(name);
-            state.motion = motion;
-            state.writeDefaultValues = true;
-            machine.defaultState = state;
-            made.Add(machine);
-            made.Add(state);
-            controller.layers = new[] { new AnimatorControllerLayer { name = name, defaultWeight = 1f, stateMachine = machine } };
-        }
-
-        static IEnumerable<ChildMotion> ContactTree(VAPSmoothing smoothing, Contact contact, AnimatorController controller, List<string> reset, AnimationClip single, List<Object> made) {
-            bool split = smoothing != null && smoothing.splitSmoothing;
-            string increase = smoothing == null ? contact.speed : SpeedParameter(smoothing.smoothing, smoothing.customSpeed);
-            string decrease = split ? SpeedParameter(smoothing.decreaseSmoothing, smoothing.decreaseCustomSpeed) : null;
-            foreach (string parameter in new[] { contact.input, contact.output, contact.pass, contact.delta, increase, decrease }.Where(parameterName => parameterName != null).Distinct()) {
-                AddFloat(controller, parameter, 0f);
-            }
-            foreach (var (name, value) in contact.reads ?? Array.Empty<(string, float)>()) {
-                AddFloat(controller, name, value);
-            }
-
-            if (contact.timer != null) {
-                AddFloat(controller, contact.timer, 0f);
-                AddFloat(controller, StepSize, 0f);
-            }
-
-            reset.AddRange(new[] { contact.output, contact.pass, contact.delta, contact.timer }.Where(parameter => parameter != null));
-            string N(string label) => contact.output + " " + label;
-            var outClip = Clip(contact.output, new[] { contact.output }, 1f, made);
-            var passClip = contact.pass == null ? null : Clip(contact.pass, new[] { contact.pass }, 1f, made);
-            ChildMotion[] Write(string pass, string output) => passClip == null
-                ? new[] { Child(outClip, output) }
-                : new[] { Child(passClip, pass), Child(outClip, output) };
-            BlendTree keep = null, step = null, snap = null;
-            Motion Follow(string speed, string label) {
-                if (speed == null) {
-                    return snap ??= Tree(N("Direct"), BlendTreeType.Direct, null, made, Write(contact.input, contact.input));
-                }
-
-                keep ??= Tree(N("Output"), BlendTreeType.Direct, null, made, Write(contact.pass, contact.output));
-                step ??= contact.target != null
-                    ? Tree(N("Input"), BlendTreeType.Direct, null, made, Child(contact.target(made), Weight), Child(outClip, contact.pass))
-                    : Tree(N("Input"), BlendTreeType.Direct, null, made, Write(contact.input, contact.pass ?? contact.input));
-                return Tree(N(label), BlendTreeType.Simple1D, speed, made, Child(keep, Weight, 0f), Child(step, Weight, 1f));
-            }
-
-            var children = new List<ChildMotion>();
-            if (!split) {
-                children.Add(Child(Follow(increase, "Smooth Setup"), Weight));
-            } else {
-                children.Add(Child(Clip(N("Delta 1"), new[] { contact.delta }, 1f, made), contact.input));
-                children.Add(Child(Clip(N("Delta -1"), new[] { contact.delta }, -1f, made), contact.output));
-                children.Add(Child(Tree(N("Direction"), BlendTreeType.Simple1D, contact.delta, made,
-                    Child(Follow(decrease, "Drop"), Weight, 0.00001f),
-                    Child(Follow(increase, "Rise"), Weight, 0.00002f)), Weight));
-            }
-            if (contact.timer != null) {
-                var timerClip = Clip(contact.timer, new[] { contact.timer }, 1f, made);
-                var count = Tree(N("Timer Count"), BlendTreeType.Direct, null, made, Child(timerClip, contact.timer), Child(timerClip, StepSize));
-                float start = smoothing.timerStart;
-                var steps = !smoothing.splitTimer || smoothing.timerReset + 0.00001f >= start
-                    ? new[] { Child(single, Weight, start), Child(count, Weight, start + 0.00001f) }
-                    : TimerSplit(smoothing, start, single, Tree(N("Timer Continue"), BlendTreeType.Simple1D, contact.timer, made,
-                        Child(single, Weight, 0f), Child(count, Weight, 0.00001f)), count);
-                children.Add(Child(Tree(N("Timer"), BlendTreeType.Simple1D, contact.input, made, steps), Weight));
-            }
-            return children;
-        }
-
-        static ChildMotion[] TimerSplit(VAPSmoothing smoothing, float start, Motion reset, Motion between, Motion count) => new[]
-        {
-            Child(reset, Weight, smoothing.timerReset),
-            Child(between, Weight, smoothing.timerReset + 0.00001f),
-            Child(between, Weight, start),
-            Child(count, Weight, start + 0.00001f),
-        };
-
-        static AnimationClip SingleFrame(List<Object> made) {
-            var clip = new AnimationClip { name = "Ignore" };
-            AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("_ignored", typeof(GameObject), "m_IsActive"),
-                new AnimationCurve(new Keyframe(0f, 0f)));
-            made.Add(clip);
-            return clip;
-        }
-
-        static void AddFloat(AnimatorController controller, string name, float value) {
-            if (controller.parameters.Any(parameter => parameter.name == name)) {
-                return;
-            }
-
-            controller.AddParameter(new AnimatorControllerParameter {
-                name = name,
-                type = AnimatorControllerParameterType.Float,
-                defaultFloat = value,
-            });
-        }
-
-        static AnimationClip Clip(string name, IEnumerable<string> parameters, float value, List<Object> made) =>
-            Clip(name, parameters.Select(parameter => (parameter, value)), made);
-
-        static AnimationClip Clip(string name, IEnumerable<(string parameter, float value)> values, List<Object> made) {
-            var clip = new AnimationClip { name = name };
-            foreach (var (parameter, value) in values) {
-                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), parameter),
-                    new AnimationCurve(new Keyframe(0f, value)));
-            }
-
-            made.Add(clip);
-            return clip;
-        }
-
-        static BlendTree Tree(string name, BlendTreeType type, string parameter, List<Object> made, params ChildMotion[] children) {
-            var tree = new BlendTree {
-                name = name,
-                blendType = type,
-                useAutomaticThresholds = false,
-                hideFlags = HideFlags.HideInHierarchy,
-            };
-            if (parameter != null) {
-                tree.blendParameter = parameter;
-            }
-
-            tree.children = children;
-            made.Add(tree);
-            return tree;
-        }
-
-        static ChildMotion Child(Motion motion, string weight, float threshold = 0f) =>
-            new ChildMotion { motion = motion, directBlendParameter = weight, threshold = threshold, timeScale = 1f };
     }
 
 #if VAP_NDMF

@@ -200,11 +200,6 @@ namespace VAP.Editor {
             internal string faceTrackingLeftX, faceTrackingLeftY, faceTrackingRightX, faceTrackingRightY, faceTrackingLidLeft, faceTrackingLidRight;
         }
 
-        internal static string[] RawEyelids() {
-            var names = Resolve(new OldPrefab[0]);
-            return new[] { names.rawLidLeft, names.rawLidRight };
-        }
-
         internal static string[] Eyelids() {
             var names = Resolve(new OldPrefab[0]);
             return new[] { names.outputLidLeft, names.outputLidRight };
@@ -581,13 +576,7 @@ namespace VAP.Editor {
 
             T Made<T>(T item) where T : Object => ControllerCopy.AddHidden(made, item);
 
-            AnimationClip Clip(string name, params (string path, Type type, string property, float value)[] curves) {
-                var clip = Made(new AnimationClip { name = name });
-                foreach (var (path, type, property, value) in curves) {
-                    AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, type, property), new AnimationCurve(new Keyframe(0f, value)));
-                }
-                return clip;
-            }
+            AnimationClip Clip(string name, params (string path, Type type, string property, float value)[] curves) => Made(AnimatorAssets.Clip(name, curves));
 
             AnimationClip Aap(params (string parameter, float value)[] values) =>
                 Clip("AAP " + string.Join(", ", values.Select(pair => pair.parameter + " " + pair.value)), AapCurves(values));
@@ -634,7 +623,7 @@ namespace VAP.Editor {
 
             BlendTree Line(string name, string parameter, params (float threshold, Motion motion)[] children) {
                 var tree = Tree(name, BlendTreeType.Simple1D, parameter);
-                tree.children = children.Select(child => new ChildMotion { threshold = child.threshold, motion = child.motion ?? none, timeScale = 1f, directBlendParameter = Weight }).ToArray();
+                tree.children = children.Select(child => AnimatorAssets.Child(child.motion ?? none, Weight, child.threshold)).ToArray();
                 return tree;
             }
 
@@ -646,7 +635,7 @@ namespace VAP.Editor {
 
             BlendTree Direct(string name, params Motion[] children) {
                 var tree = Tree(name, BlendTreeType.Direct, null);
-                tree.children = children.Select(motion => new ChildMotion { motion = motion ?? none, timeScale = 1f, directBlendParameter = Weight }).ToArray();
+                tree.children = children.Select(motion => AnimatorAssets.Child(motion ?? none, Weight)).ToArray();
                 return tree;
             }
 
@@ -703,14 +692,8 @@ namespace VAP.Editor {
 
             AnimatorController Controller(string name, params (string parameter, AnimatorControllerParameterType type, float value)[] parameters) {
                 var controller = Made(new AnimatorController { name = name });
-                foreach (var (parameter, type, value) in parameters.GroupBy(candidate => candidate.parameter).Select(group => group.First())) {
-                    controller.AddParameter(new AnimatorControllerParameter {
-                        name = parameter,
-                        type = type,
-                        defaultFloat = value,
-                        defaultInt = (int)value,
-                        defaultBool = value > 0f,
-                    });
+                foreach (var (parameter, type, value) in parameters) {
+                    AnimatorAssets.Parameter(controller, parameter, type, value, (int)value, value > 0f);
                 }
                 return controller;
             }
@@ -719,31 +702,12 @@ namespace VAP.Editor {
 
             AnimatorStateMachine Machine(string name) => Made(new AnimatorStateMachine { name = name });
 
-            AnimatorState State(AnimatorStateMachine machine, string name, Motion motion, Vector3 position) {
-                var state = machine.AddState(name, position);
-                state.motion = motion;
-                state.writeDefaultValues = true;
-                made.Add(state);
-                return state;
-            }
+            AnimatorState State(AnimatorStateMachine machine, string name, Motion motion, Vector3 position) => AnimatorAssets.State(machine, name, motion, position, made);
 
-            void Transition(AnimatorState from, AnimatorState to, float? exitTime, params (AnimatorConditionMode mode, float threshold, string parameter)[] conditions) {
-                var transition = from.AddTransition(to);
-                transition.duration = 0f;
-                transition.hasFixedDuration = true;
-                transition.hasExitTime = exitTime.HasValue;
-                transition.exitTime = exitTime ?? 0f;
-                foreach (var (mode, threshold, parameter) in conditions) {
-                    transition.AddCondition(mode, threshold, parameter);
-                }
-                made.Add(transition);
-            }
+            void Transition(AnimatorState from, AnimatorState to, float? exitTime, params (AnimatorConditionMode mode, float threshold, string parameter)[] conditions) =>
+                AnimatorAssets.Transition(from, to, exitTime, conditions, made);
 
-            void Driver(AnimatorState state, params VRC_AvatarParameterDriver.Parameter[] parameters) {
-                var driver = Made(ScriptableObject.CreateInstance<VRCAvatarParameterDriver>());
-                state.behaviours = new StateMachineBehaviour[] { driver };
-                driver.parameters = parameters.ToList();
-            }
+            void Driver(AnimatorState state, params VRC_AvatarParameterDriver.Parameter[] parameters) => AnimatorAssets.Driver(state, parameters.ToList(), made);
 
             AnimationClip Lid(float? left, float? right) {
                 var values = new List<(string, float)>();
@@ -832,7 +796,7 @@ namespace VAP.Editor {
                 Motion result;
                 if (tree.type == VAPEyeLook.BlinkTreeType.Direct) {
                     var direct = Tree(label, BlendTreeType.Direct, null);
-                    direct.children = tree.children.Select(child => new ChildMotion { motion = Child(child) ?? none, timeScale = 1f, directBlendParameter = Weight }).ToArray();
+                    direct.children = tree.children.Select(child => AnimatorAssets.Child(Child(child) ?? none, Weight)).ToArray();
                     result = direct;
                 } else if (tree.type == VAPEyeLook.BlinkTreeType.Cartesian2D) {
                     result = Plane(label, Input(tree.parameter), Input(tree.parameterY), tree.children.Select(child => (child.position.x, child.position.y, Child(child))).ToArray());

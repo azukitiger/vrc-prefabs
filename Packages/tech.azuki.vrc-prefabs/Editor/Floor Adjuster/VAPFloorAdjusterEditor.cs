@@ -1,5 +1,4 @@
 using UnityEditor;
-using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -16,7 +15,7 @@ namespace VAP.Editor {
                 var adjuster = target as VAPFloorAdjuster;
                 return adjuster != null && targets.Length == 1 && VAPAvatar.Descriptor(adjuster) != null ? VAPAvatar.Other(adjuster, false) : null;
             }, content);
-            var height = new PropertyField(serializedObject.FindProperty(nameof(VAPFloorAdjuster.height)), HeightLabel.text) { tooltip = HeightLabel.tooltip };
+            var height = VAPUI.Field(serializedObject.FindProperty(nameof(VAPFloorAdjuster.height)), HeightLabel);
             content.Add(height);
             var note = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             content.Add(note);
