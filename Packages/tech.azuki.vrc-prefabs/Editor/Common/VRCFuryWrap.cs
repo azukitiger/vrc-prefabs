@@ -164,7 +164,7 @@ namespace VAP.Editor {
                 }
             }
             VAPInspectorHeader.Attach(root, title, editor);
-            return root;
+            return VAPPrefabLock.AddEditButton(root, editor);
         }
     }
 

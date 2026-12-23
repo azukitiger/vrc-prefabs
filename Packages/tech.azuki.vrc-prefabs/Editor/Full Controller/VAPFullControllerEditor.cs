@@ -50,7 +50,7 @@ namespace VAP.Editor {
                 Group(root, root.IndexOf(top), new[] { section, extra }, new[] { top }, sections.Audio);
             }
             root.Add(sections.Preview);
-            return VAPPrefabLock.AddEditButton(root, this);
+            return root;
         }
     }
 }
