@@ -368,13 +368,17 @@ namespace VAP.Editor {
         }
 
         internal static void SetStatus(Image icon, string tooltip, bool error = false) {
+            SetStatus(icon, tooltip, error ? "console.erroricon.sml" : "console.warnicon.sml");
+        }
+
+        internal static void SetStatus(Image icon, string tooltip, string iconName) {
             SetVisible(icon, tooltip != null);
             icon.tooltip = tooltip;
             if (icon.userData is VisualElement input) {
                 input.style.paddingRight = tooltip != null ? 18f : StyleKeyword.Null;
             }
             if (tooltip != null) {
-                icon.image = EditorGUIUtility.IconContent(error ? "console.erroricon.sml" : "console.warnicon.sml").image;
+                icon.image = EditorGUIUtility.IconContent(iconName).image;
             }
         }
 

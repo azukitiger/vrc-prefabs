@@ -481,7 +481,7 @@ namespace VAP.Editor {
             modeChanged?.Invoke();
         }
 
-        static void StyleIcon(VisualElement element, bool on) {
+        internal static void StyleIcon(VisualElement element, bool on) {
             element.Query<Image>().ForEach(image => {
                 image.tintColor = on ? IconOn : IconOff;
             });
@@ -741,8 +741,6 @@ namespace VAP.Editor {
 
         [EditorToolbarElement(ToolbarId + "Pinned", typeof(SceneView))]
         class PinnedToggle : IconToggle {
-            const float ArrowWidth = 14f;
-
             public PinnedToggle() : base(PinIcon(), "Also draw pinned PhysBones, colliders and contacts. The arrow lists the selected and pinned ones",
                 () => showPinned, on => {
                     if (selectedOnly) {
@@ -751,34 +749,7 @@ namespace VAP.Editor {
                         modeChanged?.Invoke();
                     }
                 }) {
-                style.paddingRight = ArrowWidth;
-                var arrow = new VisualElement {
-                    pickingMode = PickingMode.Ignore,
-                    style =
-                    {
-                        position = Position.Absolute, right = 0, top = 0, bottom = 0, width = ArrowWidth,
-                        borderLeftWidth = 1f, borderLeftColor = new Color(0f, 0f, 0f, 0.3f),
-                        justifyContent = Justify.Center, alignItems = Align.Center,
-                    },
-                };
-                arrow.Add(new Image { image = ArrowIcon(), scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore, style = { width = ArrowWidth, height = ArrowWidth } });
-                Add(arrow);
-                RegisterCallback<PointerDownEvent>(pointerDown => {
-                    if (pointerDown.button != 0 || pointerDown.localPosition.x < layout.width - ArrowWidth) {
-                        return;
-                    }
-
-                    pointerDown.StopImmediatePropagation();
-#if !UNITY_2023_2_OR_NEWER
-                    pointerDown.PreventDefault();
-#endif
-                    UnityEditor.PopupWindow.Show(worldBound, new ListPopup());
-                }, TrickleDown.TrickleDown);
-                RegisterCallback<MouseDownEvent>(mouseDown => {
-                    if (mouseDown.button == 0 && mouseDown.localMousePosition.x >= layout.width - ArrowWidth) {
-                        mouseDown.StopImmediatePropagation();
-                    }
-                }, TrickleDown.TrickleDown);
+                AddArrow(this, () => UnityEditor.PopupWindow.Show(worldBound, new ListPopup()));
             }
 
             protected override void Refresh() {
@@ -787,6 +758,41 @@ namespace VAP.Editor {
                     this.Query<Image>().ForEach(image => image.tintColor = new Color(IconOff.r, IconOff.g, IconOff.b, 0.4f));
                 }
             }
+        }
+
+        internal static VisualElement AddArrow(VisualElement toggle, Action open) {
+            const float ArrowWidth = 14f;
+            toggle.style.paddingRight = ArrowWidth;
+            var arrow = new VisualElement {
+                pickingMode = PickingMode.Ignore,
+                style =
+                {
+                    position = Position.Absolute, right = 0, top = 0, bottom = 0, width = ArrowWidth,
+                    borderLeftWidth = 1f, borderLeftColor = new Color(0f, 0f, 0f, 0.3f),
+                    justifyContent = Justify.Center, alignItems = Align.Center,
+                },
+            };
+            arrow.Add(new Image { image = ArrowIcon(), scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore, style = { width = ArrowWidth, height = ArrowWidth } });
+            toggle.Add(arrow);
+            toggle.RegisterCallback<PointerDownEvent>(pointerDown => {
+                if (pointerDown.button != 0 || pointerDown.localPosition.x < toggle.layout.width - ArrowWidth) {
+                    return;
+                }
+
+                pointerDown.StopImmediatePropagation();
+#if !UNITY_2023_2_OR_NEWER
+                pointerDown.PreventDefault();
+#endif
+                if (arrow.enabledSelf) {
+                    open();
+                }
+            }, TrickleDown.TrickleDown);
+            toggle.RegisterCallback<MouseDownEvent>(mouseDown => {
+                if (mouseDown.button == 0 && mouseDown.localMousePosition.x >= toggle.layout.width - ArrowWidth) {
+                    mouseDown.StopImmediatePropagation();
+                }
+            }, TrickleDown.TrickleDown);
+            return arrow;
         }
 
         static Texture2D arrowIcon;

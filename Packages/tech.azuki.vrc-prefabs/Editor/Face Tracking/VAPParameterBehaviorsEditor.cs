@@ -91,11 +91,11 @@ namespace VAP.Editor {
             sharedField = new TextField(SharedSetLabel.text) { bindingPath = "blendshapesSet", tooltip = SharedSetLabel.tooltip };
             sharedField.AddToClassList(TextField.alignedFieldUssClassName);
             VAPUI.Grow(sharedField);
-            setIcon = new Image { style = { width = 16f, height = 16f, flexShrink = 0f, marginRight = 2f } };
+            setIcon = VAPUI.FieldStatus(sharedField);
             perToggle = new Toggle { text = PerBehaviorLabel.text, tooltip = PerBehaviorLabel.tooltip, bindingPath = "perBehaviorSet" };
             perToggle.style.width = 95f;
             perToggle.style.marginLeft = 6f;
-            sharedRow = VAPUI.Row(sharedField, setIcon, perToggle);
+            sharedRow = VAPUI.Row(sharedField, perToggle);
             sharedRow.style.marginBottom = 2f;
             single.Add(sharedRow);
 
@@ -153,9 +153,7 @@ namespace VAP.Editor {
             sharedField.SetEnabled(!per);
             string problem = !per && !string.IsNullOrEmpty(setProperty.stringValue) ? SetProblem(setProperty.stringValue) : null;
             bool showIcon = !per && !string.IsNullOrEmpty(setProperty.stringValue) && (problem != null || Descriptor != null);
-            setIcon.style.visibility = showIcon ? Visibility.Visible : Visibility.Hidden;
-            setIcon.image = EditorGUIUtility.IconContent(problem != null ? "console.warnicon.sml" : "TestPassed").image;
-            setIcon.tooltip = problem ?? $"Found \"{setProperty.stringValue}\" on this avatar.";
+            VAPUI.SetStatus(setIcon, showIcon ? problem ?? $"Found \"{setProperty.stringValue}\" on this avatar." : null, problem != null ? "console.warnicon.sml" : "TestPassed");
 
             var list = serializedObject.FindProperty("parameterBehaviors");
             var keyList = serializedObject.FindProperty("trackingKeyBehaviors");

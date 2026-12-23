@@ -1,3 +1,4 @@
+using System;
 using UnityEditor;
 using UnityEditor.Overlays;
 using UnityEngine;
@@ -6,10 +7,9 @@ using UnityEngine.UIElements;
 namespace VAP.Editor {
     [Overlay(typeof(SceneView), "vap-eye-look", "VAP Eye Look", true)]
     internal class EyeLookOverlay : Overlay {
-        const float Size = 72f;
+        internal const float Size = 72f;
         const float Dot = 12f;
 
-        Button link;
         VisualElement leftDot, rightDot;
 
         static VAPEyeLookEditor Editor => VAPEyeLookEditor.PreviewEditor != null && VAPEyeLookEditor.PreviewEditor.IsPreviewing ? VAPEyeLookEditor.PreviewEditor : null;
@@ -25,26 +25,31 @@ namespace VAP.Editor {
 
         public override VisualElement CreatePanelContent() {
             var root = new VisualElement { style = { paddingLeft = 4f, paddingRight = 4f, paddingTop = 4f, paddingBottom = 4f } };
+            root.Add(Labels(() => Linked, value => Linked = value));
+            var pads = VAPUI.Row();
+            pads.Add(Pad(point => Set(true, point), out leftDot));
+            pads.Add(Pad(point => Set(false, point), out rightDot));
+            root.Add(pads);
+            return root;
+        }
+
+        internal static VisualElement Labels(Func<bool> linked, Action<bool> setLinked) {
             var labels = VAPUI.Row();
             labels.style.marginBottom = 2f;
             foreach (var title in new[] { "Left Eye", "Right Eye" }) {
                 labels.Add(new Label(title) { style = { width = Size, marginLeft = 2f, marginRight = 2f, fontSize = 10f, unityTextAlign = TextAnchor.MiddleCenter } });
             }
+            Button link = null;
             link = VAPUI.LinkButton(() => {
-                Linked = !Linked;
-                VAPUI.SetLink(link, Linked);
+                setLinked(!linked());
+                VAPUI.SetLink(link, linked());
             });
             link.style.position = Position.Absolute;
             link.style.left = Size + 4f - 9f;
             labels.RegisterCallback<GeometryChangedEvent>(_ => link.style.top = Mathf.Floor((labels.layout.height - link.layout.height) / 2f));
-            VAPUI.SetLink(link, Linked);
+            VAPUI.SetLink(link, linked());
             labels.Add(link);
-            root.Add(labels);
-            var pads = VAPUI.Row();
-            pads.Add(Pad(true, out leftDot));
-            pads.Add(Pad(false, out rightDot));
-            root.Add(pads);
-            return root;
+            return labels;
         }
 
         static bool Linked {
@@ -52,7 +57,7 @@ namespace VAP.Editor {
             set => SessionState.SetBool("VAP.EyeLookOverlay.Linked", value);
         }
 
-        VisualElement Pad(bool left, out VisualElement dot) {
+        internal static VisualElement Pad(Action<Vector2> set, out VisualElement dot) {
             var column = new VisualElement { style = { alignItems = Align.Center, marginLeft = 2f, marginRight = 2f } };
             var pad = new VisualElement { style = { width = Size, height = Size, backgroundColor = new Color(0f, 0f, 0f, 0.25f) } };
             VAPUI.Frame(pad.style, 1f, VAPUI.Separator, Size / 2f);
@@ -68,14 +73,14 @@ namespace VAP.Editor {
                 if (point.magnitude > 1f) {
                     point.Normalize();
                 }
-                Set(left, point);
+                set(point);
             }
             pad.RegisterCallback<PointerDownEvent>(pointerDown => {
                 if (pointerDown.button != 0) {
                     return;
                 }
                 if (pointerDown.clickCount == 2) {
-                    Set(left, Vector2.zero);
+                    set(Vector2.zero);
                 } else {
                     pad.CapturePointer(pointerDown.pointerId);
                     Move(pointerDown.localPosition);
@@ -113,7 +118,7 @@ namespace VAP.Editor {
             Sync();
         }
 
-        void Place(VisualElement dot, Vector2 point) {
+        internal static void Place(VisualElement dot, Vector2 point) {
             if (dot == null) {
                 return;
             }

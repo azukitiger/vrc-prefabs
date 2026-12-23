@@ -516,8 +516,8 @@ namespace VAP.Editor {
                 this.editor = editor;
                 this.index = index;
                 Root = VAPUI.Row();
-                icon = new Image { image = EditorGUIUtility.IconContent("TestPassed").image, style = { width = 16f, height = 16f, flexShrink = 0f, marginRight = 4f } };
                 field = new TextField();
+                icon = VAPUI.FieldStatus(field);
                 VAPUI.Grow(field);
                 field.style.marginLeft = field.style.marginRight = 0f;
                 updatePlaceholder = VAPUI.Placeholder(field, () => EyeLookBuild.BlendShapes[index]);
@@ -527,7 +527,6 @@ namespace VAP.Editor {
                 });
                 var search = VAPUI.SearchButton("Pick a blendshape from the avatar", "Blendshape", "No blendshapes on this avatar",
                     () => VAPParameterBehaviorsEditor.AvatarBlendshapes(VAPAvatar.Descriptor(editor.Target)), Set);
-                Root.Add(icon);
                 Root.Add(field);
                 Root.Add(search);
                 VAPUI.ContextMenu(Root, menu => VAPUI.ApplyRevertItems(menu, new[] { editor.Prop(Path) }, editor.Rehide));
@@ -546,8 +545,7 @@ namespace VAP.Editor {
                 VAPUI.MarkOverride(field, property.prefabOverride);
                 var entry = shapes[EyeLookBuild.BlendShapes[index]];
                 bool isFound = entry.paths.Length > 0;
-                icon.style.visibility = isFound ? Visibility.Visible : Visibility.Hidden;
-                icon.tooltip = string.Join("\n", entry.paths);
+                VAPUI.SetStatus(icon, isFound ? string.Join("\n", entry.paths) : null, "TestPassed");
                 field.style.opacity = isFound ? 1f : 0.6f;
                 updatePlaceholder();
             }
