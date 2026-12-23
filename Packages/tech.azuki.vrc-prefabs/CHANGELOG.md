@@ -1,4 +1,5 @@
-# Version 3.10.0
+# Version 3.10.1
+- Face tracking simulation.
 - Update UI for many components.
 
 # Version 3.9.6
