@@ -1,3 +1,6 @@
+# Version 3.10.2
+- Fix Search Bar for Unity 2022.
+
 # Version 3.10.1
 - Face tracking simulation.
 - Update UI for many components.
