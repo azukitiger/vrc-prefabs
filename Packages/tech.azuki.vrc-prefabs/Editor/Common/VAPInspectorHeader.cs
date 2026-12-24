@@ -122,7 +122,7 @@ namespace VAP.Editor {
             }
         }
 
-        public static void Attach(VisualElement inspectorRoot, string title, UnityEditor.Editor editor = null, Toggle toggle = null, Object iconSource = null) {
+        public static void Attach(VisualElement inspectorRoot, string title, UnityEditor.Editor editor = null, Toggle toggle = null, Object iconSource = null, bool warnInPrefabs = false) {
             Object source;
             if (iconSource != null) {
                 source = iconSource;
@@ -141,7 +141,7 @@ namespace VAP.Editor {
                 "Install NDMF (nadena.dev.ndmf) from the VRChat Creator Companion.", HelpBoxMessageType.Error));
 #endif
             if (editor != null) {
-                inspectorRoot.Add(NotInAvatarWarning(editor));
+                inspectorRoot.Add(NotInAvatarWarning(editor, warnInPrefabs));
             }
 
             RepaintOnHover(inspectorRoot);
@@ -171,10 +171,13 @@ namespace VAP.Editor {
             inspectorRoot.RegisterCallback<DetachFromPanelEvent>(_ => watch?.Pause());
         }
 
-        static VisualElement NotInAvatarWarning(UnityEditor.Editor editor) {
+        static bool InScene(Component component) =>
+            !EditorUtility.IsPersistent(component) && UnityEditor.SceneManagement.PrefabStageUtility.GetPrefabStage(component.gameObject) == null;
+
+        static VisualElement NotInAvatarWarning(UnityEditor.Editor editor, bool warnInPrefabs) {
             var box = VAPUI.ErrorBox(VAPEditorGUI.NotInAvatar);
             box.style.marginTop = 8f;
-            void Refresh() => VAPUI.SetVisible(box, editor.targets.Any(asset => asset is Component component && VAPAvatar.Descriptor(component) == null));
+            void Refresh() => VAPUI.SetVisible(box, editor.targets.Any(asset => asset is Component component && VAPAvatar.Descriptor(component) == null && (warnInPrefabs || InScene(component))));
             Refresh();
             VAPUI.Every(box, 500, Refresh);
             return box;

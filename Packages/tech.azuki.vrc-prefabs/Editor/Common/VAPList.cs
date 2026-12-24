@@ -30,6 +30,7 @@ namespace VAP.Editor {
         readonly bool canAdd;
         bool editable = true, deletable = true;
         int fixedCount;
+        Label empty;
 
         internal Func<int, SerializedProperty, bool> Changed { get; set; }
 
@@ -140,6 +141,17 @@ namespace VAP.Editor {
             }
             serializedObject.ApplyModifiedProperties();
             changed?.Invoke();
+        }
+
+        internal void Empty(string text) {
+            empty = new Label(text) { style = { minHeight = VAPUI.Line + 4f, paddingLeft = HandleWidth + RowPadding + 2f, paddingRight = RowPadding, unityTextAlign = TextAnchor.MiddleLeft, whiteSpace = WhiteSpace.Normal } };
+            empty.AddToClassList(BaseVerticalCollectionView.borderUssClassName);
+            Root.Insert(Root.IndexOf(view), empty);
+            Sync(false);
+        }
+
+        internal void AddHint() {
+            footer.Insert(0, VAPUI.FooterHint());
         }
 
         internal void AddFixed(VisualElement content) {
@@ -271,6 +283,9 @@ namespace VAP.Editor {
         internal void Sync(bool force) {
             var list = serializedObject.FindProperty(array);
             VAPUI.SetVisible(view, list != null && list.arraySize > 0);
+            if (empty != null) {
+                VAPUI.SetVisible(empty, list == null || list.arraySize == 0);
+            }
             if (list == null || !force && items.Count == list.arraySize) {
                 return;
             }

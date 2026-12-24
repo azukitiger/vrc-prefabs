@@ -29,6 +29,8 @@ namespace VAP.Editor {
 
         internal static string MenuName(string name) => name.Replace("/", "\u2215");
 
+        internal static bool InAvatar(Component component) => component != null && VAPAvatar.Descriptor(component) != null;
+
         internal const string NotInAvatar = "This VAP component is not inside an avatar, so it won't do anything.";
 
         static GUIContent warnIcon, foundIcon;

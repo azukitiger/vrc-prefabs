@@ -141,7 +141,7 @@ namespace VAP.Editor {
         string BlendshapeProblem(string shape) {
             if (string.IsNullOrEmpty(shape)) {
                 return "Empty; type a name or pick one with the search button.";
-            } else if (!AvatarShapes().Contains(shape)) {
+            } else if (VAPEditorGUI.InAvatar(Target) && !AvatarShapes().Contains(shape)) {
                 return "The avatar doesn't have this blendshape.";
             } else {
                 return null;

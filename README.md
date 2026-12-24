@@ -24,6 +24,7 @@
   - [🧩 VRC Face Tracking BlendShape Set](#-vrc-face-tracking-blendshape-set)
   - [🧩 VRC Face Tracking BlendShape Set Hook](#-vrc-face-tracking-blendshape-set-hook)
   - [🧩 VRC Face Tracking Parameter Behaviors](#-vrc-face-tracking-parameter-behaviors)
+  - [🧩 VRC PhysBone Collider Link](#-vrc-physbone-collider-link)
   - [🧩 VRC Random Trigger](#-vrc-random-trigger)
   - [🧩 VRC Remove Empty SubMenus](#-vrc-remove-empty-submenus)
   - [🧩 VRCFury Full Controller](#-vrcfury-full-controller)
@@ -643,6 +644,16 @@ Adds **Parameter Behaviors** to the avatar descriptor's **Face Tracking** at bui
 | Tracking Key | Tab that limits, by Max or Min, every blendshape a Blendshapes Set uses for a tracking key or a group of keys (ex. `LipFunnel`) |
 | Generate Correctives Based on Tracking Keys | Under the **Blendshape** tab, on by default. Adds behaviors for blendshapes on the face tracking meshes named after two of the set's blendshapes followed by `Corrective` or `Morph` (ex. `MouthClosedLipPuckerCorrective`), driven by both. Uncheck any to leave it out |
 | Copy All and Paste | Copy behaviors between components |
+
+## 🧩 VRC PhysBone Collider Link
+
+Adds colliders to the **Colliders** of the **VRC PhysBone** on the same game object at build time. Existing colliders are kept, and colliders already in the list are skipped. Needs exactly one **VRC PhysBone** on the game object.
+
+### Configuration
+| Setting | Description |
+|-|-|
+| By Bone | Adds the **VRC PhysBone Colliders** on the humanoid bone, and the ones whose **Root Transform** is the bone |
+| By Name | Same, for the first object on the avatar with that name |
 
 ## 🧩 VRC Random Trigger
 

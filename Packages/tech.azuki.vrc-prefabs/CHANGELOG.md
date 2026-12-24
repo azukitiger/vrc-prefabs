@@ -1,8 +1,9 @@
-# Version 3.10.2
+# Version 3.11.0
+- New component for linking physbone colliders.
+
+# Version 3.10.3
 - Fix Search Bar for Unity 2022.
 - Fix icons.
-
-# Version 3.10.1
 - Face tracking simulation.
 - Update UI for many components.
 

@@ -30,7 +30,7 @@ namespace VAP.Editor {
             }
             Refresh();
             VAPUI.Every(content, 300, Refresh);
-            VAPInspectorHeader.Attach(root, Title, this);
+            VAPInspectorHeader.Attach(root, Title, this, warnInPrefabs: true);
             content.Add(sections.Preview);
             return VAPPrefabLock.AddEditButton(root, this);
         }
