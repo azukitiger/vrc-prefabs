@@ -440,7 +440,7 @@ namespace VAP.Editor {
             });
             shapeSearch.SetValueWithoutNotify(search);
             activeCount = new Label { style = { fontSize = 10f, flexGrow = 1f, unityTextAlign = TextAnchor.MiddleLeft } };
-            activeButton = new Button(ToggleActive) { style = { width = ButtonWidth, marginRight = 0f } };
+            activeButton = new Button(ToggleActive) { style = { width = ButtonWidth, flexShrink = 0f, marginRight = 0f } };
             shapesBox.Footer().Add(VAPUI.Grow(VAPUI.Row(shapeSearch, activeCount, activeButton)));
             shapeScroll = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
             shapeScroll.style.paddingLeft = shapeScroll.style.paddingRight = 4f;

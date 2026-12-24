@@ -624,7 +624,10 @@ namespace VAP.Editor {
         internal static UnityEditor.UIElements.ToolbarSearchField Search(Action<string> changed) {
             var field = new UnityEditor.UIElements.ToolbarSearchField();
             field.style.flexGrow = 1f;
+            field.style.flexShrink = 1f;
+            field.style.flexBasis = 0f;
             field.style.width = StyleKeyword.Auto;
+            field.style.minWidth = 0f;
             field.style.marginLeft = 0f;
             field.style.marginRight = 4f;
             field.RegisterValueChangedCallback(change => changed(change.newValue ?? ""));
