@@ -80,7 +80,7 @@ namespace VAP.Editor {
 
         [EditorToolbarElement(ToolbarId + "Face", typeof(SceneView))]
         class FaceToggle : SimulateToggle {
-            public FaceToggle() : base("VAP Face Tracking Icon", "Face Tracking", () => TrackingSimulation.FaceTracking, on => TrackingSimulation.FaceTracking = on, () => new FacePopup(), true) { }
+            public FaceToggle() : base("VAP Face Tracking Simulation Icon", "Face Tracking", () => TrackingSimulation.FaceTracking, on => TrackingSimulation.FaceTracking = on, () => new FacePopup(), true) { }
         }
 
         class IntervalPopup : PopupWindowContent {
