@@ -30,6 +30,7 @@
   - [🧩 VRCFury Toggle](#-vrcfury-toggle)
 - [Tools](#tools)
   - [🔧 Find Property Animations](#-find-property-animations)
+  - [🔧 Simulate](#-simulate)
   - [🔧 UV Bake Tool](#-uv-bake-tool)
   - [🔧 VRC Gizmos](#-vrc-gizmos)
 - [Development](#development)
@@ -131,7 +132,7 @@ VRChat drives and smooths the **Unified Expressions** blendshapes through the de
 | FT/EyeDilationEnabled | Float | Boolean | ✔ | Tracked pupil dilation toggle |
 | FT/FacialExpressionsDisabled | Float | Boolean | ✔ | Disable Gestures toggle |
 | FT/FaceTrackingEmulation | Float | Boolean | ✔ | Brow & squint emulation toggle; on by default |
-| FT/EyeDilationEmulation | Float | Boolean | ✔ | Pupil dilation emulation toggle; on by default |
+| FT/PupilDilationEmulation | Float | Boolean | ✔ | Pupil dilation emulation toggle; on by default |
 | UserEyeTrackingSensitivity | Float | Float | ✔ | **Eye Sensitivity**; `0` is 1× and `1` is 2× |
 | VisemesSensitivity | Int | Int | ✔ | **Visemes Sensitivity**; `0` is full, `1` is 2/3 (default), `2` is 1/3 and `3` is 0 |
 | FT/State/TrackingActive | Float | Boolean | ✖ | Whether tracking was on, so gestures only switch when tracking is toggled |
@@ -142,11 +143,11 @@ These are worked out from the tracking values with the formula shown.
 
 | Property | Animator Type | Expression |
 |-|-|-|
-| VAP/FT/EyeSquintLeftForward | Float | `EyeSquintLeft` |
-| VAP/FT/EyeSquintRightForward | Float | `EyeSquintRight` |
-| VAP/FT/BrowExpressionLeftForward | Float | `BrowInnerUpLeft - BrowLowererLeft` |
-| VAP/FT/BrowExpressionRightForward | Float | `BrowInnerUpRight - BrowLowererRight` |
-| VAP/FT/PupilDilationForward | Float | `(EyeDilationLeft + EyeDilationRight - EyeConstrictLeft - EyeConstrictRight) / 4 + 0.5` |
+| VAP/FT/EyeSquintLeftRaw | Float | `EyeSquintLeft` |
+| VAP/FT/EyeSquintRightRaw | Float | `EyeSquintRight` |
+| VAP/FT/BrowExpressionLeftRaw | Float | `BrowInnerUpLeft - BrowLowererLeft` |
+| VAP/FT/BrowExpressionRightRaw | Float | `BrowInnerUpRight - BrowLowererRight` |
+| VAP/FT/PupilDilationRaw | Float | `(EyeDilationLeft + EyeDilationRight - EyeConstrictLeft - EyeConstrictRight) / 4 + 0.5` |
 
 ### Input Animated Animator Parameters
 
@@ -420,7 +421,7 @@ Custom factors can be added in the **Frame Time** section, named after the param
 
 Handles the eye rotations and blinking, from both VRChat's simulated eye tracking and the user's own eye tracking. At build time it also sets up the avatar descriptor's **Eye Look** and **Face Tracking**, and creates 5 behavior parameters.
 
-With **Dilation Range** on, the avatar's own animators can read a pupil dilation per eye in `VAP/Pupil/LeftDilation` and `VAP/Pupil/RightDilation`, from `0` (constricted) through `0.5` (neutral) to `1` (dilated).
+With **Dilation Range** on, the avatar's own animators can read each pupil's dilation after **Dilation Range** from the **Left Dilation** and **Right Dilation** outputs, from `0` (constricted) to `1` (dilated).
 
 ### Configuration
 
@@ -459,7 +460,7 @@ Each setting has a lock. Locked uses the recommended value, unlocked allows a cu
 
 | Setting | Description |
 |-|-|
-| Duration | Seconds a whole blink takes, picked at random in between, `0.05` to `1`. Default `0.25` and `0.45` |
+| Duration | Seconds a whole blink takes, picked at random in between, `0.05` to `1`. Default `0.25` and `0.55` |
 | Phases | Share of the duration spent in **Close**, **Hold** and **Open**. Default `25%`, `15%` and `60%` |
 | Repeat Chance | Chance a blink repeats, rolled again after each repeat. Default `0.3` |
 | Max Repeats | Most times a blink can repeat in a row, `0` to `2`. Default `1` |
@@ -520,6 +521,8 @@ Moves the pupils from parameters with the same graph as **Blink Behavior**, edit
 
 Old lists convert on their own. **Eased Additive** entries become **Ease** entries and **Linear Additive** entries become **Direct** entries, each with a Left and a Right **1D** tree on its parameter. One-eye entries leave the other eye at `0`. **Linear Additive** amounts now add after easing instead of before. The first edit saves the trees.
 
+The parameter names below are the defaults. The **Eye Look Parameters** section of a [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements) or [VRCFury Full Controller](#-vrcfury-full-controller) can use other names for all of them except `VAP/Pupil/LeftBlink`, `VAP/Pupil/RightBlink`, `VAP/EyeLook/BlinkTotalLeft`, `VAP/EyeLook/BlinkTotalRight`, `VAP/Pupil/LeftTotal` and `VAP/Pupil/RightTotal`.
+
 <details>
 <summary><b>Expression Parameters Inputs</b></summary>
 
@@ -531,7 +534,7 @@ Old lists convert on their own. **Eased Additive** entries become **Ease** entri
 | EyeLook/LeftDilation | Float | 0 to 1 | The user's dilation of the left eye: where neutral lands, with `0` and `1` staying in place. Defaults to the **Neutral Value** (`0.5`), which changes nothing. Saved and synced. Added at build time when it doesn't exist. |
 | EyeLook/RightDilation | Float | 0 to 1 | Same for the right eye. When it is `None`, the right eye uses the left one. |
 
-The dilation parameters are only used when the pupil dilation is built. Existing ones can be picked in the **Eye Look Parameters** section of a [VRC Avatar Descriptor Enhancements](#-vrc-avatar-descriptor-enhancements) or [VRCFury Full Controller](#-vrcfury-full-controller).
+The dilation parameters are only used when the pupil dilation is built.
 
 </details>
 
@@ -566,7 +569,7 @@ For advanced setups. Animations can set these directly instead of using **Eye Lo
 | VAP/EyeLidRight | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Blink Behavior** without eye tracking. **Blink Behavior** trees can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
 | VAP/EyeLook/BlinkTotalLeft | Float | -1 to 1 | How shut **Blink Behavior**'s **Entry Left** has the left eyelid. Only added when an **Ease Left** entry has a tree. |
 | VAP/EyeLook/BlinkTotalRight | Float | -1 to 1 | Same for the right eyelid. |
-| VAP/Pupil/LeftDilation | Float | 0 to 1 | The left pupil's dilation. 0 is constricted, 0.5 is neutral, 1 is dilated. |
+| VAP/Pupil/LeftDilation | Float | 0 to 1 | The left pupil's dilation after **Dilation Range**. 0 is constricted, 1 is dilated. At rest it is the user's dilation setting, kept within the range. |
 | VAP/Pupil/RightDilation | Float | 0 to 1 | Same for the right pupil. |
 | VAP/Pupil/LeftTotal | Float | -1 to 2 | The left pupil's dilation with **Direct Left** entries, before **Dilation Range**. Only added when a **Direct Left** entry has a tree. |
 | VAP/Pupil/RightTotal | Float | -1 to 2 | Same for the right pupil. |
@@ -698,6 +701,19 @@ Finds every animation in the project that changes a property.
 3. A window lists each animation that changes it, with the path and property it uses.
 
 Animations are matched by the object's name and the property, not the full path, so animations recorded from any root are found.
+
+## 🔧 Simulate
+
+A Scene view panel shown in play mode that simulates VRChat's blinking and tracking on avatars driven by [Gesture Manager](https://github.com/BlackStartx/VRC-Gesture-Manager). Changes made in play mode are not saved.
+
+### Settings
+| Setting | Description |
+|-|-|
+| Simulate Blink | Blinks like VRChat's simulated eye tracking while **Eye Tracking** is off. Its arrow sets the interval. Also in **Tools** > **VAP** > **Simulate VRChat Blink** |
+| Eye Tracking | Turns on `UserEyeTracking`. Its arrow opens the eye look of each eye and the eye tracking keys. The eye look always applies, the keys only while on |
+| Face Tracking | Turns on `UserFaceTracking`. Its arrow opens the face tracking keys, only while on |
+
+Each key moves the avatar descriptor's **Blendshapes Sets** and **Parameter Behaviors**.
 
 ## 🔧 UV Bake Tool
 
