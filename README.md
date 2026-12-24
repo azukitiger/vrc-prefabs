@@ -652,7 +652,7 @@ Adds colliders to the **Colliders** of the **VRC PhysBone** on the same game obj
 ### Configuration
 | Setting | Description |
 |-|-|
-| By Bone | Adds the **VRC PhysBone Colliders** on the humanoid bone, and the ones whose **Root Transform** is the bone |
+| By Bone | Adds the **VRC PhysBone Colliders** whose **Root Transform** is the humanoid bone |
 | By Name | Same, for the first object on the avatar with that name |
 
 ## 🧩 VRC Random Trigger

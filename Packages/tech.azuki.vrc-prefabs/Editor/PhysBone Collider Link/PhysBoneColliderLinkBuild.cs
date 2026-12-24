@@ -62,12 +62,13 @@ namespace VAP.Editor {
             return string.IsNullOrEmpty(entry.targetName) ? null : FindByName(AvatarRoot(link), entry.targetName);
         }
 
+        static Transform Root(VRCPhysBoneColliderBase collider) => collider.rootTransform != null ? collider.rootTransform : collider.transform;
+
         internal static List<VRCPhysBoneColliderBase> Colliders(VAPPhysBoneColliderLink link, Transform target) {
             if (target == null) {
                 return new List<VRCPhysBoneColliderBase>();
             }
-            var attached = AvatarRoot(link).GetComponentsInChildren<VRCPhysBoneColliderBase>(true).Where(collider => collider.rootTransform == target);
-            return target.GetComponents<VRCPhysBoneColliderBase>().Concat(attached).Distinct().ToList();
+            return AvatarRoot(link).GetComponentsInChildren<VRCPhysBoneColliderBase>(true).Where(collider => Root(collider) == target).ToList();
         }
 
         internal static string EntryProblem(VAPPhysBoneColliderLink link, VAPPhysBoneColliderLink.Entry entry) {
@@ -80,7 +81,7 @@ namespace VAP.Editor {
                 }
                 return null;
             }
-            return Colliders(link, target).Count == 0 ? $"{target.name} has no VRC PhysBone Collider." : null;
+            return Colliders(link, target).Count == 0 ? $"{target.name} is not the Root Transform of any VRC PhysBone Collider." : null;
         }
 
         static string BoneName(HumanBodyBones bone) => UnityEditor.ObjectNames.NicifyVariableName(bone.ToString());
