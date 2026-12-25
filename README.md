@@ -647,13 +647,16 @@ Adds **Parameter Behaviors** to the avatar descriptor's **Face Tracking** at bui
 
 ## 🧩 VRC PhysBone Collider Link
 
-Adds colliders to the **Colliders** of the **VRC PhysBones** on the same game object at build time. Existing colliders are kept, and colliders already in the list are skipped. With several **VRC PhysBones** on the game object, all of them get the colliders.
+Links colliders to the **VRC PhysBones** on the same game object at build time. Existing entries are kept, and ones already in a list are skipped. With several **VRC PhysBones** on the game object, all of them are linked.
 
 ### Configuration
 | Setting | Description |
 |-|-|
-| By Bone | Adds the **VRC PhysBone Colliders** whose **Root Transform** is the humanoid bone |
-| By Name | Adds the **VRC PhysBone Colliders** on the first object of the avatar with that name |
+| Add Collisions | Adds the colliders each row finds to the **Colliders** |
+| Ignore Global Collision | Adds the **VRC PhysBones** to the ignored PhysBones of the global colliders each row finds |
+| By Bone | Finds the **VRC PhysBone Colliders** whose **Root Transform** is the humanoid bone |
+| By Bone Name | Finds the **VRC PhysBone Colliders** whose **Root Transform** is the first object in the armature with that name |
+| By Name | Finds the **VRC PhysBone Colliders** on the first object of the avatar with that name |
 
 ## 🧩 VRC Random Trigger
 

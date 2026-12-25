@@ -13,9 +13,11 @@ namespace VAP {
 
         public enum Mode {
             [InspectorName("By Bone")]
-            Bone,
+            Bone = 0,
+            [InspectorName("By Bone Name")]
+            BoneName = 2,
             [InspectorName("By Name")]
-            Name,
+            Name = 1,
         }
 
         [Serializable]
@@ -30,5 +32,8 @@ namespace VAP {
 
         [NotKeyable]
         public List<Entry> entries = new List<Entry>();
+
+        [NotKeyable]
+        public List<Entry> ignoreGlobalCollision = new List<Entry>();
     }
 }

@@ -9,11 +9,11 @@ using UnityEngine.UIElements;
 namespace VAP.Editor {
     [CustomEditor(typeof(VAPPhysBoneColliderLink))]
     public class VAPPhysBoneColliderLinkEditor : UnityEditor.Editor {
-        const float ModeWidth = 80f;
+        const float ModeWidth = 110f;
 
         static readonly List<HumanBodyBones> Bones = Enum.GetValues(typeof(HumanBodyBones)).Cast<HumanBodyBones>().Where(bone => bone != HumanBodyBones.LastBone).ToList();
 
-        VAPList list;
+        VAPList list, ignoreList;
 
         static string BoneName(HumanBodyBones bone) => ObjectNames.NicifyVariableName(bone.ToString());
 
@@ -47,14 +47,8 @@ namespace VAP.Editor {
             root.Add(several);
             var content = new VisualElement();
             root.Add(content);
-            list = new VAPList(serializedObject, nameof(VAPPhysBoneColliderLink.entries), MakeRow, BindRow, property => {
-                property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.mode)).enumValueIndex = (int)VAPPhysBoneColliderLink.Mode.Bone;
-                property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.bone)).intValue = (int)HumanBodyBones.Hips;
-                property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.targetName)).stringValue = "";
-            }, null);
-            list.Empty("Click + to add a PhysBone Collider");
-            list.AddHint();
-            content.Add(list.Root);
+            list = MakeList(content, "Add Collisions", nameof(VAPPhysBoneColliderLink.entries), () => Link.entries, PhysBoneColliderLinkBuild.EntryProblem);
+            ignoreList = MakeList(content, "Ignore Global Collision", nameof(VAPPhysBoneColliderLink.ignoreGlobalCollision), () => Link.ignoreGlobalCollision, PhysBoneColliderLinkBuild.IgnoreProblem);
             void Refresh() {
                 if (Link == null) {
                     return;
@@ -67,6 +61,7 @@ namespace VAP.Editor {
                 bool locked = targets.Any(VAPPrefabLock.IsFromPrefab);
                 content.SetEnabled(!locked);
                 list.Refresh(!locked, !locked);
+                ignoreList.Refresh(!locked, !locked);
             }
             Refresh();
             VAPUI.Every(root, 250, Refresh);
@@ -74,25 +69,39 @@ namespace VAP.Editor {
             return VAPPrefabLock.AddEditButton(root, this);
         }
 
-        VAPListRow MakeRow() {
+        VAPList MakeList(VisualElement parent, string title, string field, Func<List<VAPPhysBoneColliderLink.Entry>> entries, Func<VAPPhysBoneColliderLink, VAPPhysBoneColliderLink.Entry, string> problem) {
+            var box = VAPBox.Flat(title);
+            parent.Add(box.Root);
+            var result = new VAPList(serializedObject, field, () => MakeRow(field), (row, element, added) => BindRow(row, element, added, entries, problem), property => {
+                property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.mode)).intValue = (int)VAPPhysBoneColliderLink.Mode.Bone;
+                property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.bone)).intValue = (int)HumanBodyBones.Hips;
+                property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.targetName)).stringValue = "";
+            }, null);
+            result.Empty("Click + to add a PhysBone Collider");
+            result.AddHint();
+            box.Body.Add(result.Root);
+            return result;
+        }
+
+        VAPListRow MakeRow(string field) {
             var row = new VAPListRow();
             var mode = new EnumField(VAPPhysBoneColliderLink.Mode.Bone) { style = { width = ModeWidth, flexShrink = 0f, marginLeft = 0f, marginRight = 4f } };
             var boneField = VAPUI.Select("Bone", "No bones", null, BoneGroups, picked => {
                 var bone = Bones.FirstOrDefault(candidate => BoneName(candidate) == picked);
-                Write(row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.bone)).intValue = (int)bone);
+                Write(field, row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.bone)).intValue = (int)bone);
             });
             var nameField = new TextField { isDelayed = true };
             VAPUI.Margin(boneField.style, 0f);
             VAPUI.Margin(nameField.style, 0f);
             var icon = VAPUI.StatusIcon();
-            mode.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.mode)).enumValueIndex = (int)(VAPPhysBoneColliderLink.Mode)change.newValue));
-            nameField.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.targetName)).stringValue = change.newValue ?? ""));
+            mode.RegisterValueChangedCallback(change => Write(field, row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.mode)).intValue = (int)(VAPPhysBoneColliderLink.Mode)change.newValue));
+            nameField.RegisterValueChangedCallback(change => Write(field, row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.targetName)).stringValue = change.newValue ?? ""));
             row.Root.Add(VAPUI.Row(mode, VAPUI.Grow(boneField), VAPUI.Grow(nameField), icon));
             return row;
         }
 
-        void Write(int index, Action<SerializedProperty> set) {
-            var entries = VAPEditorGUI.Fresh(serializedObject, nameof(VAPPhysBoneColliderLink.entries));
+        void Write(string field, int index, Action<SerializedProperty> set) {
+            var entries = VAPEditorGUI.Fresh(serializedObject, field);
             if (index < 0 || index >= entries.arraySize) {
                 return;
             }
@@ -100,7 +109,7 @@ namespace VAP.Editor {
             serializedObject.ApplyModifiedProperties();
         }
 
-        void BindRow(VAPListRow row, SerializedProperty element, bool added) {
+        void BindRow(VAPListRow row, SerializedProperty element, bool added, Func<List<VAPPhysBoneColliderLink.Entry>> entries, Func<VAPPhysBoneColliderLink, VAPPhysBoneColliderLink.Entry, string> problem) {
             var mode = row.Root.Q<EnumField>();
             var boneField = row.Root.Q<Button>(className: "unity-popup-field__input");
             var nameField = row.Root.Q<TextField>();
@@ -108,7 +117,7 @@ namespace VAP.Editor {
             var modeProperty = element.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.mode));
             var boneProperty = element.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.bone));
             var nameProperty = element.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.targetName));
-            var modeValue = (VAPPhysBoneColliderLink.Mode)modeProperty.enumValueIndex;
+            var modeValue = (VAPPhysBoneColliderLink.Mode)modeProperty.intValue;
             if (!Equals(mode.value, modeValue)) {
                 mode.SetValueWithoutNotify(modeValue);
             }
@@ -117,15 +126,16 @@ namespace VAP.Editor {
             if (nameField.value != nameProperty.stringValue && !VAPUI.Focused(nameField)) {
                 nameField.SetValueWithoutNotify(nameProperty.stringValue);
             }
-            bool byName = modeValue == VAPPhysBoneColliderLink.Mode.Name;
+            bool byName = modeValue != VAPPhysBoneColliderLink.Mode.Bone;
             VAPUI.SetVisible(boneField, !byName);
             VAPUI.SetVisible(nameField, byName);
             VAPUI.SetOverride(mode, !added && modeProperty.prefabOverride);
             VAPUI.SetOverride(boneField, !added && boneProperty.prefabOverride);
             VAPUI.SetOverride(nameField, !added && nameProperty.prefabOverride);
             bool inAvatar = VAPEditorGUI.InAvatar(Link);
-            var entry = inAvatar && row.Index >= 0 && row.Index < Link.entries.Count ? Link.entries[row.Index] : null;
-            VAPUI.SetStatus(icon, entry != null ? PhysBoneColliderLinkBuild.EntryProblem(Link, entry) : null);
+            var list = inAvatar ? entries() : null;
+            var entry = list != null && row.Index >= 0 && row.Index < list.Count ? list[row.Index] : null;
+            VAPUI.SetStatus(icon, entry != null ? problem(Link, entry) : null);
         }
     }
 }
