@@ -647,7 +647,7 @@ Adds **Parameter Behaviors** to the avatar descriptor's **Face Tracking** at bui
 
 ## 🧩 VRC PhysBone Collider Link
 
-Adds colliders to the **Colliders** of the **VRC PhysBone** on the same game object at build time. Existing colliders are kept, and colliders already in the list are skipped. Needs exactly one **VRC PhysBone** on the game object.
+Adds colliders to the **Colliders** of the **VRC PhysBones** on the same game object at build time. Existing colliders are kept, and colliders already in the list are skipped. With several **VRC PhysBones** on the game object, all of them get the colliders.
 
 ### Configuration
 | Setting | Description |

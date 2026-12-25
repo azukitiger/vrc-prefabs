@@ -17,13 +17,7 @@ namespace VAP.Editor {
         const string Log = "[VAP PhysBone Collider Link] ";
 
         internal static string PhysBoneProblem(VAPPhysBoneColliderLink link) {
-            int count = link.GetComponents<VRCPhysBone>().Length;
-            if (count == 0) {
-                return "Needs a VRC PhysBone on this game object.";
-            } else if (count > 1) {
-                return "Only works with one VRC PhysBone on this game object.";
-            }
-            return null;
+            return link.GetComponents<VRCPhysBone>().Length == 0 ? "Needs a VRC PhysBone on this game object." : null;
         }
 
         static Transform AvatarRoot(Component component) {
@@ -107,18 +101,20 @@ namespace VAP.Editor {
                 Debug.LogWarning(Log + $"{link.name}: {problem} Skipped.", link);
                 return;
             }
-            var physBone = link.GetComponent<VRCPhysBone>();
-            if (physBone.colliders == null) {
-                physBone.colliders = new List<VRCPhysBoneColliderBase>();
-            }
+            var physBones = link.GetComponents<VRCPhysBone>();
             foreach (var entry in link.entries) {
                 if (EntryProblem(link, entry) is string entryProblem) {
                     Debug.LogWarning(Log + $"{link.name}: {entryProblem} Skipped.", link);
                     continue;
                 }
                 foreach (var collider in Colliders(link, entry)) {
-                    if (!physBone.colliders.Contains(collider)) {
-                        physBone.colliders.Add(collider);
+                    foreach (var physBone in physBones) {
+                        if (physBone.colliders == null) {
+                            physBone.colliders = new List<VRCPhysBoneColliderBase>();
+                        }
+                        if (!physBone.colliders.Contains(collider)) {
+                            physBone.colliders.Add(collider);
+                        }
                     }
                 }
             }

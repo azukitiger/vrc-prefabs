@@ -43,6 +43,8 @@ namespace VAP.Editor {
             var root = new VisualElement();
             var error = new HelpBox("", HelpBoxMessageType.Error);
             root.Add(error);
+            var several = new HelpBox("Affects every VRC PhysBone on this game object. Put a PhysBone on its own game object to link only that one.", HelpBoxMessageType.Info);
+            root.Add(several);
             var content = new VisualElement();
             root.Add(content);
             list = new VAPList(serializedObject, nameof(VAPPhysBoneColliderLink.entries), MakeRow, BindRow, property => {
@@ -61,6 +63,7 @@ namespace VAP.Editor {
                 string problem = PhysBoneColliderLinkBuild.PhysBoneProblem(Link);
                 VAPUI.SetVisible(error, problem != null);
                 error.text = problem ?? "";
+                VAPUI.SetVisible(several, Link.GetComponents<VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone>().Length > 1);
                 bool locked = targets.Any(VAPPrefabLock.IsFromPrefab);
                 content.SetEnabled(!locked);
                 list.Refresh(!locked, !locked);
