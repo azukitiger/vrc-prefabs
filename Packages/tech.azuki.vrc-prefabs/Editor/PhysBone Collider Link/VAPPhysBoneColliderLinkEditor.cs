@@ -17,6 +17,26 @@ namespace VAP.Editor {
 
         static string BoneName(HumanBodyBones bone) => ObjectNames.NicifyVariableName(bone.ToString());
 
+        static string Group(HumanBodyBones bone) {
+            string name = bone.ToString();
+            string side = name.StartsWith("Left") ? "Left " : name.StartsWith("Right") ? "Right " : "";
+            if (name.Contains("Thumb") || name.Contains("Index") || name.Contains("Middle") || name.Contains("Ring") || name.Contains("Little")) {
+                return side + "Fingers";
+            } else if (name.Contains("Shoulder") || name.Contains("Arm") || name.Contains("Hand")) {
+                return side + "Arm";
+            } else if (name.Contains("Leg") || name.Contains("Foot") || name.Contains("Toes")) {
+                return side + "Leg";
+            } else if (name.Contains("Eye") || bone == HumanBodyBones.Neck || bone == HumanBodyBones.Head || bone == HumanBodyBones.Jaw) {
+                return "Head";
+            }
+            return "Body";
+        }
+
+        static readonly string[] GroupOrder = { "Body", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg", "Left Fingers", "Right Fingers" };
+
+        static List<(string group, string[] names)> BoneGroups() =>
+            GroupOrder.Select(group => (group, Bones.Where(bone => Group(bone) == group).Select(BoneName).ToArray())).Where(item => item.Item2.Length > 0).ToList();
+
         VAPPhysBoneColliderLink Link => target as VAPPhysBoneColliderLink;
 
         public override VisualElement CreateInspectorGUI() {
@@ -54,13 +74,15 @@ namespace VAP.Editor {
         VAPListRow MakeRow() {
             var row = new VAPListRow();
             var mode = new EnumField(VAPPhysBoneColliderLink.Mode.Bone) { style = { width = ModeWidth, flexShrink = 0f, marginLeft = 0f, marginRight = 4f } };
-            var boneField = new PopupField<HumanBodyBones>(Bones, HumanBodyBones.Hips, BoneName, BoneName);
+            var boneField = VAPUI.Select("Bone", "No bones", null, BoneGroups, picked => {
+                var bone = Bones.FirstOrDefault(candidate => BoneName(candidate) == picked);
+                Write(row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.bone)).intValue = (int)bone);
+            });
             var nameField = new TextField { isDelayed = true };
             VAPUI.Margin(boneField.style, 0f);
             VAPUI.Margin(nameField.style, 0f);
             var icon = VAPUI.StatusIcon();
             mode.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.mode)).enumValueIndex = (int)(VAPPhysBoneColliderLink.Mode)change.newValue));
-            boneField.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.bone)).intValue = (int)change.newValue));
             nameField.RegisterValueChangedCallback(change => Write(row.Index, property => property.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.targetName)).stringValue = change.newValue ?? ""));
             row.Root.Add(VAPUI.Row(mode, VAPUI.Grow(boneField), VAPUI.Grow(nameField), icon));
             return row;
@@ -77,9 +99,9 @@ namespace VAP.Editor {
 
         void BindRow(VAPListRow row, SerializedProperty element, bool added) {
             var mode = row.Root.Q<EnumField>();
-            var boneField = row.Root.Q<PopupField<HumanBodyBones>>();
+            var boneField = row.Root.Q<Button>(className: "unity-popup-field__input");
             var nameField = row.Root.Q<TextField>();
-            var icon = row.Root.Q<Image>(VAPUI.StatusIconName);
+            var icon = row.Root.Query<Image>(VAPUI.StatusIconName).Last();
             var modeProperty = element.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.mode));
             var boneProperty = element.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.bone));
             var nameProperty = element.FindPropertyRelative(nameof(VAPPhysBoneColliderLink.Entry.targetName));
@@ -88,9 +110,7 @@ namespace VAP.Editor {
                 mode.SetValueWithoutNotify(modeValue);
             }
             var boneValue = (HumanBodyBones)boneProperty.intValue;
-            if (boneField.value != boneValue && Bones.Contains(boneValue)) {
-                boneField.SetValueWithoutNotify(boneValue);
-            }
+            VAPUI.SetSelect(boneField, Bones.Contains(boneValue) ? BoneName(boneValue) : "");
             if (nameField.value != nameProperty.stringValue && !VAPUI.Focused(nameField)) {
                 nameField.SetValueWithoutNotify(nameProperty.stringValue);
             }

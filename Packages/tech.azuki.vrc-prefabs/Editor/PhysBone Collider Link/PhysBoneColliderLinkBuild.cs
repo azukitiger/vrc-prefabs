@@ -64,9 +64,12 @@ namespace VAP.Editor {
 
         static Transform Root(VRCPhysBoneColliderBase collider) => collider.rootTransform != null ? collider.rootTransform : collider.transform;
 
-        internal static List<VRCPhysBoneColliderBase> Colliders(VAPPhysBoneColliderLink link, Transform target) {
+        internal static List<VRCPhysBoneColliderBase> Colliders(VAPPhysBoneColliderLink link, VAPPhysBoneColliderLink.Entry entry) {
+            var target = Target(link, entry);
             if (target == null) {
                 return new List<VRCPhysBoneColliderBase>();
+            } else if (entry.mode == VAPPhysBoneColliderLink.Mode.Name) {
+                return target.GetComponents<VRCPhysBoneColliderBase>().ToList();
             }
             return AvatarRoot(link).GetComponentsInChildren<VRCPhysBoneColliderBase>(true).Where(collider => Root(collider) == target).ToList();
         }
@@ -81,7 +84,10 @@ namespace VAP.Editor {
                 }
                 return null;
             }
-            return Colliders(link, target).Count == 0 ? $"{target.name} is not the Root Transform of any VRC PhysBone Collider." : null;
+            if (Colliders(link, entry).Count > 0) {
+                return null;
+            }
+            return entry.mode == VAPPhysBoneColliderLink.Mode.Name ? $"{target.name} has no VRC PhysBone Collider." : $"{target.name} is not the Root Transform of any VRC PhysBone Collider.";
         }
 
         static string BoneName(HumanBodyBones bone) => UnityEditor.ObjectNames.NicifyVariableName(bone.ToString());
@@ -110,7 +116,7 @@ namespace VAP.Editor {
                     Debug.LogWarning(Log + $"{link.name}: {entryProblem} Skipped.", link);
                     continue;
                 }
-                foreach (var collider in Colliders(link, Target(link, entry))) {
+                foreach (var collider in Colliders(link, entry)) {
                     if (!physBone.colliders.Contains(collider)) {
                         physBone.colliders.Add(collider);
                     }
