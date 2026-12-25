@@ -1,3 +1,6 @@
+# Version 3.11.3
+- Add ignore global collision to physbone link.
+
 # Version 3.11.2
 - New component for linking physbone colliders.
 
