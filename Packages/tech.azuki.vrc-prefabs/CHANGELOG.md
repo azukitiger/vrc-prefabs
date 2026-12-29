@@ -1,3 +1,6 @@
+# Version 3.11.4
+- Fix missing bell sound on Unity 2022.
+
 # Version 3.11.3
 - Add ignore global collision to physbone link.
 
