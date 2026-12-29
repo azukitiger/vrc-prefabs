@@ -57,7 +57,6 @@ MonoBehaviour:
   globalCollisionAllowOthers: 1
   globalCollisionFlags: 0
   _globalCollisionSerializationVersion: 1
-  globalIgnoredPhysBones: []
 --- !u!1 &6449109681641611767
 GameObject:
   m_ObjectHideFlags: 0
@@ -359,7 +358,10 @@ MonoBehaviour:
     kind: 0
     value: 4
   audioClips: []
+  eyeLookParameters: 0
+  eyeLookNames: []
   wrapped: {fileID: 3257761099740381857}
+  menuPath: 
 --- !u!114 &3257761099740381857
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -373,8 +375,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   version: 3
-  unityVersion: 6000.0.67f1
-  vrcfuryVersion: 1.1496.0
+  unityVersion: 2022.3.22f1
+  vrcfuryVersion: 1.1565.0
   somethingIsBroken: 0
   config:
     features: []
@@ -415,6 +417,7 @@ MonoBehaviour:
         faceTrackingParameterBehaviors: []
         visemeDampenMode: 0
         visemeDampenAmount: 1
+        disableAvatarDescriptorEyeBoneRotation: 0
         injectSpsDepthParam: 
         injectSpsVelocityParam: 
         allNonsyncedAreGlobal: 0
@@ -483,8 +486,7 @@ AudioSource:
   m_Enabled: 0
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 49c9003f5c1535c4a991b8f4c0c8b866, type: 3}
+  m_audioClip: {fileID: 8300000, guid: 49c9003f5c1535c4a991b8f4c0c8b866, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 0
   m_Pitch: 1
