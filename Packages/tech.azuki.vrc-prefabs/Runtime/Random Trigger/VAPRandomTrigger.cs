@@ -5,7 +5,7 @@ using UnityEngine.Animations;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrc-random-trigger")]
+    [HelpURL(VAPAvatar.Docs + "components/vrc-random-trigger")]
     [AddComponentMenu("VAP/VRC Random Trigger (VAP)")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPRandomTrigger : MonoBehaviour, IEditorOnly {

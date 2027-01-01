@@ -5,7 +5,7 @@ using VRC.SDK3.Avatars.Components;
 
 namespace VAP {
     public static class VAPAvatar {
-        public const string Docs = "https://github.com/azukitiger/vrc-prefabs";
+        public const string Docs = "https://azukitiger.github.io/vrc-prefabs/docs/";
 
         public static VRCAvatarDescriptor Descriptor(Component component) =>
             component == null ? null : component.GetComponentInParent<VRCAvatarDescriptor>(true);

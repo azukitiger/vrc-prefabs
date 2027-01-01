@@ -3,7 +3,7 @@ using UnityEngine.Animations;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrc-eye-look-deprecated-compatibility")]
+    [HelpURL(VAPAvatar.Docs + "components/vrc-eye-look-deprecated-compatibility")]
     [AddComponentMenu("VAP/VRC Eye Look Deprecated Compatibility (VAP)")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPEyeLookDeprecatedCompatibility : MonoBehaviour, IEditorOnly {

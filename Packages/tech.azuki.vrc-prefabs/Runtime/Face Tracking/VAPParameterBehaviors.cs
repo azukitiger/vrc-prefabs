@@ -6,7 +6,7 @@ using VRC.SDK3.Avatars.Components;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrc-face-tracking-parameter-behaviors")]
+    [HelpURL(VAPAvatar.Docs + "components/vrc-face-tracking-parameter-behaviors")]
     [AddComponentMenu("VAP/VRC Face Tracking Parameter Behaviors (VAP)")]
     [Icon(VAPFaceTrackingDebug.FaceTrackingIconPath)]
     public class VAPParameterBehaviors : MonoBehaviour, IEditorOnly {

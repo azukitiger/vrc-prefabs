@@ -5,7 +5,7 @@ using UnityEngine.Animations;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrc-avatar-descriptor-enhancements")]
+    [HelpURL(VAPAvatar.Docs + "components/vrc-avatar-descriptor-enhancements")]
     [AddComponentMenu("")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPPlayAudioClips : MonoBehaviour, IEditorOnly {

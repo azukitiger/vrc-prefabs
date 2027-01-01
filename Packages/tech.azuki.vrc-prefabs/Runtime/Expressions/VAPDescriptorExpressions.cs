@@ -4,7 +4,7 @@ using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrc-avatar-descriptor-enhancements")]
+    [HelpURL(VAPAvatar.Docs + "components/vrc-avatar-descriptor-enhancements")]
     [AddComponentMenu("VAP/VRC Avatar Descriptor Enhancements (VAP)")]
     [Icon(VAPFullController.IconPath)]
     public class VAPDescriptorExpressions : VAPExpressions {

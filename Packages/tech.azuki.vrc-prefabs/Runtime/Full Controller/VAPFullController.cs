@@ -6,7 +6,7 @@ using UnityEngine.Animations;
 using VRC.SDK3.Avatars.ScriptableObjects;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrcfury-full-controller")]
+    [HelpURL(VAPAvatar.Docs + "components/vrcfury-full-controller")]
     [AddComponentMenu("VAP/VRCFury Full Controller (VAP)")]
     [Icon(IconPath)]
     public class VAPFullController : VAPExpressions, IVRCFuryWrapper {

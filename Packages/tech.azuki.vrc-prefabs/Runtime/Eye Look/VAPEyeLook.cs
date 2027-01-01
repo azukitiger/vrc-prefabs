@@ -6,7 +6,7 @@ using UnityEngine.Serialization;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrc-eye-look")]
+    [HelpURL(VAPAvatar.Docs + "components/vrc-eye-look")]
     [AddComponentMenu("VAP/VRC Eye Look (VAP)")]
     [Icon(IconPath)]
     public class VAPEyeLook : MonoBehaviour, IEditorOnly {

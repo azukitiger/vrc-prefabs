@@ -6,6 +6,11 @@ env:
   
 on: 
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Docs/**
+      - Website/**
   schedule:
     - cron: '0 6 * * *'
   workflow_run:
@@ -80,6 +85,22 @@ jobs:
         run: ${{ env.pathToCi }}/build.cmd BuildRepoListing --root ${{ env.pathToCi }} --list-publish-directory $GITHUB_WORKSPACE/${{ env.listPublishDirectory }} --current-package-name ${{ vars.PACKAGE_NAME }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Build the documentation site into the listing website
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Docs/package-lock.json
+
+      - name: Build Documentation
+        working-directory: Docs
+        run: |
+          npm ci
+          npm run build
+          rm -rf ../${{ env.listPublishDirectory }}/docs
+          cp -R build ../${{ env.listPublishDirectory }}/docs
 
       # Prepare for GitHub Pages deployment
       - name: Setup Pages

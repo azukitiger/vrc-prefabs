@@ -4,7 +4,7 @@ using UnityEngine.Animations;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-skinned-mesh-renderer")]
+    [HelpURL(VAPAvatar.Docs + "components/skinned-mesh-renderer")]
     [AddComponentMenu("VAP/Skinned Mesh Renderer (VAP)")]
     [Icon(IconPath)]
     [DisallowMultipleComponent]

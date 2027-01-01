@@ -1,7 +1,7 @@
 using UnityEngine;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrc-face-tracking-blendshape-set")]
+    [HelpURL(VAPAvatar.Docs + "components/vrc-face-tracking-blendshape-set")]
     [AddComponentMenu("VAP/VRC Face Tracking BlendShape Set (VAP)")]
     [Icon(FaceTrackingIconPath)]
     public class VAPFaceTrackingDebug : VAPBlendshapeSetBase {

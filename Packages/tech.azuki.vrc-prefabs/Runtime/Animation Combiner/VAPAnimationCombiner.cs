@@ -5,7 +5,7 @@ using UnityEngine.Animations;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-animation-combiner")]
+    [HelpURL(VAPAvatar.Docs + "components/animation-combiner")]
     [AddComponentMenu("VAP/Animation Combiner (VAP)")]
     [Icon(VAPFaceTrackingDebug.IconPath)]
     public class VAPAnimationCombiner : MonoBehaviour, IEditorOnly {

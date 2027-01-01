@@ -1,0 +1,19 @@
+{
+  "name": "vap-docs",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "docusaurus build",
+    "preview": "docusaurus build && docusaurus serve"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@docusaurus/core": "^3.10.2",
+    "@docusaurus/preset-classic": "^3.10.2",
+    "@easyops-cn/docusaurus-search-local": "^0.55.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

@@ -5,7 +5,7 @@ using UnityEngine.Animations;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrc-physbone-collider-link")]
+    [HelpURL(VAPAvatar.Docs + "components/vrc-physbone-collider-link")]
     [AddComponentMenu("VAP/VRC PhysBone Collider Link (VAP)")]
     [Icon(IconPath)]
     public class VAPPhysBoneColliderLink : MonoBehaviour, IEditorOnly {

@@ -3,7 +3,7 @@ using UnityEngine.Animations;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrcfury-toggle")]
+    [HelpURL(VAPAvatar.Docs + "components/vrcfury-toggle")]
     [AddComponentMenu("VAP/VRCFury Toggle (VAP)")]
     [Icon(IconPath)]
     public class VAPToggle : MonoBehaviour, IEditorOnly, IVRCFuryWrapper {

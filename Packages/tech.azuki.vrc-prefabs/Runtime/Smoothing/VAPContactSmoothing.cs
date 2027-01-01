@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.Animations;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-vrc-contact-smoothing--vrc-physbone-smoothing")]
+    [HelpURL(VAPAvatar.Docs + "components/vrc-contact-smoothing--vrc-physbone-smoothing")]
     [AddComponentMenu("VAP/VRC Contact Smoothing (VAP)")]
     [Icon(VAPSmoothing.IconPath)]
     public class VAPContactSmoothing : VAPSmoothing {

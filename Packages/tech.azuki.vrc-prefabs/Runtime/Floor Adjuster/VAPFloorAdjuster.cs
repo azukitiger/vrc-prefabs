@@ -3,7 +3,7 @@ using UnityEngine.Animations;
 using VRC.SDKBase;
 
 namespace VAP {
-    [HelpURL(VAPAvatar.Docs + "#-rig-floor-adjuster")]
+    [HelpURL(VAPAvatar.Docs + "components/rig-floor-adjuster")]
     [AddComponentMenu("VAP/Rig Floor Adjuster (VAP)")]
     [Icon(IconPath)]
     public class VAPFloorAdjuster : MonoBehaviour, IEditorOnly {
