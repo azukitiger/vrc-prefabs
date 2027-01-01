@@ -4,10 +4,6 @@ sidebar_label: "Logarithmic Gestures Prefab"
 sidebar_position: 4
 ---
 
-:::note
-Uses 1 synced bit with the **Quest Controllers** toggle, and 6 more with the optional override parameters.
-:::
-
 Adds **smoothed gesture values** for blend trees.
 
 ## Instructions {#instructions}
@@ -15,18 +11,14 @@ Adds **smoothed gesture values** for blend trees.
 2. Use the **Output Animator Parameters** to drive animations.
 
 ## Optional Instructions {#optional-instructions}
-1. Add gesture overrides to the expression menu with `VAP Logarithmic Gestures Override Parameters`, `VAP Logarithmic Gestures Override Left Menu` and `VAP Logarithmic Gestures Override Right Menu`.
-
-## Included Expression Parameters {#included-expression-parameters}
-
-| Property | Expression Type | Synced | Description |
-|-|-|-|-|
-| `QuestControllers` | Boolean  | ✔ | Add with VRCFury to disable victory gestures & trigger weights
+1. Add the `Quest Controllers Toggle` prefab to add a **Quest Controllers** toggle that disables victory gestures & trigger weights.
+2. Add gesture overrides to the expression menu with `VAP Logarithmic Gestures Override Parameters`, `VAP Logarithmic Gestures Override Left Menu` and `VAP Logarithmic Gestures Override Right Menu`.
 
 ## Optional Expression Parameters {#optional-expression-parameters}
 
 | Property | Expression Type | Synced | Description |
 |-|-|-|-|
+| `QuestControllers` | Boolean | ✔ | Disables victory gestures & trigger weights, from the `Quest Controllers Toggle` prefab |
 | `GestureLeftOverride` | Integer 3 | ✔ | Overrides the left gesture from the included menu |
 | `GestureRightOverride` | Integer 3 | ✔ | Overrides the right gesture from the included menu |
 

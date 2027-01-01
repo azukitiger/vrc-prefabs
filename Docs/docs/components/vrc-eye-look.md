@@ -67,8 +67,6 @@ Shuts the eyelids from parameters for VRC simulated eye tracking, using blend tr
 
 **Direct** entries (yellow) hold their own tree. Their values are added straight on top after **Entry** and every **Ease** entry of their eye.
 
-Old lists convert on their own: each eye gets a tree from the entries that use it. The first edit saves the trees.
-
 ### Dilation Range {#dilation-range}
 
 Turns the pupil dilation on and limits how far the pupils can constrict or dilate, depending on the user's dilation setting. The dilation adds up the input, **Blink Dilation** and **Pupil Behavior**, kept between `0` and `1`. The setting moves where neutral lands while `0` and `1` stay in place, so at `0.75` a dilation of `0.75` becomes `0.875`.
@@ -105,61 +103,22 @@ Moves the pupils from parameters with the same graph as **Blink Behavior**, edit
 | Ease (pink) | Fades out within its own largest value of fully constricted or fully dilated. For example, a `-0.25` value takes `0.5` to `0.25` and `0.25` to `0`. Halfway along its parameter it takes `0.125` from `0.5` but only `0.0625` from `0.125`. The range comes from the tree's lowest and highest values |
 | Direct (yellow) | Added on top after every **Ease** entry of its eye and **Blink Dilation**, kept within **Dilation Range** |
 
-Old lists convert on their own. **Eased Additive** entries become **Ease** entries and **Linear Additive** entries become **Direct** entries, each with a Left and a Right **1D** tree on its parameter. One-eye entries leave the other eye at `0`. **Linear Additive** amounts now add after easing instead of before. The first edit saves the trees.
+## Eye Look Parameters {#eye-look-parameters}
 
-The parameter names below are the defaults. The **Eye Look Parameters** section of a [VRC Avatar Descriptor Enhancements](/components/vrc-avatar-descriptor-enhancements) or [VRCFury Full Controller](/components/vrcfury-full-controller) can use other names for all of them except `VAP/Pupil/LeftBlink`, `VAP/Pupil/RightBlink`, `VAP/EyeLook/BlinkTotalLeft`, `VAP/EyeLook/BlinkTotalRight`, `VAP/Pupil/LeftTotal` and `VAP/Pupil/RightTotal`.
+The **Eye Look Parameters** section of a [VRC Avatar Descriptor Enhancements](/components/vrc-avatar-descriptor-enhancements) or [VRCFury Full Controller](/components/vrcfury-full-controller) picks the parameter used for each of these.
 
-<details>
-<summary><b>Expression Parameters Inputs</b></summary>
-
-| Property | Type | Range | Values |
+| Parameter | Name | Type | Description |
 |-|-|-|-|
-| `UserEyeTrackingSensitivity` | Float | 0 to 1 | 0 moves the eyes as far as the tracking says, 1 doubles how far they move. Only used while the user's own eye tracking is on. |
-| `EyeLook/Derp` | Float | 0 to 1 | 0 is normal, 1 makes the eyes point apart, the left eye out to the left and the right eye out to the right. |
-| `EyeLook/Blinking` | Bool | Off or On | On blinks whenever VRChat's simulated eye tracking blinks, Off keeps the eyelids open. On by default. Not used while the user's own eye tracking is on. |
-| `EyeLook/LeftDilation` | Float | 0 to 1 | The user's dilation of the left eye: where neutral lands, with `0` and `1` staying in place. Defaults to the **Neutral Value** (`0.5`), which changes nothing. Saved and synced. Added at build time when it doesn't exist. |
-| `EyeLook/RightDilation` | Float | 0 to 1 | Same for the right eye. When it is `None`, the right eye uses the left one. |
-
-The dilation parameters are only used when the pupil dilation is built.
-
-</details>
-
-<details>
-<summary><b>Animator Parameter Inputs</b></summary>
-
-For advanced setups. Animations can set these directly instead of using **Eye Look Fade** and **Blink Behavior**.
-
-| Property | Type | Range | Values |
-|-|-|-|-|
-| `VAP/EyeLook/ShutLidLeft` | Float | 0 to 1 | 1 shuts the left eyelid without eye tracking. Only used when **Blink Behavior** has no **Entry Left** tree. |
-| `VAP/EyeLook/ShutLidRight` | Float | 0 to 1 | Same for the right eyelid. |
-| `VAP/EyeLook/LeftFade` | Float | 0 to 1 | Fades the left eye's `EyeLook*` blendshapes in all directions, 1 fades them fully. **Eye Look Fade** sets it in animations at build time. |
-| `VAP/EyeLook/RightFade` | Float | 0 to 1 | Same for the right eye. |
-| `VAP/EyeLook/LeftVerticalFade` | Float | 0 to 1 | Fades only the up and down `EyeLook*` blendshapes of the left eye. **Eye Look Fade** sets it in animations at build time. |
-| `VAP/EyeLook/RightVerticalFade` | Float | 0 to 1 | Same for the right eye. |
-| `VAP/Pupil/LeftBlink` | Float | 0 to 1 | How closed the left eye is for **Blink Dilation**. Past `0.9`, the left pupil gets its blink dilation. **Blink Dilation** sets it at build time in every animation that moves one of its blendshapes. With **Use Eyelid Tracking**, `VAP/EyeLidLeft` shut past the same point also counts. |
-| `VAP/Pupil/RightBlink` | Float | 0 to 1 | Same for the right eye. |
-
-</details>
-
-<details>
-<summary><b>Animator Parameter Outputs</b></summary>
-
-| Property | Type | Range | Values |
-|-|-|-|-|
-| `VAP/EyeLeftX` | Float | -1 to 1 | -1 looks fully left, 0 looks straight ahead, 1 looks fully right. Left and right are from the avatar's point of view. |
-| `VAP/EyeLeftY` | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
-| `VAP/EyeRightX` | Float | -1 to 1 | -1 looks fully left, 0 looks straight ahead, 1 looks fully right. Left and right are from the avatar's point of view. |
-| `VAP/EyeRightY` | Float | -1 to 1 | -1 looks fully down, 0 looks straight ahead, 1 looks fully up. |
-| `VAP/EyeLidLeft` | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked left eyelid, or the blinking and **Blink Behavior** without eye tracking. **Blink Behavior** trees can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
-| `VAP/EyeLidRight` | Float | 0 to 1 | 0 is fully shut, 0.75 is normally open, 1 is wide open. It follows the user's tracked right eyelid, or the blinking and **Blink Behavior** without eye tracking. **Blink Behavior** trees can push it below 0, so it is best read through 1D or 2D blend trees or transitions, which treat anything below 0 as 0. |
-| `VAP/EyeLook/BlinkTotalLeft` | Float | -1 to 1 | How shut **Blink Behavior**'s **Entry Left** has the left eyelid. Only added when an **Ease Left** entry has a tree. |
-| `VAP/EyeLook/BlinkTotalRight` | Float | -1 to 1 | Same for the right eyelid. |
-| `VAP/Pupil/LeftDilation` | Float | 0 to 1 | The left pupil's dilation after **Dilation Range**. 0 is constricted, 1 is dilated. At rest it is the user's dilation setting, kept within the range. |
-| `VAP/Pupil/RightDilation` | Float | 0 to 1 | Same for the right pupil. |
-| `VAP/Pupil/LeftTotal` | Float | -1 to 2 | The left pupil's dilation with **Direct Left** entries, before **Dilation Range**. Only added when a **Direct Left** entry has a tree. |
-| `VAP/Pupil/RightTotal` | Float | -1 to 2 | Same for the right pupil. |
-
-After Eye Sensitivity, each eye's X and Y are limited together to a round range, so looking straight left, right, up or down still reaches `1`, but a full diagonal comes out at about `0.71` on both.
-
-</details>
+| Eye Tracking Sensitivity | `UserEyeTrackingSensitivity` | Float | `0` to `1`. `0` moves the eyes as far as the tracking says, `1` doubles it. Only with the user's own eye tracking |
+| Derpy Eyes | `EyeLook/Derp` | Float | `0` to `1`. `1` points the eyes apart |
+| Simulated Blinking | `EyeLook/Blinking` | Bool | Blinks with VRChat's simulated eye tracking when on, keeps the eyelids open when off. Not used with the user's own eye tracking |
+| Left Pupil Dilation | `EyeLook/LeftDilation` | Float | `0` to `1`. The user's dilation of the left eye. The **Neutral Value** changes nothing. Added at build time when missing |
+| Right Pupil Dilation | `EyeLook/RightDilation` | Float | Same for the right eye. `None` uses the left one |
+| Left Eye X | `VAP/EyeLeftX` | Float | `-1` to `1`. Left to right, from the avatar's point of view |
+| Left Eye Y | `VAP/EyeLeftY` | Float | `-1` to `1`. Down to up |
+| Right Eye X | `VAP/EyeRightX` | Float | Same for the right eye |
+| Right Eye Y | `VAP/EyeRightY` | Float | Same for the right eye |
+| Left Eyelid | `VAP/EyeLidLeft` | Float | `0` is shut, `0.75` normally open, `1` wide open. Follows eye tracking, or blinking and **Blink Behavior**. Can go below `0` |
+| Right Eyelid | `VAP/EyeLidRight` | Float | Same for the right eye |
+| Left Dilation | `VAP/Pupil/LeftDilation` | Float | `0` to `1`. The left pupil after **Dilation Range** |
+| Right Dilation | `VAP/Pupil/RightDilation` | Float | Same for the right pupil |
