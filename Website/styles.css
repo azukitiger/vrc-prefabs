@@ -127,11 +127,11 @@ h1 {
 }
 
 .bannerImage {
-  aspect-ratio: 5 / 1;
+  aspect-ratio: 2027 / 256;
   border-radius: 6px;
   max-width: 90%;
   width: 100%;
-  background-size: cover;
+  background-size: contain;
   background-position: center;
   background-repeat: no-repeat;
   margin-bottom: 0.25rem;
